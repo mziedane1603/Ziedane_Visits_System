@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.24)</title>
+<title>Ziedane CRM (v3.27)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.24';
+const APP_VERSION = '3.27';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1301,7 +1301,7 @@ function tabs2HTML(groups, current, setFn, pillMain){
 }
 const REPORT_GROUPS = [
   {label:'📊 نظرة عامة', tabs:[['overview','نظرة عامة']]},
-  {label:'🧑‍💼 المناديب', tabs:[['repssummary','إجماليات المناديب'],['repmatrix','التقرير التفصيلي'],['routeadherence','الالتزام بالخطة']]},
+  {label:'🧑‍💼 المناديب', tabs:[['repssummary','إجماليات المناديب'],['repmatrix','التقرير التفصيلي'],['routeadherence','الالتزام بالخطة'],['repbonus','💰 الحوافز']]},
   {label:'📈 المبيعات', tabs:[['sales','تقارير المبيعات'],['citycompare','مقارنة المدن سنوياً']]},
   {label:'🏆 المنافسة', tabs:[['contests','المسابقات والجوايز']]},
   {label:'🏥 العملاء', tabs:[['unvisited','عملاء لم يُزاروا'],['coverage','تغطية المدن'],['areas','المشاكل حسب المنطقة'],['abc','تصنيف ABC والخطر'],['dataquality','جودة البيانات']]},
@@ -1310,7 +1310,7 @@ const REPORT_GROUPS = [
 const REPORT_DRAW = {overview:'drawReportCharts', sales:'drawSalesReportCharts', citycompare:'drawCityCompareCharts', claims:'drawClaimsChart', coverage:'drawCoverageChart', analytics:'drawSalesAnalyticsCharts'};
 var repReportsOpen = false;
 function toggleRepReports(){ repReportsOpen = !repReportsOpen; renderView(); if(repReportsOpen) setTimeout(()=>document.getElementById('rptAnchor')?.scrollIntoView({behavior:'smooth',block:'start'}),120); }
-function setReportsTab(k){ reportsTab = k; repReportsOpen = true; if(isAdminLike()) homeTab = 'reports'; renderView(); const f = REPORT_DRAW[k]; if(f && typeof window[f]==='function') setTimeout(window[f], 30); }
+function setReportsTab(k){ reportsTab = k; if(k==='repbonus') setTimeout(()=>{ if(typeof loadRepBonusRules==='function') loadRepBonusRules(); }, 30); repReportsOpen = true; if(isAdminLike()) homeTab = 'reports'; renderView(); const f = REPORT_DRAW[k]; if(f && typeof window[f]==='function') setTimeout(window[f], 30); }
 function saGroups(){
   return [
     {label:'نظرة عامة', tabs:[['overview','نظرة عامة']]},
@@ -1898,7 +1898,7 @@ lazyListen('users', ()=>db.collection('users'), snap=>{
   let followupsFirstLoad = true;
   DATA_ATTACHERS['followups'] = ()=>{
     followupsFirstLoad = true;
-    unsubs.push(db.collection('followups').onSnapshot(snap=>{
+    unsubs.push(db.collection('followups').where('date','>=',fuDaysAgoISO(120)).onSnapshot(snap=>{   // آخر 120 يوم بس (توفير في القراءات)
       if(!followupsFirstLoad && isAdminLike()){
         snap.docChanges().forEach(ch=>{
           if(ch.type==='added') checkFollowupForAlert({id:ch.doc.id, ...ch.doc.data()});
@@ -2023,6 +2023,7 @@ function attachVisitsListener(){
   // الاستعلام الأساسي محتاج فهرس مركّب (repId + date). لو مش جاهز بنستخدم استعلام بسيط (مفيش فهرس مطلوب) ونفلتر بالتاريخ محلياً
   const q = (isRep && visitsFallback) ? vq : vq.where('date','>=',visitsFromISO).orderBy('date','desc');
   visitsUnsub = q.onSnapshot(snap=>{
+    if(bulkWriting){ visitsDirty = true; return; }   // أثناء الحذف الجماعي منعالجش كل لقطة (كانت بتجمّد الصفحة)
     if(!visitsFirstLoad && isAdminLike()){
       snap.docChanges().forEach(ch=>{
         if(ch.type==='added'){
@@ -2084,7 +2085,7 @@ function attachListeners(){
 
   chatUnread = 0;
   let chatFirstLoad = true;
-  unsubs.push(db.collection('teamChat').orderBy('timestamp','desc').limit(300).onSnapshot(snap=>{
+  unsubs.push(db.collection('teamChat').orderBy('timestamp','desc').limit(100).onSnapshot(snap=>{
     if(!chatFirstLoad && currentView!=='teamchat'){
       snap.docChanges().forEach(ch=>{
         if(ch.type==='added' && ch.doc.data().senderUsername!==CURRENT_USER.username) chatUnread++;
@@ -5468,6 +5469,7 @@ async function dvPreview(){
   }catch(e){ console.error(e); toast('تعذّر البحث: ' + (e.message||e.code||'خطأ'),'err'); dv.found = null; }
   dv.busy = false; dv.progress = ''; dvRender();
 }
+let bulkWriting = false, visitsDirty = false;
 async function dvDelete(){
   if(CURRENT_USER.role!=='admin'){ toast('الحذف للأدمن فقط','err'); return; }
   if(dv.busy || !dv.found || !dv.found.docs.length) return;
@@ -5477,10 +5479,17 @@ async function dvDelete(){
   try{
     downloadJSONBackup(`visits_${(rep?rep.name:dv.repId).replace(/\s+/g,'_')}_${dv.from}_${dv.to}`, items);
     let done = 0;
-    for(let i=0;i<docs.length;i+=400){
-      const b = db.batch(); docs.slice(i,i+400).forEach(d=>b.delete(d.ref));
-      await b.commit(); done += Math.min(400, docs.length-i);
-      dv.progress = `اتحذف ${done} من ${total}...`; dvRender();
+    bulkWriting = true;
+    try{
+      for(let i=0;i<docs.length;i+=300){
+        const b = db.batch(); docs.slice(i,i+300).forEach(d=>b.delete(d.ref));
+        await b.commit(); done += Math.min(300, docs.length-i);
+        dv.progress = `اتحذف ${done} من ${total}...`; dvRender();
+        await new Promise(r=>setTimeout(r,250));   // نسيب المتصفح يتنفس بين الدفعات
+      }
+    } finally {
+      bulkWriting = false;
+      if(visitsDirty){ visitsDirty = false; attachVisitsListener(); }   // تحديث واحد في الآخر
     }
     logAudit('delete','visits', `حذف ${total} زيارة للمندوب ${rep?rep.name:dv.repId} من ${dv.from} إلى ${dv.to}`);
     toast(`تم حذف ${total} زيارة ✔ (النسخة الاحتياطية اتنزّلت على جهازك)`,'ok');
@@ -6068,7 +6077,7 @@ async function loadRepBonusRules(){
       }
       if(JSON.stringify(next) !== JSON.stringify(REP_BONUS_RULES) || rbMigrated){
         REP_BONUS_RULES = next;
-        if(currentView==='repbonus') renderView();
+        if(currentView==='repbonus' || (currentView==='dashboard' && reportsTab==='repbonus')) renderView();
       }
     }
   }catch(e){ console.error('loadRepBonusRules failed', e); repBonusRulesLoadedAt = 0; }
@@ -8595,7 +8604,7 @@ function viewReportsBody(){
       ${viewFollowupMatrixReport()}
     `;
   }
-  const tabs = tabs2HTML(REPORT_GROUPS, reportsTab, 'setReportsTab');
+  const tabs = tabs2HTML(REPORT_GROUPS.map(g=>({...g, tabs:g.tabs.filter(t=>t[0]!=='repbonus' || CURRENT_USER.role==='admin')})), reportsTab, 'setReportsTab');
   const pages = {
     overview: viewReportsOverview,
     repmatrix: viewRepMatrixReport,
@@ -8603,6 +8612,7 @@ function viewReportsBody(){
     sales: viewSalesReport,
     citycompare: viewCityYearCompare,
     claims: viewClaimsReport,
+    repbonus: ()=> CURRENT_USER.role==='admin' ? viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>',
     unvisited: viewUnvisitedReport,
     coverage: viewCoverageReport,
     routeadherence: viewRouteAdherenceReport,
@@ -11656,7 +11666,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.24): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.27): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
