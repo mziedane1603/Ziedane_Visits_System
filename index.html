@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.28)</title>
+<title>Ziedane CRM (v3.29)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.28';
+const APP_VERSION = '3.29';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -11158,7 +11158,7 @@ function viewCoverageReport(){
    📊 مقارنة المدن سنوياً: المبيعات + عدد العملاء المتعاملين فعلياً (عميل مبيعاته في الشهر > 0)
    المصدر: "مبيعات العملاء" (ملف السنة بالشهور)
    ========================================================================== */
-let cityCmpState = {year:null, city:'', mode:'both', screen:'months', sPct:70, sRound:1000, cPct:80, cRound:10};
+let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10};
 try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){}   // screen: months | summary   // mode: both | sales | cust
 const MONTH_SHORT = ['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'];
 function fmtK(n){
@@ -11181,6 +11181,48 @@ function cityYearData(year){
 }
 function setCityCmp(key, val){ cityCmpState[key] = val;
   if(['sPct','sRound','cPct','cRound'].includes(key)){ try{ localStorage.setItem('cityTgtCfg', JSON.stringify({sPct:cityCmpState.sPct,sRound:cityCmpState.sRound,cPct:cityCmpState.cPct,cRound:cityCmpState.cRound})); }catch(e){} } renderView(); setTimeout(drawCityCompareCharts, 40); }
+const MONTH_FULL = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function bestMonthsHTML(year, data){
+  const rowsC = visibleCustomerSales().filter(c=>c.year===year).map(c=>{
+    const vals = MONTH_KEYS.map(k=>Number(c[k])||0);
+    let bi = -1, bv = 0; vals.forEach((v,i)=>{ if(v>bv){ bv=v; bi=i; } });
+    const act = vals.filter(v=>v>0);
+    return {code:c.code, name:c.name||c.customerName||'', city:c.city||'', bi, bv, n:act.length, avg: act.length? act.reduce((a,b)=>a+b,0)/act.length : 0};
+  }).filter(r=>r.bi>=0);
+  const dist = Array(12).fill(0); rowsC.forEach(r=>dist[r.bi]++);
+  const dmx = Math.max(...dist,1);
+  // ملخص المدن: أعلى شهر مبيعات + أعلى شهر عدد عملاء متعاملين
+  const cityRows = data.map(d=>{
+    let si = 0, ci = 0; d.sales.forEach((v,i)=>{ if(v>d.sales[si]) si=i; }); d.cust.forEach((v,i)=>{ if(v>d.cust[ci]) ci=i; });
+    return `<tr><td style="font-weight:700;white-space:nowrap;">${escapeHTML(d.city)}</td>
+      <td style="text-align:center;font-weight:800;">${d.sales[si]>0?MONTH_FULL[si]:'-'}<div class="smallMuted">${d.sales[si]>0?fmtK(d.sales[si]):''}</div></td>
+      <td style="text-align:center;font-weight:800;color:var(--teal-dark);">${d.cust[ci]>0?MONTH_FULL[ci]:'-'}<div class="smallMuted">${d.cust[ci]>0?d.cust[ci]+' عميل':''}</div></td></tr>`;
+  }).join('');
+  const q = (cityCmpState.bq||'').trim().toLowerCase();
+  const cities = [...new Set(rowsC.map(r=>r.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const list = rowsC.filter(r=>(!cityCmpState.bcity || r.city===cityCmpState.bcity) && (!q || r.name.toLowerCase().includes(q) || String(r.code||'').includes(q))).sort((a,b)=>b.bv-a.bv);
+  const custRows = list.slice(0,150).map(r=>`<tr><td>${escapeHTML(String(r.code||''))}</td><td>${escapeHTML(r.name)}</td><td>${escapeHTML(r.city)}</td>
+    <td style="text-align:center;font-weight:800;">${MONTH_FULL[r.bi]}</td><td style="text-align:center;font-weight:800;color:var(--teal-dark);">${fmtK(r.bv)}</td><td style="text-align:center;">${fmtK(r.avg)}</td><td style="text-align:center;">${r.n}</td></tr>`).join('');
+  window._bestRows = list;
+  return `<div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">🏙️ ملخص المدن: أفضل شهر</h2></div>
+      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="text-align:center;">أعلى شهر مبيعات</th><th style="text-align:center;">أكتر شهر عملاء متعاملين</th></tr></thead><tbody>${cityRows}</tbody></table></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">📅 أفضل شهر للعملاء (كام عميل كان شهره الأفضل)</h2></div>
+      ${dist.map((n,i)=>`<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;"><span style="width:62px;">${MONTH_FULL[i]}</span><div style="flex:1;height:8px;background:#eef2f2;border-radius:99px;overflow:hidden;"><div style="height:100%;width:${Math.round(n/dmx*100)}%;background:var(--teal);"></div></div><b style="width:36px;text-align:left;">${n}</b></div>`).join('')}</div>
+    <div class="card"><div class="pageHead" style="margin-bottom:8px;"><h2 style="font-size:15px;">🏆 أفضل شهر لكل عميل (${list.length})</h2>
+        <button class="btn btn-outline btn-sm" onclick="bestMonthsCSV()">⬇️ Excel/CSV</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <select onchange="setCityCmp('bcity',this.value)"><option value="">كل المدن</option>${cities.map(c=>`<option value="${escapeHTML(c)}" ${cityCmpState.bcity===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
+        <input id="bestQ" type="search" value="${escapeHTML(cityCmpState.bq||'')}" placeholder="🔍 اسم أو كود..." style="flex:1;min-width:140px;" oninput="dbnc('bestq',()=>{cityCmpState.bq=this.value;renderView();const i=document.getElementById('bestQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}})"></div>
+      <div class="tableWrap"><table><thead><tr><th>الكود</th><th>العميل</th><th>المدينة</th><th style="text-align:center;">أفضل شهر</th><th style="text-align:center;">مبيعاته</th><th style="text-align:center;">متوسط الشهور</th><th style="text-align:center;">شهور تعامل</th></tr></thead><tbody>${custRows||'<tr><td colspan="7" style="text-align:center;padding:16px;">مفيش بيانات</td></tr>'}</tbody></table></div>
+      ${list.length>150?`<div class="smallMuted" style="text-align:center;margin-top:6px;">أول 150 من ${list.length} - الملف بيشمل الكل</div>`:''}</div>`;
+}
+function bestMonthsCSV(){
+  const rows = window._bestRows||[]; if(!rows.length){ toast('مفيش بيانات','warn'); return; }
+  const q = v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const out = [['الكود','العميل','المدينة','أفضل شهر','مبيعات أفضل شهر','متوسط الشهور','شهور التعامل']].concat(rows.map(r=>[r.code,r.name,r.city,MONTH_FULL[r.bi],Math.round(r.bv),Math.round(r.avg),r.n]));
+  const blob = new Blob(['\ufeff'+out.map(r=>r.map(q).join(',')).join('\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'best-month-per-customer.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 function viewCityYearCompare(){
   const years = availableSalesYears();
   if(!years.includes(cityCmpState.year)) cityCmpState.year = years[0];
@@ -11240,9 +11282,9 @@ function viewCityYearCompare(){
     </div>
     <div class="card">
       <div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">الجدول الشهري لكل مدينة</h2>
-        <div class="segRow" style="margin:0;"><button class="seg ${cityCmpState.screen==='months'?'on':''}" onclick="setCityCmp('screen','months')">📅 المدن والشهور</button><button class="seg ${cityCmpState.screen==='summary'?'on':''}" onclick="setCityCmp('screen','summary')">🎯 الملخص والهدف</button></div></div>
+        <div class="segRow" style="margin:0;"><button class="seg ${cityCmpState.screen==='months'?'on':''}" onclick="setCityCmp('screen','months')">📅 المدن والشهور</button><button class="seg ${cityCmpState.screen==='summary'?'on':''}" onclick="setCityCmp('screen','summary')">🎯 الملخص والهدف</button><button class="seg ${cityCmpState.screen==='best'?'on':''}" onclick="setCityCmp('screen','best')">🏆 أفضل شهر</button></div></div>
       ${cityCmpState.screen==='months' ? `<div class="segRow" style="margin:0 0 6px;">${seg('both','مبيعات + عملاء')}${seg('sales','المبيعات')}${seg('cust','العملاء المتعاملين')}</div>` : ''}
-      ${cityCmpState.screen==='summary' ? `<div class="segRow" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;">
+      ${cityCmpState.screen==='best' ? `</div>${bestMonthsHTML(cityCmpState.year, data)}<div style="display:none">` : cityCmpState.screen==='summary' ? `<div class="segRow" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;">
         <span style="font-weight:800;">⚙️ قواعد الهدف:</span>
         <label>المبيعات % <input type="number" min="1" max="500" step="1" value="${cityCmpState.sPct}" style="width:62px;" onchange="setCityCmp('sPct', Number(this.value)||70)"></label>
         <label>تقريب المبيعات <input type="number" min="1" step="1" value="${cityCmpState.sRound}" style="width:90px;" onchange="setCityCmp('sRound', Number(this.value)||1000)"></label>
@@ -11666,7 +11708,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.28): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.29): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
