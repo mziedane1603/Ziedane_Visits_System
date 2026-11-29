@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.29)</title>
+<title>Ziedane CRM (v3.30)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.29';
+const APP_VERSION = '3.30';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -11192,12 +11192,18 @@ function bestMonthsHTML(year, data){
   const dist = Array(12).fill(0); rowsC.forEach(r=>dist[r.bi]++);
   const dmx = Math.max(...dist,1);
   // ملخص المدن: أعلى شهر مبيعات + أعلى شهر عدد عملاء متعاملين
+  let sumS = 0, sumC = 0; const allS = Array(12).fill(0), allC = Array(12).fill(0);
   const cityRows = data.map(d=>{
     let si = 0, ci = 0; d.sales.forEach((v,i)=>{ if(v>d.sales[si]) si=i; }); d.cust.forEach((v,i)=>{ if(v>d.cust[ci]) ci=i; });
+    sumS += Math.max(0,d.sales[si]); sumC += d.cust[ci];
+    d.sales.forEach((v,i)=>{ allS[i]+=v; }); d.cust.forEach((v,i)=>{ allC[i]+=v; });
     return `<tr><td style="font-weight:700;white-space:nowrap;">${escapeHTML(d.city)}</td>
-      <td style="text-align:center;font-weight:800;">${d.sales[si]>0?MONTH_FULL[si]:'-'}<div class="smallMuted">${d.sales[si]>0?fmtK(d.sales[si]):''}</div></td>
-      <td style="text-align:center;font-weight:800;color:var(--teal-dark);">${d.cust[ci]>0?MONTH_FULL[ci]:'-'}<div class="smallMuted">${d.cust[ci]>0?d.cust[ci]+' عميل':''}</div></td></tr>`;
+      <td style="text-align:center;">${d.sales[si]>0?MONTH_FULL[si]:'-'}</td><td style="text-align:center;font-weight:800;">${d.sales[si]>0?fmtK(d.sales[si]):'-'}</td>
+      <td style="text-align:center;">${d.cust[ci]>0?MONTH_FULL[ci]:'-'}</td><td style="text-align:center;font-weight:800;color:var(--teal-dark);">${d.cust[ci]>0?d.cust[ci]:'-'}</td></tr>`;
   }).join('');
+  let gs = 0, gc = 0; allS.forEach((v,i)=>{ if(v>allS[gs]) gs=i; }); allC.forEach((v,i)=>{ if(v>allC[gc]) gc=i; });
+  const cityTotalRow = `<tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي (مجموع المدن)</td><td></td><td style="text-align:center;">${fmtK(sumS)}</td><td></td><td style="text-align:center;">${sumC}</td></tr>
+    <tr style="font-weight:800;"><td>أفضل شهر للشركة كلها</td><td style="text-align:center;">${allS[gs]>0?MONTH_FULL[gs]:'-'}</td><td style="text-align:center;">${fmtK(allS[gs])}</td><td style="text-align:center;">${allC[gc]>0?MONTH_FULL[gc]:'-'}</td><td style="text-align:center;">${allC[gc]}</td></tr>`;
   const q = (cityCmpState.bq||'').trim().toLowerCase();
   const cities = [...new Set(rowsC.map(r=>r.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const list = rowsC.filter(r=>(!cityCmpState.bcity || r.city===cityCmpState.bcity) && (!q || r.name.toLowerCase().includes(q) || String(r.code||'').includes(q))).sort((a,b)=>b.bv-a.bv);
@@ -11205,7 +11211,8 @@ function bestMonthsHTML(year, data){
     <td style="text-align:center;font-weight:800;">${MONTH_FULL[r.bi]}</td><td style="text-align:center;font-weight:800;color:var(--teal-dark);">${fmtK(r.bv)}</td><td style="text-align:center;">${fmtK(r.avg)}</td><td style="text-align:center;">${r.n}</td></tr>`).join('');
   window._bestRows = list;
   return `<div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">🏙️ ملخص المدن: أفضل شهر</h2></div>
-      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="text-align:center;">أعلى شهر مبيعات</th><th style="text-align:center;">أكتر شهر عملاء متعاملين</th></tr></thead><tbody>${cityRows}</tbody></table></div></div>
+      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="text-align:center;">أعلى شهر مبيعات</th><th style="text-align:center;">المبيعات</th><th style="text-align:center;">أكتر شهر عملاء متعاملين</th><th style="text-align:center;">عدد العملاء</th></tr></thead><tbody>${cityRows}${cityTotalRow}</tbody></table></div>
+      <div class="smallMuted" style="margin-top:6px;">إجمالي المدن = مجموع أفضل شهر لكل مدينة (كل مدينة بشهرها). "أفضل شهر للشركة كلها" = الشهر اللي مجموع كل المدن فيه الأعلى.</div></div>
     <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">📅 أفضل شهر للعملاء (كام عميل كان شهره الأفضل)</h2></div>
       ${dist.map((n,i)=>`<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12.5px;"><span style="width:62px;">${MONTH_FULL[i]}</span><div style="flex:1;height:8px;background:#eef2f2;border-radius:99px;overflow:hidden;"><div style="height:100%;width:${Math.round(n/dmx*100)}%;background:var(--teal);"></div></div><b style="width:36px;text-align:left;">${n}</b></div>`).join('')}</div>
     <div class="card"><div class="pageHead" style="margin-bottom:8px;"><h2 style="font-size:15px;">🏆 أفضل شهر لكل عميل (${list.length})</h2>
@@ -11708,7 +11715,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.29): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.30): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
