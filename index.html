@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.27)</title>
+<title>Ziedane CRM (v3.28)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.27';
+const APP_VERSION = '3.28';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -11251,8 +11251,8 @@ function viewCityYearCompare(){
       <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th></tr></thead>
         <tbody>${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
           return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td></tr>`; }).join('')}
-        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${yearTotal>0?tgtAvg(yearTotal/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}">${tgtCust(totCust.reduce((a,b)=>a+b,0)/monthsDiv)||'-'}</td></tr></tbody></table></div>
-      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
+        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td></tr></tbody></table></div>
+      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). إجمالي الهدف = مجموع أهداف المدن. الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
       : `<div class="tableWrap"><table><thead><tr><th>المدينة</th>${MONTH_SHORT.map(m=>`<th style="text-align:center;padding:8px 3px;font-size:11px;">${m}</th>`).join('')}<th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th></tr></thead>
         <tbody>${rowsM}${totalRowM}</tbody></table></div>
       <div class="smallMuted" style="margin-top:6px;">العميل المتعامل في شهر = مبيعاته في الشهر دي أكبر من صفر. الأرقام بالمختصر (K = ألف، M = مليون)، وتدرّج اللون بيوضح الأعلى في كل مدينة. المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30).</div>`}
@@ -11666,7 +11666,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.27): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.28): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
