@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.30)</title>
+<title>Ziedane CRM (v3.31)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.30';
+const APP_VERSION = '3.31';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1152,6 +1152,7 @@ let chatUnread = 0;
 let PLANNED_VISITS = [];
 let INVENTORY = [];
 let SUGGESTED_ORDERS = [];
+let COMPLAINTS = [];
 let ORDER_TEMPLATES = [];
 let suggOrderState = {customer:null, items:[], note:''};
 let suggOrdersUnread = 0;
@@ -1304,7 +1305,7 @@ const REPORT_GROUPS = [
   {label:'🧑‍💼 المناديب', tabs:[['repssummary','إجماليات المناديب'],['repmatrix','التقرير التفصيلي'],['routeadherence','الالتزام بالخطة'],['repbonus','💰 الحوافز']]},
   {label:'📈 المبيعات', tabs:[['sales','تقارير المبيعات'],['citycompare','مقارنة المدن سنوياً']]},
   {label:'🏆 المنافسة', tabs:[['contests','المسابقات والجوايز']]},
-  {label:'🏥 العملاء', tabs:[['unvisited','عملاء لم يُزاروا'],['coverage','تغطية المدن'],['areas','المشاكل حسب المنطقة'],['abc','تصنيف ABC والخطر'],['dataquality','جودة البيانات']]},
+  {label:'🏥 العملاء', tabs:[['unvisited','عملاء لم يُزاروا'],['complaints','↩️ مرتجعات وشكاوى'],['coverage','تغطية المدن'],['areas','المشاكل حسب المنطقة'],['abc','تصنيف ABC والخطر'],['dataquality','جودة البيانات']]},
   {label:'💵 المطالبات', tabs:[['claims','تقارير المطالبات']]}
 ];
 const REPORT_DRAW = {overview:'drawReportCharts', sales:'drawSalesReportCharts', citycompare:'drawCityCompareCharts', claims:'drawClaimsChart', coverage:'drawCoverageChart', analytics:'drawSalesAnalyticsCharts'};
@@ -1793,9 +1794,9 @@ function dataNeededForView(view){
   const role = CURRENT_USER ? CURRENT_USER.role : '';
   switch(view){
     case 'dashboard':
-      if(role==='rep') return ['citySales','customerSales','claims'];
+      if(role==='rep') return ['citySales','customerSales','claims','complaints'];
       if(role==='telesales') return ['citySales','followups'].concat(reportsTab==='citycompare' ? ['customerSales'] : []);
-      return ['citySales','claims','customerSales','followups','plannedVisits','users','agreements'].concat(reportsTab==='analytics' ? ['salesAnalytics'] : []);
+      return ['citySales','claims','customerSales','followups','plannedVisits','users','agreements','complaints'].concat(reportsTab==='analytics' ? ['salesAnalytics'] : []);
     case 'addvisit': return ['claims'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
@@ -1879,6 +1880,14 @@ DATA_ATTACHERS['cdFields'] = ()=>{
     if(currentView==='dashboard' && !document.activeElement?.closest?.('input,textarea,select')) renderView();
   }, err=>console.error('cdFields listener', err)));
 };
+lazyListen('complaints', ()=>{
+  const q = db.collection('complaints');
+  return (CURRENT_USER && CURRENT_USER.role==='rep') ? q.where('repId','==',CURRENT_USER.repId) : q.orderBy('createdAt','desc').limit(400);
+}, snap=>{
+  COMPLAINTS = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():9e15)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():9e15));
+  if(document.getElementById('ccOverlay')) ccRender();
+  if(currentView==='dashboard' && reportsTab==='complaints' && !document.activeElement?.closest?.('input,textarea,select')) renderView();
+});
 lazyScoped('claims', 'claims', l=>{ CLAIMS = l; });
 lazyScoped('agreements', 'agreements', l=>{ AGREEMENTS = l; });
 lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = l; });
@@ -3840,6 +3849,105 @@ let addVisitState = { customer:null, rating:0, resultId:null, payment:null };
 
 function currentResultDefs(){ return VISIT_RESULT_DEFS.slice().sort((a,b)=>(a.order||0)-(b.order||0)); }
 
+/* ===== كارت العميل قبل الزيارة + المرتجعات والشكاوى ===== */
+const CC_TYPES = {return:'↩️ مرتجع', complaint:'⚠️ شكوى', other:'📌 أخرى'};
+let cc = {code:'', form:false};
+function ccEnsureData(){
+  ['claims','customerSales','complaints','followups'].forEach(n=>{ if(!attachedData.has(n) && DATA_ATTACHERS[n]){ attachedData.add(n); DATA_ATTACHERS[n](); } });
+}
+function ccCustomer(code){ return CUSTOMERS.find(c=>String(c.code)===String(code)) || {code, name:'', city:''}; }
+function openCustomerCard(code){
+  ccEnsureData(); cc = {code:String(code), form:false};
+  document.getElementById('ccOverlay')?.remove();
+  const bg = document.createElement('div'); bg.id = 'ccOverlay'; bg.className = 'qrBg';
+  bg.onclick = e=>{ if(e.target===bg) closeCustomerCard(); };
+  bg.innerHTML = '<div class="qrSheet"><div class="qrHead"><h3>📇 كارت العميل</h3><button class="iconBtn" onclick="closeCustomerCard()" title="إغلاق">✕</button></div><div class="qrBody" id="ccBody"></div></div>';
+  document.body.appendChild(bg); ccRender();
+}
+function closeCustomerCard(){ document.getElementById('ccOverlay')?.remove(); }
+function ccRender(){
+  const el = document.getElementById('ccBody'); if(!el) return;
+  const c = ccCustomer(cc.code), code = String(cc.code), yr = new Date().getFullYear();
+  const myVisits = VISITS.filter(v=>String(v.customerCode)===code).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const last = myVisits[0], cut90 = fuDaysAgoISO(90);
+  const v90 = myVisits.filter(v=>(v.date||'')>=cut90).length;
+  const rec = CUSTOMER_SALES.find(x=>String(x.code)===code && x.year===yr);
+  const nowM = new Date().getMonth();
+  const mv = rec ? MONTH_KEYS.map(k=>Number(rec[k])||0) : [];
+  const l3 = rec ? [nowM-2,nowM-1,nowM].filter(i=>i>=0).map(i=>({m:MONTH_FULL[i], v:mv[i]})) : [];
+  const avg = rec ? calcActualAverage(rec) : 0, tgt = avg>0 ? Math.round(avg/0.7/1000)*1000 : 0;
+  const fus = FOLLOWUPS.filter(f=>String(f.customerCode)===code).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,2);
+  const orders = SUGGESTED_ORDERS.filter(o=>String(o.customerCode)===code).slice(0,2);
+  const comps = COMPLAINTS.filter(x=>String(x.customerCode)===code);
+  const openN = comps.filter(x=>x.status==='open').length;
+  const kp = (l,v,sub)=>`<div style="flex:1;min-width:110px;background:var(--gray-100);border-radius:12px;padding:9px 10px;"><div class="smallMuted">${l}</div><div style="font-weight:800;font-size:16px;">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div>`;
+  const itName = it=>escapeHTML(String(it.name||it.itemName||it.n||'')), itQty = it=>Number(it.qty||it.q||it.quantity)||'';
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+      <div><div style="font-weight:800;font-size:16px;">${escapeHTML(c.name||'')}</div><div class="smallMuted">كود ${escapeHTML(code)} · ${escapeHTML(c.city||'')}${c.area?' - '+escapeHTML(c.area):''}</div></div>
+      <div>${callWhatsAppButtonsHTML(c.phone)}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+      ${kp('آخر زيارة', last? fmtDate(last.date):'عمره ما اتزار', last? (daysSince(last.date)+' يوم · '+escapeHTML(last.visitResult||'')):'')}
+      ${kp('زيارات آخر 90 يوم', v90)}
+      ${kp('متوسط شهري فعلي', avg?fmtK(avg):'-', tgt?('هدف '+fmtK(tgt)):'')}
+      ${kp('شكاوى مفتوحة', openN)}</div>
+    ${l3.length?`<div class="smallMuted" style="margin-bottom:4px;">مبيعات آخر شهور</div><div style="display:flex;gap:8px;margin-bottom:10px;">${l3.map(x=>kp(x.m, x.v>0?fmtK(x.v):'0')).join('')}</div>`:''}
+    ${claimInfoHTML(code)}
+    ${orders.length?`<div style="font-weight:800;margin:12px 0 4px;">🧾 آخر طلبيات مقترحة</div>${orders.map(o=>`<div class="smallMuted" style="padding:5px 0;border-bottom:1px solid #eef2f2;">${o.createdAt&&o.createdAt.toDate?fmtDate(localISO(o.createdAt.toDate())):''} · ${(o.items||[]).slice(0,6).map(it=>itName(it)+(itQty(it)?' ×'+itQty(it):'')).join('، ')}${(o.items||[]).length>6?' ...':''}</div>`).join('')}`:''}
+    ${fus.length?`<div style="font-weight:800;margin:12px 0 4px;">📞 آخر متابعات</div>${fus.map(f=>`<div class="smallMuted" style="padding:5px 0;border-bottom:1px solid #eef2f2;">${fmtDate(f.date)} · ${escapeHTML(f.resultName||'')} ${FU_METHODS[f.method]?('· '+FU_METHODS[f.method]):''}${f.note?' · 📝 '+escapeHTML(f.note):''}</div>`).join('')}`:''}
+    ${myVisits.length>1?`<div style="font-weight:800;margin:12px 0 4px;">🗓️ آخر زيارات</div>${myVisits.slice(0,3).map(v=>`<div class="smallMuted" style="padding:5px 0;border-bottom:1px solid #eef2f2;">${fmtDate(v.date)} · ${escapeHTML(v.visitResult||'')}</div>`).join('')}`:''}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px;"><div style="font-weight:800;">↩️ المرتجعات والشكاوى (${comps.length})</div>
+      <button class="btn btn-primary btn-sm" onclick="cc.form=!cc.form;ccRender()">${cc.form?'إلغاء':'➕ تسجيل'}</button></div>
+    ${cc.form?`<div class="card" style="box-shadow:none;border:1px solid var(--gray-300);padding:12px;">
+      <div class="field"><label>النوع</label><select id="ccType">${Object.keys(CC_TYPES).map(k=>`<option value="${k}">${CC_TYPES[k]}</option>`).join('')}</select></div>
+      <div class="field"><label>الصنف (اختياري)</label><input id="ccItem" maxlength="200" placeholder="اسم الصنف"></div>
+      <div class="field"><label>الكمية (اختياري)</label><input id="ccQty" type="number" min="0" inputmode="numeric"></div>
+      <div class="field"><label>التفاصيل</label><textarea id="ccNote" rows="3" maxlength="600" placeholder="إيه المشكلة؟"></textarea></div>
+      <button class="btn btn-primary btn-block" onclick="saveComplaint()">💾 حفظ</button></div>`:''}
+    ${comps.slice(0,8).map(x=>`<div style="padding:8px 0;border-bottom:1px solid #eef2f2;"><div style="display:flex;justify-content:space-between;gap:6px;"><b>${CC_TYPES[x.type]||''} ${escapeHTML(x.item||'')}${x.qty?' ×'+Number(x.qty):''}</b><span class="badge ${x.status==='open'?'badge-amber':'badge-green'}">${x.status==='open'?'مفتوحة':'تم الحل'}</span></div>
+      <div class="smallMuted">${x.createdAt&&x.createdAt.toDate?fmtDate(localISO(x.createdAt.toDate())):''}${x.note?' · '+escapeHTML(x.note):''}${x.resolution?'<br>✅ '+escapeHTML(x.resolution):''}</div></div>`).join('') || (cc.form?'':'<div class="smallMuted">مفيش مرتجعات أو شكاوى مسجلة</div>')}
+    ${CURRENT_USER.role==='rep'||isAdminLike()?`<div style="margin-top:12px;"><button class="btn btn-outline btn-block" onclick="closeCustomerCard();ccStartVisit('${escapeHTML(code)}')">📝 تسجيل زيارة للعميل ده</button></div>`:''}`;
+}
+function ccStartVisit(code){
+  const c = CUSTOMERS.find(x=>String(x.code)===String(code)); if(!c) return;
+  addVisitState.customer = c; goTo('addvisit');
+}
+async function saveComplaint(){
+  const type = document.getElementById('ccType')?.value, item = (document.getElementById('ccItem')?.value||'').trim().slice(0,200);
+  const qty = Number(document.getElementById('ccQty')?.value)||0, note = (document.getElementById('ccNote')?.value||'').trim().slice(0,600);
+  if(!CC_TYPES[type]){ toast('اختار النوع','warn'); return; }
+  if(!item && !note){ toast('اكتب الصنف أو التفاصيل','warn'); return; }
+  const c = ccCustomer(cc.code), today = todayISO();
+  const repId = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : '';
+  const tv = VISITS.find(v=>v.repId===repId && v.date===today && String(v.customerCode)===String(cc.code));
+  const payload = {customerCode:String(cc.code), customerName:c.name||'', city:c.city||'', type, item, note, status:'open',
+    visitDate: today, repId, repName: CURRENT_USER.name||CURRENT_USER.username, createdBy: CURRENT_USER.username,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()};
+  if(qty>0) payload.qty = qty;
+  if(tv) payload.visitId = tv.id;
+  try{ const p = db.collection('complaints').add(payload); trackWrite(p); await p; cc.form = false; toast('اتسجّل ✔','ok'); ccRender(); }
+  catch(e){ console.error(e); toast('تعذّر الحفظ','err'); }
+}
+async function resolveComplaint(id){
+  if(!isAdminLike()) return;
+  const resolution = prompt('اكتب الحل / الرد (اختياري):'); if(resolution===null) return;
+  try{ const p = db.collection('complaints').doc(id).update({status:'resolved', resolution:String(resolution).slice(0,300), resolvedBy:CURRENT_USER.username, resolvedAt:firebase.firestore.FieldValue.serverTimestamp()}); trackWrite(p); await p; toast('اتقفلت ✔','ok'); }
+  catch(e){ console.error(e); toast('تعذّر التحديث','err'); }
+}
+let complaintFilter = {status:'open', type:''};
+function viewComplaintsReport(){
+  const list = COMPLAINTS.filter(x=>(!complaintFilter.status || x.status===complaintFilter.status) && (!complaintFilter.type || x.type===complaintFilter.type));
+  const opn = COMPLAINTS.filter(x=>x.status==='open').length;
+  const rows = list.slice(0,200).map(x=>`<tr><td>${x.createdAt&&x.createdAt.toDate?fmtDate(localISO(x.createdAt.toDate())):''}</td><td>${escapeHTML(x.customerName||'')}<div class="smallMuted">كود ${escapeHTML(String(x.customerCode||''))} · ${escapeHTML(x.city||'')}</div></td>
+    <td>${CC_TYPES[x.type]||''}</td><td>${escapeHTML(x.item||'-')}${x.qty?' ×'+Number(x.qty):''}</td><td style="white-space:normal;min-width:160px;">${escapeHTML(x.note||'')}${x.resolution?'<div class="smallMuted">✅ '+escapeHTML(x.resolution)+'</div>':''}</td>
+    <td>${escapeHTML(x.repName||x.createdBy||'')}</td><td><span class="badge ${x.status==='open'?'badge-amber':'badge-green'}">${x.status==='open'?'مفتوحة':'تم الحل'}</span></td>
+    <td>${isAdminLike()&&x.status==='open'?`<button class="btn btn-outline btn-sm" onclick="resolveComplaint(${escapeHTML(JSON.stringify(x.id))})">✔ حل</button>`:''}</td></tr>`).join('');
+  return `<div class="card"><div class="pageHead" style="margin-bottom:8px;"><div><h2 style="font-size:15px;">↩️ المرتجعات والشكاوى</h2><div class="desc">مفتوحة حالياً: <b>${opn}</b></div></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <select onchange="complaintFilter.status=this.value;renderView()"><option value="">كل الحالات</option><option value="open" ${complaintFilter.status==='open'?'selected':''}>مفتوحة</option><option value="resolved" ${complaintFilter.status==='resolved'?'selected':''}>تم الحل</option></select>
+      <select onchange="complaintFilter.type=this.value;renderView()"><option value="">كل الأنواع</option>${Object.keys(CC_TYPES).map(k=>`<option value="${k}" ${complaintFilter.type===k?'selected':''}>${CC_TYPES[k]}</option>`).join('')}</select></div>
+    <div class="tableWrap"><table><thead><tr><th>التاريخ</th><th>العميل</th><th>النوع</th><th>الصنف</th><th>التفاصيل</th><th>المندوب</th><th>الحالة</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" style="text-align:center;padding:18px;">مفيش بيانات</td></tr>'}</tbody></table></div></div>`;
+}
 function claimInfoHTML(code){
   const c = findClaim(code);
   if(!c) return '';
@@ -3874,6 +3982,7 @@ function viewAddVisit(){
       </div>
       <div style="display:flex;gap:4px;">
         ${callWhatsAppButtonsHTML(addVisitState.customer.phone)}
+        <button class="btn btn-outline btn-sm" onclick="openCustomerCard(${escapeHTML(JSON.stringify(String(addVisitState.customer.code)))})">📇 الكارت</button>
         <button class="btn btn-ghost btn-sm" onclick="clearCustomer()">تغيير ✕</button>
       </div>
     </div>
@@ -8589,9 +8698,9 @@ function cityTargetsEditorHTML(canEdit){
 }
 function viewReportsBody(){
   if(CURRENT_USER.role==='rep'){
-    const RT = [['repmatrix','📊 أدائي'],['compete','🏆 المنافسة'],['contests','🎁 المسابقات'],['citycompare','🏙️ مبيعات مدني'],['repcustomers','🏥 عملائي'],['abc','🎯 تصنيف عملائي']];
+    const RT = [['repmatrix','📊 أدائي'],['compete','🏆 المنافسة'],['contests','🎁 المسابقات'],['citycompare','🏙️ مبيعات مدني'],['repcustomers','🏥 عملائي'],['abc','🎯 تصنيف عملائي'],['complaints','↩️ مرتجعاتي وشكاواي']];
     if(!RT.some(x=>x[0]===reportsTab)) reportsTab = 'repmatrix';
-    const bodies = {repmatrix:viewRepMatrixReport, citycompare:viewCityYearCompare, repcustomers:viewRepCustomersTrend, abc:viewAbcRiskReport, compete:viewCompetition, contests:viewContests};
+    const bodies = {repmatrix:viewRepMatrixReport, citycompare:viewCityYearCompare, repcustomers:viewRepCustomersTrend, abc:viewAbcRiskReport, compete:viewCompetition, contests:viewContests, complaints:viewComplaintsReport};
     return `
       <div class="card"><div class="pageHead" style="margin-bottom:8px;"><h2 style="font-size:15px;">تقاريري</h2><div class="desc">أداؤك، ومبيعات مدنك على مدار السنة، وعملاؤك</div></div></div>
       <div class="segRow">${RT.map(x=>`<button class="seg ${reportsTab===x[0]?'on':''}" onclick="setReportsTab('${x[0]}')">${x[1]}</button>`).join('')}</div>
@@ -8613,6 +8722,7 @@ function viewReportsBody(){
     citycompare: viewCityYearCompare,
     claims: viewClaimsReport,
     repbonus: ()=> CURRENT_USER.role==='admin' ? viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>',
+    complaints: viewComplaintsReport,
     unvisited: viewUnvisitedReport,
     coverage: viewCoverageReport,
     routeadherence: viewRouteAdherenceReport,
@@ -11075,6 +11185,7 @@ function viewUnvisitedReport(){
           <div class="smallMuted">كود ${escapeHTML(x.c.code)}${x.c.area?' · '+escapeHTML(x.c.area):''}${x.last?' · آخر زيارة '+fmtDate(x.last):''}</div></div>
         <span class="badge ${x.gap>=99999||x.gap>60?'badge-red':'badge-amber'}">${unvGapText(x.gap)}</span>
         ${callWhatsAppButtonsHTML(x.c.phone)}
+        <button class="btn btn-outline btn-sm" onclick="openCustomerCard(${escapeHTML(JSON.stringify(String(x.c.code)))})">📇</button>
         ${CURRENT_USER.role==='rep'?`<button class="btn btn-primary btn-sm" onclick="quickVisitFor(${escapeHTML(JSON.stringify(x.c.code))})">📝</button>`:''}</div>`).join('');
     const repBtns = admin ? g.reps.slice(0,3).map((r,ri)=>`<button class="btn btn-primary btn-sm" onclick="unvSend(${gi},${ri})">📤 ابعت لـ ${escapeHTML(r.name)}</button>`).join('') + (g.reps.length?'':`<button class="btn btn-primary btn-sm" onclick="unvSend(${gi},0)">📤 ابعت رسالة</button>`) + `<button class="btn btn-outline btn-sm" onclick="unvCopy(${gi})">📋 نسخ</button>` : '';
     return `<details class="card" style="margin-bottom:10px;" ${groups.length<=3?'open':''}>
@@ -11715,7 +11826,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.30): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.31): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -11817,6 +11928,24 @@ service cloud.firestore {
     }
 
     // ===== خطة الزيارات =====
+    // المرتجعات والشكاوى: المندوب يسجّل ويقرا بتاعته بس، والإدارة تقفل وتتابع
+    match /complaints/{id} {
+      allow read: if isAdminOrManager() || (isRep() && resource.data.get('repId', '') == myRepId());
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['customerCode','customerName','city','type','item','qty','note','status','visitId','visitDate','repId','repName','createdBy','createdAt'])
+        && request.resource.data.keys().hasAll(['customerCode','type','status','createdBy','createdAt'])
+        && request.resource.data.status == 'open'
+        && request.resource.data.type in ['return','complaint','other']
+        && request.resource.data.createdBy == myUsername()
+        && request.resource.data.createdAt == request.time
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600))
+        && (!('item' in request.resource.data) || (request.resource.data.item is string && request.resource.data.item.size() <= 200));
+      allow update: if isAdminOrManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolution','resolvedBy','resolvedAt'])
+        && request.resource.data.status in ['open','resolved'];
+      allow delete: if isAdmin();
+    }
+
     match /plannedVisits/{id} {
       // المندوب يقرا خطته هو بس (الاستعلام لازم يحتوي where repId == ...)
       allow read: if isAdminOrManager() || myRole() == 'telesales'
