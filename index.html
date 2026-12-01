@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.31)</title>
+<title>Ziedane CRM (v3.33)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.31';
+const APP_VERSION = '3.33';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1820,7 +1820,7 @@ function dataNeededForView(view){
 function ensureDataForView(view){
   const needed = dataNeededForView(view);
   // الأدمن والمشرف محتاجين المتابعات والطلبيات المقترحة دايماً عشان تنبيهات العناصر الجديدة
-  if(isAdminLike()){ needed.push('followups'); needed.push('suggestedOrders'); }
+  if(isAdminLike()){ needed.push('followups'); needed.push('suggestedOrders'); needed.push('complaints'); }
   needed.push('portalCfg');
   needed.push('repRequests');   // طلبات المناديب للإدارة (المندوب بيشوف طلباته، والمدير/الأدمن بيشوفوا الكل)
   needed.push('companyCfg');   // اسم الشركة ولوجو الشريط العلوي
@@ -2271,6 +2271,7 @@ function renderView(){
     if(currentView==='dashboard') [drawDashboardCharts,drawReportCharts,drawClaimsChart,drawSalesReportCharts,drawCoverageChart].forEach(f=>setTimeout(f,30));
     if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
     if(currentView==='dashboard' && reportsTab==='citycompare') setTimeout(drawCityCompareCharts, 30);
+    if(currentView==='customers' && custTab==='reports') setTimeout(drawCustomerCharts, 30);
     if(currentView==='customerstatement') setTimeout(drawCustomerStatementChart, 30);
     if(currentView==='citysales') setTimeout(drawCitySalesChart, 30);
     if(currentView==='citysales') setTimeout(loadCityThresholds, 30);
@@ -3463,6 +3464,8 @@ function dashboardAttentionHTML(list){
   if(!isRep){
     const newOrders = (isAdminLike() || isPortalNotifyUser()) ? PORTAL_ORDERS.filter(o=>(o.status||'new')==='new').length : 0;
     if(newOrders>0) chips.push(`<button class="alertChip red" onclick="goTo('portalorders')">🛒 ${newOrders} طلبية بوابة جديدة</button>`);
+    const openComps = isAdminLike() ? COMPLAINTS.filter(x=>x.status==='open').length : 0;
+    if(openComps>0) chips.push(`<button class="alertChip red" onclick="setReportsTab('complaints')">↩️ ${openComps} مرتجع/شكوى مفتوحة</button>`);
     const stale = staleCountFast();
     if(stale>0) chips.push(`<button class="alertChip" onclick="openStaleReport()">⏳ ${stale} عميل بدون زيارة +${staleThresholdDays} يوم</button>`);
     if(now.getDay()!==5){ // الجمعة إجازة
@@ -5792,64 +5795,283 @@ function exportVisitsCSV(){
 /* ==========================================================================
    CUSTOMERS
    ========================================================================== */
-let customerFilters = {q:'', city:'', payment:''};
 
 function baseCustomersList(){ return visibleCustomers(); }
 
-function viewCustomers(){
-  const cities = [...new Set(baseCustomersList().map(c=>c.city).filter(Boolean))].sort();
-  const payments = [...new Set(baseCustomersList().map(c=>c.payment).filter(Boolean))].sort();
-  const canEdit = CURRENT_USER.role==='admin';
-  const importFileBtn = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleCustomersExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
-  const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openCustomerModal()">+ عميل جديد</button>` : '';
-
-  return `
-    <div class="pageHead">
-      <div><h2>قاعدة العملاء</h2><div class="desc" id="customersCountDesc">${baseCustomersList().length} عميل</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">${importFileBtn}${addBtn}</div>
-    </div>
-    <div class="card">
-      <div class="filterBar">
-        <div class="searchBox" style="flex:1;min-width:200px;">
-          <span class="sIcon">🔍</span>
-          <input id="customerSearchInput" type="text" placeholder="بحث بالاسم أو الكود أو المنطقة..." value="${escapeHTML(customerFilters.q)}" oninput="customerFilters.q=this.value; dbnc('updateCustomersResults',updateCustomersResults)">
-          ${micButtonHTML('customerSearchInput','updateCustomersResults')}
-        </div>
-        <select onchange="customerFilters.city=this.value; updateCustomersResults();">
-          <option value="">كل المدن</option>
-          ${cities.map(c=>`<option value="${escapeHTML(c)}" ${customerFilters.city===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}
-        </select>
-        <select onchange="customerFilters.payment=this.value; updateCustomersResults();">
-          <option value="">كل حالات الدفع</option>
-          ${payments.map(p=>`<option value="${escapeHTML(p)}" ${customerFilters.payment===p?'selected':''}>${escapeHTML(p)}</option>`).join('')}
-        </select>
-      </div>
-      <div class="tableWrap" id="customersTableWrap">${customersTableHTML(filteredCustomers())}</div>
-    </div>
-  `;
+/* ==========================================================================
+   قاعدة العملاء: استيراد/تصدير بالأعمدة (11 عمود) + فلاتر + طباعة + تقارير اكتمال البيانات + رسوم
+   ========================================================================== */
+const CUST_COLS = [   // ترتيب الملف: key في الداتا ← عنوان العمود
+  ['code','كود العميل'],['name','اسم العميل'],['gov','المحافظة'],['city','المدينة'],['area','المنطقة'],['address','العنوان'],
+  ['phone','التليفون'],['payment','حالة الدفع'],['taxId','الرقم الضريبى'],['license','رقم الرخصة'],['spatial','الكود المكاني']];
+const CUST_QUALITY = ['gov','city','area','address','phone','payment','taxId','license','spatial'];   // الحقول اللي بنقيس اكتمالها
+const CUST_LBL = Object.fromEntries(CUST_COLS);
+let customerFilters = {q:'', city:'', gov:'', payment:'', missing:''};
+let custTab = 'list';
+function custHdrKey(h){
+  const t = String(h||'').replace(/[\sً-ْ]/g,'').replace(/ى/g,'ي').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').toLowerCase();
+  if(!t) return '';
+  if(t.includes('مكاني')) return 'spatial';
+  if(t.includes('ضريب')) return 'taxId';
+  if(t.includes('رخص')) return 'license';
+  if(t.includes('محافظ')) return 'gov';
+  if(t.includes('مدين')) return 'city';
+  if(t.includes('منطق')) return 'area';
+  if(t.includes('عنوان')) return 'address';
+  if(t.includes('تليفون')||t.includes('هاتف')||t.includes('موبايل')||t.includes('phone')||t.includes('محمول')) return 'phone';
+  if(t.includes('دفع')) return 'payment';
+  if(t.includes('اسم')) return 'name';
+  if(t.includes('كود')||t==='code') return 'code';
+  return '';
 }
-
+function custNormPhone(v){
+  let d = String(v==null?'':v).replace(/[^\d]/g,'');
+  if(!d) return '';
+  if(d.length===10 && d[0]==='1') d = '0'+d;     // موبايل ضاع منه الصفر في الإكسيل
+  return d;
+}
+function custMissing(c){ return CUST_QUALITY.filter(k=>!String(c[k]==null?'':c[k]).trim()); }
+function custPct(c){ return Math.round((CUST_QUALITY.length - custMissing(c).length)/CUST_QUALITY.length*100); }
+function custParseRows(aoa){
+  const hdr = (aoa[0]||[]).map(custHdrKey);
+  const hasHdr = hdr.includes('code') && hdr.includes('name');
+  const body = aoa.slice(1);
+  const rows = body.filter(r=>r && String(r[hasHdr?hdr.indexOf('code'):0]??'').trim() && !isTotalRowLabel(r[hasHdr?hdr.indexOf('code'):0])).map(r=>{
+    const o = {};
+    if(hasHdr) hdr.forEach((k,i)=>{ if(k && !(k in o)) o[k] = r[i]; });
+    else { ['code','name','city','area','payment','phone'].forEach((k,i)=>{ o[k] = r[i]; }); }   // الشكل القديم (بدون عناوين)
+    const out = {};
+    CUST_COLS.forEach(([k])=>{ out[k] = String(o[k]==null?'':o[k]).trim(); });
+    out.phone = custNormPhone(out.phone);
+    return out;
+  });
+  return {rows, hasHdr, mapped: hdr.filter(Boolean)};
+}
+async function handleCustomersExcelImport(file){
+  if(!file) return;
+  try{
+    toast('جاري قراءة الملف...','warn');
+    await loadXLSX();
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array'});
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
+    const {rows, hasHdr, mapped} = custParseRows(aoa);
+    if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
+    // فحص الجودة قبل الاستيراد
+    const seen = new Map(), dups = [];
+    rows.forEach(r=>{ if(seen.has(r.code)) dups.push(r.code); seen.set(r.code,true); });
+    const noName = rows.filter(r=>!r.name).length;
+    const existing = new Set(CUSTOMERS.map(c=>String(c.code)));
+    const fileCodes = new Set(rows.map(r=>r.code));
+    const added = rows.filter(r=>!existing.has(r.code)).length;
+    const removed = CUSTOMERS.filter(c=>!fileCodes.has(String(c.code))).length;
+    const miss = k=>rows.filter(r=>!r[k]).length;
+    const badPhone = rows.filter(r=>r.phone && (r.phone.length<7 || r.phone.length>12)).length;
+    const warn = [];
+    if(!hasHdr) warn.push('⚠️ مفيش صف عناوين معروف: اتقرا بالترتيب القديم (كود، اسم، مدينة، منطقة، حالة الدفع، هاتف).');
+    if(dups.length) warn.push(`⚠️ <b>${dups.length}</b> كود مكرر (${escapeHTML([...new Set(dups)].slice(0,5).join('، '))}...)`);
+    if(noName) warn.push(`⚠️ <b>${noName}</b> عميل من غير اسم`);
+    if(badPhone) warn.push(`⚠️ <b>${badPhone}</b> رقم تليفون شكله غلط`);
+    if(removed) warn.push(`🗑 <b>${removed}</b> عميل موجود حالياً وغير موجود في الملف هيتحذف (الاستيراد بيستبدل القاعدة كلها)`);
+    const note = `<div style="background:#F4F7F7;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12.5px;line-height:1.9;">
+      الأعمدة المتعرّف عليها: <b>${escapeHTML(mapped.map(k=>CUST_LBL[k]).join('، ')||'-')}</b><br>
+      عملاء جدد: <b>${added}</b> · موجودين: <b>${rows.length-added}</b><br>
+      ناقص: تليفون <b>${miss('phone')}</b> · رقم ضريبي <b>${miss('taxId')}</b> · رخصة <b>${miss('license')}</b> · عنوان <b>${miss('address')}</b> · كود مكاني <b>${miss('spatial')}</b>
+      ${warn.length?'<br>'+warn.join('<br>'):''}</div>`;
+    showImportPreview('قاعدة العملاء', CUST_COLS.map(c=>c[1]), rows.map(r=>CUST_COLS.map(([k])=>r[k])),
+      async ()=>{
+        toast(`جاري التحديث (${rows.length} عميل)...`,'warn');
+        const res = await replaceCollectionData('customers', rows);
+        logAudit('import','customers', `استيراد ${rows.length} عميل من ${file.name} (جديد ${res.added}، اتحذف ${res.deleted})`);
+        toast('تم تحديث قاعدة العملاء بنجاح ✔','ok');
+      }, note);
+  }catch(e){
+    console.error(e);
+    toast('فشل استيراد الملف - تأكد إنه إكسيل وفيه أعمدة كود العميل واسم العميل','err');
+  }
+}
+async function exportCustomersXLSX(list, fname, extraCol){
+  if(!list.length){ toast('مفيش عملاء للتصدير','warn'); return; }
+  await loadXLSX();
+  const head = CUST_COLS.map(c=>c[1]).concat(extraCol?[extraCol.label]:[]);
+  const aoa = [head].concat(list.map(c=>CUST_COLS.map(([k])=>c[k]==null?'':c[k]).concat(extraCol?[extraCol.fn(c)]:[])));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = head.map((h,i)=>({wch:[10,26,12,14,18,34,13,16,13,10,15,22][i]||14}));
+  const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true}]};
+  XLSX.utils.book_append_sheet(wb, ws, 'customer');
+  XLSX.writeFile(wb, fname);
+}
+function exportCustomersFiltered(){ exportCustomersXLSX(filteredCustomers(), 'customers-'+todayISO()+'.xlsx'); }
+function exportCustomersIncomplete(){
+  exportCustomersXLSX(baseCustomersList().filter(c=>custMissing(c).length), 'customers-incomplete-'+todayISO()+'.xlsx', {label:'البيانات الناقصة', fn:c=>custMissing(c).map(k=>CUST_LBL[k]).join('، ')});
+}
+function exportCustomersTemplate(){
+  exportCustomersXLSX([{code:'1001',name:'اسم العميل',gov:'القليوبية',city:'المدينة',area:'المنطقة',address:'العنوان',phone:'01000000000',payment:'نقدي أخر الشهر',taxId:'123456789',license:'123',spatial:''}], 'customers-template.xlsx');
+}
+function printCustomersList(){
+  const list = filteredCustomers();
+  if(!list.length){ toast('مفيش بيانات للطباعة','warn'); return; }
+  const cols = ['code','name','city','area','phone','payment','taxId','license'];
+  document.getElementById('printArea').innerHTML = `<div class="printHeader"><div class="printLogo"><span class="logoZ">Z</span>⚡</div><div><h1>قاعدة العملاء</h1>
+    <div class="printMeta">${escapeHTML((COMPANY&&(COMPANY.nameAr||COMPANY.name))||'شركة الصيادلة العرب')} · ${fmtDateArabic(todayISO())} · ${list.length} عميل${customerFilters.city?' · '+escapeHTML(customerFilters.city):''}${customerFilters.missing?' · '+escapeHTML(CUST_MISS_OPTS.find(o=>o[0]===customerFilters.missing)?.[1]||''):''}</div></div></div>
+    <table class="printTable"><thead><tr>${cols.map(k=>`<th>${CUST_LBL[k]}</th>`).join('')}</tr></thead><tbody>${list.slice(0,2000).map(c=>`<tr>${cols.map(k=>`<td>${escapeHTML(String(c[k]==null?'':c[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="printFooter">تم إنشاء هذا التقرير من ${APP_NAME}</div>`;
+  printSoon();
+}
+const CUST_MISS_OPTS = [['','كل العملاء'],['any','ناقص أي بيانات'],['phone','بدون تليفون'],['taxId','بدون رقم ضريبي'],['license','بدون رخصة'],['address','بدون عنوان'],['spatial','بدون كود مكاني'],['area','بدون منطقة'],['complete','بياناتهم مكتملة']];
 function filteredCustomers(){
   let list = baseCustomersList();
-  if(customerFilters.city) list = list.filter(c=>c.city===customerFilters.city);
-  if(customerFilters.payment) list = list.filter(c=>c.payment===customerFilters.payment);
-  if(customerFilters.q){
-    const ql = customerFilters.q.toLowerCase();
-    list = list.filter(c=>(c.name||'').toLowerCase().includes(ql) || (c.code||'').toString().includes(customerFilters.q) || (c.area||'').toLowerCase().includes(ql));
+  const f = customerFilters;
+  if(f.city) list = list.filter(c=>c.city===f.city);
+  if(f.gov) list = list.filter(c=>c.gov===f.gov);
+  if(f.payment) list = list.filter(c=>c.payment===f.payment);
+  if(f.missing==='any') list = list.filter(c=>custMissing(c).length);
+  else if(f.missing==='complete') list = list.filter(c=>!custMissing(c).length);
+  else if(f.missing) list = list.filter(c=>custMissing(c).includes(f.missing));
+  if(f.q){
+    const ql = f.q.toLowerCase();
+    list = list.filter(c=>(c.name||'').toLowerCase().includes(ql) || String(c.code||'').includes(f.q) || (c.area||'').toLowerCase().includes(ql) || String(c.phone||'').includes(f.q) || String(c.taxId||'').includes(f.q) || String(c.license||'').includes(f.q) || (c.address||'').toLowerCase().includes(ql));
   }
   return list;
 }
-
 function updateCustomersResults(){
   const list = filteredCustomers();
   const countEl = document.getElementById('customersCountDesc');
   if(countEl) countEl.textContent = `${list.length} عميل`;
   const tableEl = document.getElementById('customersTableWrap');
   if(tableEl) tableEl.innerHTML = customersTableHTML(list);
+}
+function setCustTab(t){ custTab = t; renderView(); }
+function customersTableHTML(list){
+  const canEdit = CURRENT_USER.role==='admin';
+  const rows = list.slice(0,400).map(c=>{
+    const ms = custMissing(c), pct = custPct(c);
+    return `<tr>
+      <td>${escapeHTML(c.code)}</td>
+      <td style="white-space:normal;min-width:150px;">${escapeHTML(c.name)}</td>
+      <td>${escapeHTML(c.city||'')}<div class="smallMuted">${escapeHTML(c.area||'')}</div></td>
+      <td>${escapeHTML(c.phone||'')}</td>
+      <td><span class="badge badge-gray">${escapeHTML(c.payment||'')}</span></td>
+      <td>${escapeHTML(c.taxId||'')}</td><td>${escapeHTML(c.license||'')}</td>
+      <td title="${escapeHTML(ms.map(k=>CUST_LBL[k]).join('، '))}"><span class="badge ${pct===100?'badge-green':pct>=70?'badge-amber':'badge-red'}">${pct}%</span></td>
+      <td style="white-space:nowrap;">
+        ${callWhatsAppButtonsHTML(c.phone)}
+        <button class="btn btn-ghost btn-sm" onclick="openCustomerCard(${escapeHTML(JSON.stringify(String(c.code)))})">📇</button>
+        <button class="btn btn-ghost btn-sm" onclick="quickVisitFor(${escapeHTML(JSON.stringify(c.code))})">📝</button>
+        ${canEdit?`<button class="btn btn-ghost btn-sm" onclick="openCustomerModal(${escapeHTML(JSON.stringify(c.id))})">✎</button>`:''}
+      </td></tr>`;}).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
+  return `<table><thead><tr><th>الكود</th><th>اسم العميل</th><th>المدينة / المنطقة</th><th>التليفون</th><th>حالة الدفع</th><th>الرقم الضريبي</th><th>الرخصة</th><th>الاكتمال</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    ${list.length>400?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 400 نتيجة من ${list.length} - استخدم الفلاتر أو التصدير للباقي</div>`:''}`;
+}
+function viewCustomers(){
+  const base = baseCustomersList();
+  const cities = [...new Set(base.map(c=>c.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const govs = [...new Set(base.map(c=>c.gov).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const payments = [...new Set(base.map(c=>c.payment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const canEdit = CURRENT_USER.role==='admin', canExport = isAdminLike();
+  const btns = [
+    canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد إكسيل<input type="file" accept=".xlsx,.xls" onchange="handleCustomersExcelImport(this.files[0]);this.value=''" style="display:none;"></label>` : '',
+    canEdit ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersTemplate()">📄 نموذج</button>` : '',
+    canExport ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersFiltered()">⬇️ تصدير</button>` : '',
+    `<button class="btn btn-outline btn-sm" onclick="printCustomersList()">🖨 طباعة</button>`,
+    canEdit ? `<button class="btn btn-primary btn-sm" onclick="openCustomerModal()">+ عميل جديد</button>` : ''].join('');
+  const sel = (k, opts, ph)=>`<select onchange="customerFilters.${k}=this.value; updateCustomersResults();"><option value="">${ph}</option>${opts.map(o=>`<option value="${escapeHTML(o)}" ${customerFilters[k]===o?'selected':''}>${escapeHTML(o)}</option>`).join('')}</select>`;
+  const tabs = `<div class="segRow" style="margin:0 0 10px;"><button class="seg ${custTab==='list'?'on':''}" onclick="setCustTab('list')">📋 القائمة</button><button class="seg ${custTab==='reports'?'on':''}" onclick="setCustTab('reports')">📊 تقارير واكتمال البيانات</button></div>`;
+  const head = `<div class="pageHead"><div><h2>قاعدة العملاء</h2><div class="desc" id="customersCountDesc">${custTab==='list'?filteredCustomers().length:base.length} عميل</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${btns}</div></div>${tabs}`;
+  if(custTab==='reports') return head + viewCustomersReports(base);
+  return head + `
+    <div class="card">
+      <div class="filterBar" style="flex-wrap:wrap;">
+        <div class="searchBox" style="flex:1;min-width:200px;">
+          <span class="sIcon">🔍</span>
+          <input id="customerSearchInput" type="text" placeholder="بحث بالاسم أو الكود أو التليفون أو الرقم الضريبي..." value="${escapeHTML(customerFilters.q)}" oninput="customerFilters.q=this.value; dbnc('updateCustomersResults',updateCustomersResults)">
+          ${micButtonHTML('customerSearchInput','updateCustomersResults')}
+        </div>
+        ${sel('gov', govs, 'كل المحافظات')}${sel('city', cities, 'كل المدن')}${sel('payment', payments, 'كل حالات الدفع')}
+        <select onchange="customerFilters.missing=this.value; updateCustomersResults();">${CUST_MISS_OPTS.map(o=>`<option value="${o[0]}" ${customerFilters.missing===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>
+      </div>
+      <div class="tableWrap" id="customersTableWrap">${customersTableHTML(filteredCustomers())}</div>
+    </div>`;
+}
+function viewCustomersReports(base){
+  const n = base.length || 1;
+  const filled = k=>base.filter(c=>String(c[k]==null?'':c[k]).trim()).length;
+  const complete = base.filter(c=>!custMissing(c).length).length;
+  const avgPct = base.length ? Math.round(base.reduce((a,c)=>a+custPct(c),0)/base.length) : 0;
+  const kp = (ic,l,v,col)=>`<div class="kpi2"><div class="kic" style="background:${col||'var(--teal-light)'};color:var(--teal-dark);">${ic}</div><div class="kbody"><div class="klbl">${l}</div><div class="kval" style="font-size:19px;">${v}</div></div></div>`;
+  // ناقص لكل مدينة
+  const byCity = new Map();
+  base.forEach(c=>{ const k = c.city||'بدون مدينة'; if(!byCity.has(k)) byCity.set(k,{n:0,pct:0,m:{}}); const o = byCity.get(k); o.n++; o.pct += custPct(c); custMissing(c).forEach(f=>{ o.m[f]=(o.m[f]||0)+1; }); });
+  const cityRows = [...byCity.entries()].map(([k,o])=>({k,n:o.n,p:Math.round(o.pct/o.n),m:o.m})).sort((a,b)=>a.p-b.p);
+  const worst = base.map(c=>({c, ms:custMissing(c)})).filter(x=>x.ms.length).sort((a,b)=>b.ms.length-a.ms.length).slice(0,25);
+  return `<div class="card"><div class="kpis" style="margin-bottom:0;">
+      ${kp('🏥','إجمالي العملاء',base.length)}${kp('✅','بياناتهم مكتملة',complete,'#E3F3F0')}${kp('📈','متوسط الاكتمال',avgPct+'%')}
+      ${kp('📞','بدون تليفون',base.length-filled('phone'),'#FBEEDB')}${kp('🧾','بدون رقم ضريبي',base.length-filled('taxId'),'#FBEEDB')}${kp('🪪','بدون رخصة',base.length-filled('license'),'#FBEEDB')}</div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">نسبة اكتمال كل حقل</h2></div><div style="height:300px;"><canvas id="chCustField"></canvas></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">عدد العملاء لكل مدينة</h2></div><div style="height:280px;"><canvas id="chCustCity"></canvas></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">توزيع حالات الدفع</h2></div><div style="height:260px;"><canvas id="chCustPay"></canvas></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">اكتمال البيانات لكل مدينة (%)</h2></div><div style="height:280px;"><canvas id="chCustCityQ"></canvas></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">الناقص في كل مدينة</h2></div>
+      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="text-align:center;">العملاء</th><th style="text-align:center;">الاكتمال</th><th style="text-align:center;">تليفون</th><th style="text-align:center;">ضريبي</th><th style="text-align:center;">رخصة</th><th style="text-align:center;">عنوان</th><th style="text-align:center;">كود مكاني</th></tr></thead>
+      <tbody>${cityRows.map(r=>`<tr><td style="font-weight:700;">${escapeHTML(r.k)}</td><td style="text-align:center;">${r.n}</td><td style="text-align:center;"><span class="badge ${r.p>=90?'badge-green':r.p>=70?'badge-amber':'badge-red'}">${r.p}%</span></td>${['phone','taxId','license','address','spatial'].map(f=>`<td style="text-align:center;">${r.m[f]||'·'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:14px;">أكتر عملاء ناقصين بيانات</h2><button class="btn btn-outline btn-sm" onclick="exportCustomersIncomplete()">⬇️ تصدير كل الناقصين</button></div>
+      <div class="tableWrap"><table><thead><tr><th>الكود</th><th>العميل</th><th>المدينة</th><th>الاكتمال</th><th>الناقص</th></tr></thead><tbody>${worst.map(x=>`<tr><td>${escapeHTML(x.c.code)}</td><td>${escapeHTML(x.c.name)}</td><td>${escapeHTML(x.c.city||'')}</td><td>${custPct(x.c)}%</td><td style="white-space:normal;">${escapeHTML(x.ms.map(k=>CUST_LBL[k]).join('، '))}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:16px;">🎉 كل البيانات مكتملة</td></tr>'}</tbody></table></div></div>`;
+}
+function drawCustomerCharts(){
+  destroyCharts(['chCustField','chCustCity','chCustPay','chCustCityQ']);
+  if(currentView!=='customers' || custTab!=='reports' || typeof Chart==='undefined') return;
+  const base = baseCustomersList(); if(!base.length) return;
+  const T='#0F7A6B', A='#D68910', R='#C0392B';
+  const fields = CUST_QUALITY.map(k=>({k, p: Math.round(base.filter(c=>String(c[k]==null?'':c[k]).trim()).length/base.length*100)}));
+  mkChart('chCustField','bar',{labels:fields.map(f=>CUST_LBL[f.k]), datasets:[{label:'مكتمل %', data:fields.map(f=>f.p), backgroundColor:fields.map(f=>f.p>=90?T:f.p>=60?A:R), borderRadius:6}]},
+    {indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{max:100}}});
+  const bc = {}; base.forEach(c=>{ const k=c.city||'بدون مدينة'; bc[k]=(bc[k]||0)+1; });
+  const cs = Object.entries(bc).sort((a,b)=>b[1]-a[1]);
+  mkChart('chCustCity','bar',{labels:cs.map(x=>x[0]), datasets:[{label:'عملاء', data:cs.map(x=>x[1]), backgroundColor:T, borderRadius:6}]},{plugins:{legend:{display:false}}});
+  const bp = {}; base.forEach(c=>{ const k=c.payment||'غير محدد'; bp[k]=(bp[k]||0)+1; });
+  const ps = Object.entries(bp).sort((a,b)=>b[1]-a[1]);
+  mkChart('chCustPay','doughnut',{labels:ps.map(x=>x[0]), datasets:[{data:ps.map(x=>x[1]), backgroundColor:['#0F7A6B','#D68910','#2E6FB5','#7B5EA7','#C0392B','#6B7A7A','#3AA88F','#B8860B']}]},{plugins:{legend:{position:'bottom'}}});
+  const cq = {}; base.forEach(c=>{ const k=c.city||'بدون مدينة'; (cq[k]=cq[k]||[]).push(custPct(c)); });
+  const qs = Object.entries(cq).map(([k,a])=>[k, Math.round(a.reduce((x,y)=>x+y,0)/a.length)]).sort((a,b)=>a[1]-b[1]);
+  mkChart('chCustCityQ','bar',{labels:qs.map(x=>x[0]), datasets:[{label:'اكتمال %', data:qs.map(x=>x[1]), backgroundColor:qs.map(x=>x[1]>=90?T:x[1]>=70?A:R), borderRadius:6}]},{plugins:{legend:{display:false}}, scales:{y:{max:100}}});
+}
+function openCustomerModal(id){
+  const c = id ? CUSTOMERS.find(x=>x.id===id) : null;
+  const modal = document.createElement('div');
+  modal.className='modalBg';
+  const pays = [...new Set(PAYMENT_STATUSES.concat(CUSTOMERS.map(x=>x.payment).filter(Boolean)))];
+  const f = (k,label,extra)=>`<div class="field"><label>${label}</label><input id="m_${k}" ${extra||''} value="${escapeHTML(c?.[k]||'')}"></div>`;
+  modal.innerHTML = `
+    <div class="modal" style="max-height:92vh;overflow-y:auto;">
+      <h3>${c?'تعديل بيانات عميل':'إضافة عميل جديد'}</h3>
+      <div class="grid grid-2">${f('code','كود العميل')}${f('name','اسم العميل')}</div>
+      <div class="grid grid-2">${f('gov','المحافظة')}${f('city','المدينة')}</div>
+      <div class="grid grid-2">${f('area','المنطقة')}${f('phone','التليفون','type="tel" placeholder="01xxxxxxxxx"')}</div>
+      ${f('address','العنوان')}
+      <div class="field"><label>حالة الدفع</label><input id="m_payment" list="mPayList" value="${escapeHTML(c?.payment||'')}"><datalist id="mPayList">${pays.map(p=>`<option value="${escapeHTML(p)}">`).join('')}</datalist></div>
+      <div class="grid grid-2">${f('taxId','الرقم الضريبي')}${f('license','رقم الرخصة')}</div>
+      ${f('spatial','الكود المكاني')}
+      <div class="modalActions">
+        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إلغاء</button>
+        ${c?`<button class="btn btn-danger" onclick="deleteCustomer('${c.id}'); this.closest('.modalBg').remove();">حذف</button>`:''}
+        <button class="btn btn-primary" onclick="saveCustomer('${c?.id||''}')">حفظ</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+async function saveCustomer(id){
+  const payload = {};
+  CUST_COLS.forEach(([k])=>{ payload[k] = (document.getElementById('m_'+k)?.value||'').trim(); });
+  payload.phone = custNormPhone(payload.phone);
+  if(!payload.code || !payload.name){ toast('الكود والاسم مطلوبان','warn'); return; }
+  if(!id && CUSTOMERS.some(x=>String(x.code)===payload.code)){ toast('الكود ده موجود بالفعل','warn'); return; }
+  try{
+    if(id) await db.collection('customers').doc(id).update(payload);
+    else await db.collection('customers').add({...payload, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+    toast('تم الحفظ بنجاح','ok');
+    logAudit(id?'edit':'add','customers', `${payload.name} (${payload.code})`);
+    document.querySelector('.modalBg')?.remove();
+  }catch(e){ console.error(e); toast('فشل الحفظ','err'); }
 }
 
 function toWhatsAppNumber(phone){
@@ -5865,27 +6087,6 @@ function callWhatsAppButtonsHTML(phone){
   const waNum = toWhatsAppNumber(phone);
   return `<a href="tel:${telClean}" class="btn btn-ghost btn-sm" title="اتصال بالعميل" onclick="event.stopPropagation()">📞</a><a href="https://wa.me/${waNum}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" title="واتساب" onclick="event.stopPropagation()">💬</a>`;
 }
-function customersTableHTML(list){
-  const canEdit = CURRENT_USER.role==='admin';
-  const rows = list.slice(0,400).map(c=>`
-    <tr>
-      <td>${escapeHTML(c.code)}</td>
-      <td style="white-space:normal;min-width:160px;">${escapeHTML(c.name)}</td>
-      <td>${escapeHTML(c.city)}</td>
-      <td>${escapeHTML(c.area||'')}</td>
-      <td><span class="badge badge-gray">${escapeHTML(c.payment||'')}</span></td>
-      <td>
-        ${callWhatsAppButtonsHTML(c.phone)}
-        <button class="btn btn-ghost btn-sm" onclick="quickVisitFor(${escapeHTML(JSON.stringify(c.code))})">📝 زيارة</button>
-        ${canEdit?`<button class="btn btn-ghost btn-sm" onclick="openCustomerModal(${escapeHTML(JSON.stringify(c.id))})">✎</button>`:''}
-      </td>
-    </tr>`).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
-  return `<table><thead><tr>
-      <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>المنطقة</th><th>حالة الدفع</th><th></th>
-    </tr></thead><tbody>${rows}</tbody></table>
-    ${list.length>400?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 400 نتيجة - استخدم البحث لتضييق النتائج</div>`:''}`;
-}
-
 function quickVisitFor(code){
   const c = findCustomer(code);
   if(!c) return;
@@ -5954,78 +6155,6 @@ async function parseExcelRows(file){
   });
 }
 
-async function handleCustomersExcelImport(file){
-  if(!file) return;
-  try{
-    toast('جاري قراءة الملف...','warn');
-    const rawRows = await parseExcelRows(file);
-    const rows = rawRows.filter(r=>r && r[0] && !isTotalRowLabel(r[0])).map(r=>({
-      code: String(r[0]??'').trim(),
-      name: String(r[1]??'').trim(),
-      city: String(r[2]??'').trim(),
-      area: String(r[3]??'').trim(),
-      payment: String(r[4]??'').trim(),
-      phone: String(r[5]??'').trim()
-    }));
-    if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    showImportPreview('قاعدة العملاء', ['كود','اسم','مدينة','منطقة','حالة الدفع','الهاتف'],
-      rows.map(r=>[r.code,r.name,r.city,r.area,r.payment,r.phone]),
-      async ()=>{
-        toast(`جاري استبدال البيانات (${rows.length} عميل)...`,'warn');
-        await replaceCollectionData('customers', rows);
-        logAudit('import','customers', `استيراد ${rows.length} عميل من ملف ${file.name}`);
-        toast('تم تحديث قاعدة العملاء بنجاح ✔','ok');
-      });
-  }catch(e){
-    console.error(e);
-    toast('فشل استيراد الملف - تأكد من تنسيق الأعمدة (كود، اسم، مدينة، منطقة، حالة الدفع)','err');
-  }
-}
-
-
-function openCustomerModal(id){
-  const c = id ? CUSTOMERS.find(x=>x.id===id) : null;
-  const modal = document.createElement('div');
-  modal.className='modalBg';
-  modal.innerHTML = `
-    <div class="modal">
-      <h3>${c?'تعديل بيانات عميل':'إضافة عميل جديد'}</h3>
-      <div class="field"><label>كود العميل</label><input id="mCode" value="${escapeHTML(c?.code||'')}"></div>
-      <div class="field"><label>اسم العميل</label><input id="mName" value="${escapeHTML(c?.name||'')}"></div>
-      <div class="grid grid-2">
-        <div class="field"><label>المدينة</label><input id="mCity" value="${escapeHTML(c?.city||'')}"></div>
-        <div class="field"><label>المنطقة</label><input id="mArea" value="${escapeHTML(c?.area||'')}"></div>
-      </div>
-      <div class="field"><label>رقم الهاتف</label><input id="mPhone" type="tel" placeholder="01xxxxxxxxx" value="${escapeHTML(c?.phone||'')}"></div>
-      <div class="field"><label>حالة الدفع</label>
-        <select id="mPayment">${PAYMENT_STATUSES.map(p=>`<option value="${p}" ${c?.payment===p?'selected':''}>${p}</option>`).join('')}</select>
-      </div>
-      <div class="modalActions">
-        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إلغاء</button>
-        ${c?`<button class="btn btn-danger" onclick="deleteCustomer('${c.id}'); this.closest('.modalBg').remove();">حذف</button>`:''}
-        <button class="btn btn-primary" onclick="saveCustomer('${c?.id||''}')">حفظ</button>
-      </div>
-    </div>`;
-  document.body.appendChild(modal);
-}
-async function saveCustomer(id){
-  const payload = {
-    code: document.getElementById('mCode').value.trim(),
-    name: document.getElementById('mName').value.trim(),
-    city: document.getElementById('mCity').value.trim(),
-    area: document.getElementById('mArea').value.trim(),
-    phone: document.getElementById('mPhone').value.trim(),
-    payment: document.getElementById('mPayment').value
-  };
-  if(!payload.code || !payload.name){ toast('الكود والاسم مطلوبان','warn'); return; }
-  try{
-    if(id) await db.collection('customers').doc(id).update(payload);
-    else await db.collection('customers').add({...payload, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
-    toast('تم الحفظ بنجاح','ok');
-    logAudit(id?'edit':'add','customers', `${payload.name} (${payload.code})`);
-    document.querySelector('.modalBg')?.remove();
-  }catch(e){ console.error(e); toast('فشل الحفظ','err'); }
-}
 async function deleteCustomer(id){
   if(!confirm('حذف هذا العميل نهائياً؟')) return;
   const c = CUSTOMERS.find(x=>x.id===id);
@@ -10171,7 +10300,7 @@ function renderAuditLogTable(){
 /* ==========================================================================
    IMPORT PREVIEW (معاينة قبل الاستيراد) - يمنع أخطاء ترتيب الأعمدة
    ========================================================================== */
-function showImportPreview(title, columnLabels, rows, onConfirm){
+function showImportPreview(title, columnLabels, rows, onConfirm, noteHTML){
   const previewRows = rows.slice(0,8);
   const modal = document.createElement('div');
   modal.className='modalBg';
@@ -10179,6 +10308,7 @@ function showImportPreview(title, columnLabels, rows, onConfirm){
     <div class="modal" style="max-width:640px;">
       <h3>معاينة قبل الاستيراد: ${escapeHTML(title)}</h3>
       <div class="smallMuted" style="margin-bottom:10px;">تأكدي إن الأعمدة متطابقة صح قبل ما تكملي. سيتم استيراد <b>${rows.length}</b> صف إجمالاً (المعروض هنا أول ${previewRows.length} فقط للمراجعة).</div>
+      ${noteHTML||''}
       <div class="tableWrap" style="max-height:280px;overflow-y:auto;"><table><thead><tr>${columnLabels.map(c=>`<th>${escapeHTML(c)}</th>`).join('')}</tr></thead>
       <tbody>${previewRows.map(r=>`<tr>${r.map(c=>`<td>${escapeHTML(String(c??''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <div class="modalActions">
@@ -11826,7 +11956,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.31): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.33): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
