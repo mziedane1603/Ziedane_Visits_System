@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.33)</title>
+<title>Ziedane CRM (v3.35)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1046,7 +1046,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.33';
+const APP_VERSION = '3.35';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1204,7 +1204,6 @@ const ALL_PAGES = [
   {id:'addvisit',  label:'زيارة جديدة', ic:'📝'},
   {id:'visits',    label:'الزيارات', ic:'📋'},
   {id:'customers', label:'العملاء', ic:'🏥'},
-  {id:'custdata',  label:'بيانات العملاء', ic:'🪪'},
   {id:'inventory', label:'المخزون', ic:'📦'},
   {id:'suggestedorders', label:'الطلبيات المقترحة', ic:'🧾'},
   {id:'portalorders', label:'طلبيات البوابة', ic:'🛒'},
@@ -1231,7 +1230,7 @@ function defaultPermissionsForRole(role){
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
   if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.repbonus=false; p.usage=false; return p; }
   if(role==='rep'){
-    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','custdata','inventory','suggestedorders','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
+    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','suggestedorders','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
     return p;
   }
   if(role==='telesales'){
@@ -1338,12 +1337,12 @@ const NAV_GROUPS = [
   {id:'g_sales',  label:'المبيعات',        ic:'📈',   members:['citysales','customersales','customerstatement']},
   {id:'g_claims', label:'المطالبات والعقود', ic:'💵', members:['claims','agreements']},
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
-  {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers','custdata']},
+  {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'خطتي ومهامي',     ic:'🗺️',   members:['routeplan','calendar']},
   {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','repbonus','definitions','users','auditlog','usage']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
-const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['custdata','claims','agreements','customerstatement','citysales','suggestedorders']};
+const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales','suggestedorders']};
 function navGroupsFor(){
   if(!isSimpleUser()) return NAV_GROUPS;
   return [REP_MORE_GROUP, ...NAV_GROUPS.map(g=>({...g, members:g.members.filter(m=>!REP_MORE_GROUP.members.includes(m))})).filter(g=>g.members.length)];
@@ -1382,7 +1381,7 @@ function groupTabsHTML(){
 // أقسام القايمة: كل صفحة تابعة لقسم، والقايمة بتتعرض مقسّمة بعناوين
 const PAGE_SECTION = {
   dashboard:'main',
-  routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily', custdata:'daily', followup:'daily',
+  routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily', followup:'daily',
   inventory:'sales', suggestedorders:'sales', portalorders:'sales', customersales:'sales', salesdeck:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
   reps:'admin', repbonus:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin',
@@ -1810,7 +1809,6 @@ function dataNeededForView(view){
     case 'inventory': return ['inventory','bonusOffers'];
     case 'suggestedorders': return ['suggestedOrders','inventory','orderTemplates'];
     case 'portalorders': return ['portalOrders','inventory','bonusOffers','users'];
-    case 'custdata': return ['customerData'];
     case 'repbonus': return ['citySales'];
     case 'definitions': return ['companyCfg'].concat(definitionsTab==='ticker' ? ['inventory','bonusOffers'] : []);
     case 'users': return ['users'];
@@ -1825,7 +1823,6 @@ function ensureDataForView(view){
   needed.push('repRequests');   // طلبات المناديب للإدارة (المندوب بيشوف طلباته، والمدير/الأدمن بيشوفوا الكل)
   needed.push('companyCfg');   // اسم الشركة ولوجو الشريط العلوي
   needed.push('ratingCfg');    // مقياس التقييم (عدد النجوم)
-  needed.push('cdFields');     // الحقول المطلوبة من المناديب (بيانات العملاء)
   needed.push('tickerCfg');    // شريط الأصناف اللي عليها بونص
   if(isAdminLike() || isPortalNotifyUser()) needed.push('portalOrders');
   needed.forEach(n=>{
@@ -2262,7 +2259,6 @@ function renderView(){
     else if(currentView==='repbonus') main.innerHTML = viewRepBonus();
     else if(currentView==='suggestedorders') main.innerHTML = viewSuggestedOrders();
     else if(currentView==='portalorders') main.innerHTML = viewPortalOrders();
-    else if(currentView==='custdata') main.innerHTML = viewCustData();
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = viewInventory();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
@@ -3314,7 +3310,7 @@ function repCalmHTML(ctx){
   const pend = rrMine().filter(x=>x.status==='pending').length;
   const rated = ctx.list.filter(v=>v.rating).map(v=>v.rating), avg = rated.length ? (rated.reduce((a,b)=>a+b,0)/rated.length).toFixed(1) : '-';
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  const T = [['addvisit','📝','زيارة جديدة'],['visits','📋','زياراتي'],['routeplan','🗺️','خطة الزيارات'],['calendar','📅','مهامي'],['inventory','📦','المخزون'],['custdata','🪪','بيانات العملاء'],['claims','💵','المطالبات'],['agreements','📑','عقود الاتفاق'],['suggestedorders','🧾','الطلبيات'],['citysales','🏙️','مبيعات المدن'],['teamchat','💬','محادثة الفريق']].filter(t=>allowed.has(t[0]));
+  const T = [['addvisit','📝','زيارة جديدة'],['visits','📋','زياراتي'],['routeplan','🗺️','خطة الزيارات'],['calendar','📅','مهامي'],['inventory','📦','المخزون'],['claims','💵','المطالبات'],['agreements','📑','عقود الاتفاق'],['suggestedorders','🧾','الطلبيات'],['citysales','🏙️','مبيعات المدن'],['teamchat','💬','محادثة الفريق']].filter(t=>allowed.has(t[0]));
   const act = [['rep:quiz','🎮','تحدي اليوم'],['rep:req','📨','طلب من الإدارة'+(pend?` (${pend})`:'')]];
   return `<div class="hkMotiv">${repMotivationLine(ctx.visitsToday)}</div>
     <div class="hkRow">${kpi('📝','زيارات النهارده',ctx.visitsToday)}${kpi('🗓️','زيارات الشهر',ctx.visitsMonth,tgt?`من هدفي ${tgt} (${Math.round(ctx.visitsMonth/tgt*100)}%)`:'')}${kpi('📌','مهام مفتوحة',tasks.length)}${kpi('⭐','متوسط تقييمي',avg)}</div>
@@ -3473,9 +3469,6 @@ function dashboardAttentionHTML(list){
       const idle = reps.filter(r=>!todayIds.has(r.id)).length;
       if(todayIds.size>0 && idle>0) chips.push(`<span class="alertChip">🚶 ${idle} مندوب لسه ما سجّلش زيارات اليوم</span>`);
     }
-  }
-  if(isRep && CD_CFG.active!==false && cdFields().length){
-    chips.push(`<button class="alertChip" onclick="goTo('custdata')">🪪 مطلوب منك تسجّل للعملاء: ${cdFields().map(f=>escapeHTML(f.label)).join('، ')}</button>`);
   }
   const chipRow = (!isRep || chips.length) ? `<div class="alerts">${chips.length ? chips.join('') : '<span class="alertChip ok">✅ مفيش حاجة معلّقة دلوقتي</span>'}</div>` : '';
   return goal + chipRow;
@@ -5847,49 +5840,102 @@ function custParseRows(aoa){
   });
   return {rows, hasHdr, mapped: hdr.filter(Boolean)};
 }
+/* ===== استيراد بنظام "دمج": القاعدة هي الأساس ومبتتمسحش، والملف بيكمّل الناقص ويحدّث اللي تختاره ===== */
+let custImp = null;   // {rows, mapped, fileName, policy:{key:bool}}
+const CUST_POLICY_DEFAULT = {phone:true, name:false, gov:false, city:false, area:false, address:false, payment:false, taxId:false, license:false, spatial:false};
+function custPlanMerge(rows, mapped, policy, existingList){
+  const byCode = new Map(); existingList.forEach(c=>{ const k = String(c.code||'').trim(); if(k && !byCode.has(k)) byCode.set(k, c); });
+  const norm = (k,v)=> k==='phone' ? custNormPhone(v) : String(v==null?'':v).trim();
+  const adds = [], updates = [], seen = new Set(); let same = 0;
+  rows.forEach(r=>{
+    const code = String(r.code||'').trim(); if(!code || seen.has(code)) return; seen.add(code);
+    const ex = byCode.get(code);
+    if(!ex){
+      const o = {}; CUST_COLS.forEach(([k])=>{ o[k] = norm(k, r[k]); }); o.code = code; adds.push(o); return;
+    }
+    const ch = {}, fields = {};
+    mapped.forEach(k=>{
+      if(k==='code') return;
+      const nv = norm(k, r[k]); if(!nv) return;              // الفاضي في الملف مبيمسحش حاجة
+      const ov = norm(k, ex[k]);
+      if(!ov){ ch[k] = {old:'', nv, kind:'fill'}; fields[k] = nv; }
+      else if(ov!==nv && policy[k]){ ch[k] = {old:ov, nv, kind:'update'}; fields[k] = nv; }
+      else if(ov!==nv){ ch[k] = {old:ov, nv, kind:'skip'}; }
+    });
+    if(Object.keys(fields).length) updates.push({id:ex.id, code, name:ex.name||r.name, ch, fields});
+    else if(!Object.keys(ch).length) same++;
+    else { /* اختلافات متجاهلة بس */ same++; }
+  });
+  const skipped = {}; // اختلافات متجاهلة لكل حقل (للعرض)
+  rows.forEach(r=>{ const ex = byCode.get(String(r.code||'').trim()); if(!ex) return; mapped.forEach(k=>{ if(k==='code'||policy[k]) return; const nv = norm(k,r[k]), ov = norm(k,ex[k]); if(nv && ov && nv!==ov) skipped[k]=(skipped[k]||0)+1; }); });
+  const fills = {}, upd = {};
+  updates.forEach(u=>Object.entries(u.ch).forEach(([k,x])=>{ if(x.kind==='fill') fills[k]=(fills[k]||0)+1; else if(x.kind==='update') upd[k]=(upd[k]||0)+1; }));
+  return {adds, updates, same, skipped, fills, upd, notInFile: existingList.filter(c=>!seen.has(String(c.code||'').trim())).length};
+}
 async function handleCustomersExcelImport(file){
   if(!file) return;
   try{
     toast('جاري قراءة الملف...','warn');
     await loadXLSX();
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, {type:'array'});
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
     const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
     const {rows, hasHdr, mapped} = custParseRows(aoa);
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    // فحص الجودة قبل الاستيراد
-    const seen = new Map(), dups = [];
-    rows.forEach(r=>{ if(seen.has(r.code)) dups.push(r.code); seen.set(r.code,true); });
-    const noName = rows.filter(r=>!r.name).length;
-    const existing = new Set(CUSTOMERS.map(c=>String(c.code)));
-    const fileCodes = new Set(rows.map(r=>r.code));
-    const added = rows.filter(r=>!existing.has(r.code)).length;
-    const removed = CUSTOMERS.filter(c=>!fileCodes.has(String(c.code))).length;
-    const miss = k=>rows.filter(r=>!r[k]).length;
-    const badPhone = rows.filter(r=>r.phone && (r.phone.length<7 || r.phone.length>12)).length;
-    const warn = [];
-    if(!hasHdr) warn.push('⚠️ مفيش صف عناوين معروف: اتقرا بالترتيب القديم (كود، اسم، مدينة، منطقة، حالة الدفع، هاتف).');
-    if(dups.length) warn.push(`⚠️ <b>${dups.length}</b> كود مكرر (${escapeHTML([...new Set(dups)].slice(0,5).join('، '))}...)`);
-    if(noName) warn.push(`⚠️ <b>${noName}</b> عميل من غير اسم`);
-    if(badPhone) warn.push(`⚠️ <b>${badPhone}</b> رقم تليفون شكله غلط`);
-    if(removed) warn.push(`🗑 <b>${removed}</b> عميل موجود حالياً وغير موجود في الملف هيتحذف (الاستيراد بيستبدل القاعدة كلها)`);
-    const note = `<div style="background:#F4F7F7;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12.5px;line-height:1.9;">
-      الأعمدة المتعرّف عليها: <b>${escapeHTML(mapped.map(k=>CUST_LBL[k]).join('، ')||'-')}</b><br>
-      عملاء جدد: <b>${added}</b> · موجودين: <b>${rows.length-added}</b><br>
-      ناقص: تليفون <b>${miss('phone')}</b> · رقم ضريبي <b>${miss('taxId')}</b> · رخصة <b>${miss('license')}</b> · عنوان <b>${miss('address')}</b> · كود مكاني <b>${miss('spatial')}</b>
-      ${warn.length?'<br>'+warn.join('<br>'):''}</div>`;
-    showImportPreview('قاعدة العملاء', CUST_COLS.map(c=>c[1]), rows.map(r=>CUST_COLS.map(([k])=>r[k])),
-      async ()=>{
-        toast(`جاري التحديث (${rows.length} عميل)...`,'warn');
-        const res = await replaceCollectionData('customers', rows);
-        logAudit('import','customers', `استيراد ${rows.length} عميل من ${file.name} (جديد ${res.added}، اتحذف ${res.deleted})`);
-        toast('تم تحديث قاعدة العملاء بنجاح ✔','ok');
-      }, note);
+    custImp = {rows, mapped: hasHdr ? mapped : ['code','name','city','area','payment','phone'], hasHdr, fileName:file.name, policy:{...CUST_POLICY_DEFAULT}};
+    document.getElementById('custImpModal')?.remove();
+    const m = document.createElement('div'); m.id = 'custImpModal'; m.className = 'modalBg';
+    m.innerHTML = '<div class="modal" style="max-width:720px;max-height:92vh;overflow-y:auto;" id="custImpBody"></div>';
+    document.body.appendChild(m); custImpRender();
   }catch(e){
     console.error(e);
-    toast('فشل استيراد الملف - تأكد إنه إكسيل وفيه أعمدة كود العميل واسم العميل','err');
+    toast('فشل قراءة الملف - تأكد إنه إكسيل وفيه أعمدة كود العميل واسم العميل','err');
   }
 }
+function custImpToggle(k, v){ custImp.policy[k] = !!v; custImpRender(); }
+function custImpRender(){
+  const el = document.getElementById('custImpBody'); if(!el || !custImp) return;
+  const p = custPlanMerge(custImp.rows, custImp.mapped, custImp.policy, CUSTOMERS);
+  custImp.plan = p;
+  const lbl = k=>CUST_LBL[k]||k;
+  const chips = o=>Object.entries(o).map(([k,n])=>`${lbl(k)}: <b>${n}</b>`).join(' · ') || '-';
+  const mappedNoCode = custImp.mapped.filter(k=>k!=='code');
+  const sample = [];
+  p.adds.slice(0,4).forEach(r=>sample.push(['➕ جديد', r.code, r.name, '', '']));
+  p.updates.slice(0,12).forEach(u=>Object.entries(u.ch).filter(([,x])=>x.kind!=='skip').slice(0,2).forEach(([k,x])=>sample.push([x.kind==='fill'?'✚ تكملة':'✎ تعديل', u.code, u.name, lbl(k), (x.old?x.old+' ← ':'')+x.nv])));
+  const total = p.adds.length + p.updates.length;
+  el.innerHTML = `
+    <h3>استيراد بالدمج: ${escapeHTML(custImp.fileName)}</h3>
+    <div class="smallMuted" style="margin-bottom:8px;">قاعدة العملاء هي الأساس <b>ومفيش حد بيتحذف</b>. الملف بيضيف الجدد، ويكمّل الحقول الفاضية، ويحدّث بس الحقول اللي تعلّم عليها.</div>
+    <div style="background:#F4F7F7;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.9;margin-bottom:8px;">
+      الأعمدة المتعرّف عليها: <b>${escapeHTML(custImp.mapped.map(lbl).join('، '))}</b>${custImp.hasHdr?'':'<br>⚠️ مفيش صف عناوين معروف، اتقرا بالترتيب القديم'}<br>
+      ➕ عملاء جدد: <b>${p.adds.length}</b> · ✚ حقول اتكمّلت: ${chips(p.fills)}<br>
+      ✎ حقول هتتغيّر: ${chips(p.upd)} · بدون أي تغيير: <b>${p.same}</b> · في القاعدة وماهمش في الملف (هيفضلوا): <b>${p.notInFile}</b>
+      ${Object.keys(p.skipped).length?`<br>⏭ اختلافات هتتجاهل (مش معلّم عليها): ${chips(p.skipped)}`:''}</div>
+    <div style="font-weight:800;margin-bottom:4px;">حدّث الحقل لو اتغيّر في الملف:</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:10px;font-size:13px;">${mappedNoCode.map(k=>`<label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" ${custImp.policy[k]?'checked':''} onchange="custImpToggle('${k}',this.checked)"> ${lbl(k)}</label>`).join('')}</div>
+    ${sample.length?`<div class="tableWrap" style="max-height:230px;overflow-y:auto;"><table><thead><tr><th></th><th>الكود</th><th>العميل</th><th>الحقل</th><th>التغيير</th></tr></thead><tbody>${sample.map(r=>`<tr>${r.map(c=>`<td style="white-space:normal;">${escapeHTML(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="smallMuted">المعروض عينة بس.</div>`:'<div class="smallMuted" style="padding:10px;">مفيش حاجة تتغيّر بالإعدادات الحالية.</div>'}
+    <div class="modalActions">
+      <button class="btn btn-ghost" onclick="document.getElementById('custImpModal').remove();custImp=null;">إلغاء</button>
+      <button class="btn btn-primary" id="custImpGo" ${total?'':'disabled'} onclick="custImpApply()">✔ تطبيق (${total} عميل)</button>
+    </div>`;
+}
+async function custImpApply(){
+  const p = custImp && custImp.plan; if(!p) return;
+  const btn = document.getElementById('custImpGo'); btn.disabled = true; btn.textContent = '⏳ جاري الحفظ... متقفلش الصفحة';
+  try{
+    const ops = [];
+    p.adds.forEach(r=>ops.push(b=>b.set(db.collection('customers').doc(), {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()})));
+    p.updates.forEach(u=>ops.push(b=>b.update(db.collection('customers').doc(u.id), u.fields)));
+    for(let i=0;i<ops.length;i+=400){ const b = db.batch(); ops.slice(i,i+400).forEach(f=>f(b)); await b.commit(); }
+    logAudit('import','customers', `دمج ${custImp.fileName}: جديد ${p.adds.length}، تعديل/تكملة ${p.updates.length}`);
+    toast(`تم ✔ (جديد ${p.adds.length}، اتحدّث ${p.updates.length})`,'ok');
+    document.getElementById('custImpModal')?.remove(); custImp = null;
+  }catch(e){
+    console.error(e); toast('⚠️ فشل الحفظ - راجع الاتصال وحاول تاني (اللي اتحفظ قبل الفشل بيفضل زي ما هو)','err');
+    btn.disabled = false; btn.textContent = 'إعادة المحاولة';
+  }
+}
+
 async function exportCustomersXLSX(list, fname, extraCol){
   if(!list.length){ toast('مفيش عملاء للتصدير','warn'); return; }
   await loadXLSX();
@@ -11956,7 +12002,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.33): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.35): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
