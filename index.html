@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.37)</title>
+<title>Ziedane CRM (v3.38)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -898,6 +898,26 @@ html,body{overflow-x:clip;}
 .gauge .gv{font-size:17px;font-weight:900;fill:var(--gray-900);}
 .emptyArt{text-align:center;padding:18px 10px;color:var(--gray-500);} .emptyArt svg{width:120px;height:auto;display:block;margin:0 auto 6px;opacity:.9;}
 @media(max-width:560px){.heroB h2{font-size:16.5px;} .heroB .ht{max-width:74%;} .heroB svg.hArt{width:42%;opacity:.6;}}
+
+/* ===== موبايل: من غير سحب بالعرض — الجداول تتضغط وتلف الكلام ===== */
+@media(max-width:700px){
+  html,body{max-width:100vw;overflow-x:hidden;}
+  .main,.card,.modal,.grid>*{min-width:0;max-width:100%;}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr !important;}
+  .tableWrap{overflow-x:hidden !important;border-radius:14px;}
+  .tableWrap table,.card table{width:100% !important;table-layout:auto;font-size:11.5px;}
+  thead th{padding:7px 4px !important;white-space:normal !important;font-size:11px;line-height:1.35;position:static;}
+  tbody td{padding:7px 4px !important;white-space:normal !important;word-break:break-word;overflow-wrap:anywhere;min-width:0 !important;line-height:1.45;}
+  td[style*="min-width"],th[style*="min-width"]{min-width:0 !important;}
+  td .badge,td .btn-sm{white-space:nowrap;}
+  .btn-sm{padding:5px 8px;font-size:11.5px;}
+  .tdActions,td .btn+.btn{margin-top:3px;}
+  input,select,textarea{max-width:100%;}
+  [style*="min-width:200px"],[style*="min-width:170px"],[style*="min-width:160px"],[style*="min-width:150px"]{min-width:0 !important;}
+  .pageHead{flex-wrap:wrap;gap:8px;}
+  pre,code{white-space:pre-wrap;word-break:break-word;}
+  img,canvas,svg,video{max-width:100%;}
+}
 /* ===================== الثيم: لون اختياري + نهاري/ليلي + شكل ناعم/كلاسيك ===================== */
 html[data-look=soft]{--radius:20px;--shadow:0 6px 22px rgba(var(--p-rgb),.12);--shadow-lg:0 12px 36px rgba(var(--p-rgb),.20);}
 html[data-look=soft] body{background:linear-gradient(180deg,var(--bg1),var(--bg2)) fixed;}
@@ -1177,7 +1197,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.37';
+const APP_VERSION = '3.38';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -12152,7 +12172,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.37): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.38): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
