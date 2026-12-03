@@ -877,6 +877,21 @@ html,body{overflow-x:clip;}
 .hkH{font-size:14px;margin:0 0 6px}
 .hkDet{margin-top:12px}.hkDet summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px}.hkDet summary small{color:var(--gray-500);font-weight:400;margin-inline-start:auto}
 .hkBadge{background:var(--red);color:#fff;border-radius:99px;padding:1px 8px;font-size:12px}
+.hmHero{background:linear-gradient(135deg,var(--teal-dark,#0b5d52),var(--teal,#0F7A6B) 55%,#26b09a);color:#fff;border-radius:24px;padding:14px 16px 16px;margin-bottom:12px;position:relative;overflow:hidden;box-shadow:0 8px 22px #0f7a6b44}
+.hmHero:before{content:"";position:absolute;top:-90px;left:-70px;width:260px;height:260px;border-radius:50%;background:#ffffff14}
+.hmHello{position:relative;font-size:13px;opacity:.92}
+.hmHero svg{display:block;margin:2px auto 0;max-width:330px;width:100%;height:auto;position:relative}
+.hmBig{position:relative;text-align:center;font-size:44px;font-weight:800;line-height:1.1;margin-top:2px}
+.hmLbl{position:relative;text-align:center;font-size:14px;opacity:.95}
+.hmSub{position:relative;text-align:center;font-size:12.5px;opacity:.9;margin-top:4px}
+.hmRings{display:grid;gap:6px;background:#fff;border-radius:22px;padding:14px 8px 12px;box-shadow:0 2px 10px #0001;margin-bottom:12px}
+.hmRingT{grid-column:1/-1;font-weight:800;font-size:15px;color:var(--teal-dark);border-inline-start:5px solid var(--teal);padding:0 8px;margin:0 6px 8px}
+.hmRing{text-align:center;min-width:0}
+.hmRing svg{width:92px;height:92px;max-width:100%}
+.hmRing circle.pr{animation:hmRing .9s ease-out}
+@keyframes hmRing{from{stroke-dashoffset:251.3}}
+.hmRing b{display:block;font-size:12.5px;color:var(--gray-900);margin-top:4px}
+.hmRing small{display:block;font-size:11px;color:var(--gray-500);padding:0 4px}
 </style>
 </head>
 <body>
@@ -2974,7 +2989,7 @@ function viewAgreements(){
   }).join('');
   const tabs = `<div class="tabsRow" style="margin-bottom:8px;"><button class="tabBtn ${agrTab==='list'?'active':''}" onclick="agrTab='list';renderView()">📑 العقود</button><button class="tabBtn ${agrTab==='report'?'active':''}" onclick="agrTab='report';renderView()">📊 التقرير المجمع</button></div>`;
   return `<div class="pageHead"><div><h2>📑 عقود الاتفاق</h2><div class="desc">${list.length} عقد · المتابعة من شيت المطالبات (شهر المطالبة من 14 لـ 13)</div></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">${agrTab==='report' ? `<button class="btn btn-outline" onclick="agrReportPrint()">🖨 طباعة</button><button class="btn btn-outline" onclick="agrReportImage()">📷 صورة</button><button class="btn btn-primary" onclick="agrReportWhatsApp()">📲 واتساب</button>` : ''}${isAdminLike() ? `<button class="btn ${agrTab==='report'?'btn-ghost':'btn-primary'}" onclick="agrOpenEdit()">+ عقد جديد</button>` : ''}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">${agrTab==='report' ? `<button class="btn btn-outline" onclick="agrReportPrint()">🖨 طباعة</button><button class="btn btn-outline" onclick="agrReportImage()">📷 صورة</button><button class="btn btn-primary" onclick="agrReportWhatsApp()">📲 واتساب</button>` : ''}${isAdminLike() ? `<button class="btn btn-outline" onclick="downloadImportTemplate('agreementsSales')">📄 نموذج مبيعات العملاء</button><button class="btn ${agrTab==='report'?'btn-ghost':'btn-primary'}" onclick="agrOpenEdit()">+ عقد جديد</button>` : ''}</div></div>
     ${tabs}
     ${agrTab==='report' ? viewAgreementsReport() : cards || `<div class="card"><div class="emptyState"><div class="ic">📑</div><div class="t">مفيش عقود لسه</div><div class="desc">اضغط "+ عقد جديد"، اكتب كود العميل والبيانات هتظهر لوحدها.</div></div></div>`}`;
 }
@@ -3281,6 +3296,40 @@ function homeGo(k){
   if(k==='_zeros'){ salesHubTab = 'zeros'; salesAnalyticsTab = 'zeros'; goTo('citysales'); return; }
   goTo(k);
 }
+/* ---------- رئيسية الأدمن: كارت ترحيب بالرسمة + حلقات نسب (SVG جوه الملف، من غير صور خارجية) ---------- */
+function hmRingHTML(pct, label, sub){
+  const has = pct!=null && !isNaN(pct), v = has ? Math.max(0, Math.min(100, pct)) : 0, C = 251.3, off = (C*(1-v/100)).toFixed(1);
+  const col = !has ? '#cfe3df' : v>=60 ? 'var(--teal-dark,#0b5d52)' : '#f26b3a';
+  return `<div class="hmRing"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#e1f1ee" stroke-width="11"/>
+    <circle class="pr" cx="50" cy="50" r="40" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 50 50)"/>
+    <text x="50" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#1f2937">${has ? Math.round(pct)+'%' : '-'}</text></svg>
+    <b>${escapeHTML(label)}</b>${sub?`<small>${escapeHTML(sub)}</small>`:''}</div>`;
+}
+function hmHeroSVG(){
+  return `<svg viewBox="0 0 340 176" aria-hidden="true">
+    <circle cx="24" cy="46" r="14" fill="#f9b929"/><text x="24" y="52" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">$</text>
+    <circle cx="285" cy="30" r="10" fill="#f9b929" opacity=".85"/>
+    <path d="M150 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff" opacity=".9"/>
+    <rect x="98" y="30" width="150" height="102" rx="14" fill="#fff"/>
+    <rect x="110" y="42" width="52" height="7" rx="3.5" fill="#1fb39a"/><rect x="168" y="42" width="24" height="7" rx="3.5" fill="#d3ece8"/>
+    <rect x="112" y="92" width="16" height="30" rx="3" fill="#8fd9cc"/><rect x="134" y="80" width="16" height="42" rx="3" fill="#1fb39a"/><rect x="156" y="66" width="16" height="56" rx="3" fill="#0b5d52"/><rect x="178" y="84" width="16" height="38" rx="3" fill="#8fd9cc"/>
+    <path d="M110 82C132 76 142 56 172 58S200 52 206 50" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="208" cy="49" r="5" fill="#fff" stroke="#f59e0b" stroke-width="3"/>
+    <circle cx="228" cy="88" r="17" fill="none" stroke="#e1f1ee" stroke-width="7"/><path d="M228 71a17 17 0 1 1-17 17" fill="none" stroke="#0b5d52" stroke-width="7" stroke-linecap="round"/>
+    <g transform="rotate(8 262 100)"><rect x="246" y="62" width="48" height="84" rx="9" fill="#2a2060"/><rect x="251" y="69" width="38" height="70" rx="5" fill="#fff"/><circle cx="270" cy="82" r="6" fill="#1fb39a"/><rect x="258" y="94" width="24" height="4" rx="2" fill="#d3ece8"/><rect x="258" y="104" width="7" height="22" rx="2" fill="#1fb39a"/><rect x="268" y="112" width="7" height="14" rx="2" fill="#0b5d52"/></g>
+    <rect x="44" y="108" width="16" height="50" rx="5" fill="#2a2060"/><rect x="66" y="108" width="16" height="50" rx="5" fill="#2a2060"/>
+    <rect x="38" y="60" width="50" height="56" rx="14" fill="#f59e0b"/><circle cx="63" cy="46" r="15" fill="#f5c6a0"/><path d="M48 44c0-14 30-14 30 0-8-6-22-6-30 0z" fill="#2a2060"/>
+    <path d="M84 76L116 66" stroke="#f5c6a0" stroke-width="9" stroke-linecap="round"/>
+    <g transform="rotate(-28 190 156)"><rect x="170" y="148" width="40" height="16" rx="8" fill="#fff"/><path d="M190 148h12a8 8 0 0 1 0 16h-12z" fill="#f472b6"/></g>
+  </svg>`;
+}
+function agrHomePct(){
+  try{
+    const mk = agrMonthOptions()[0]; if(!mk) return null;
+    let ok=0, tot=0;
+    AGREEMENTS.filter(agrActive).forEach(a=>{ const m = agrMonths(a).find(x=>x.k===mk); if(m && m.has){ tot++; if(m.ok) ok++; } });
+    return tot ? {pct:Math.round(ok/tot*100), ok, tot, mk} : null;
+  }catch(e){ return null; }
+}
 function homeCalmHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
   const T = [['addvisit','📝','زيارة جديدة'],['visits','📋','الزيارات'],['citysales','🏙️','المدن والأهداف'],['_zeros','🎯','عملاء محتاجين شغل'],['salesdeck','🎬','عرض المبيعات'],['claims','💵','المطالبات'],['agreements','📑','عقود الاتفاق'],['suggestedorders','🧾','الطلبيات'],['inventory','📦','المخزون'],['_reports','📊','التقارير']]
@@ -3289,7 +3338,13 @@ function homeCalmHTML(ctx){
   const salesPct = tgt ? Math.round(net/tgt*100) : null;
   const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, alerts = (()=>{ try{ return collectAlerts().length; }catch(e){ return 0; } })();
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  return `<div class="hkRow">${kpi('📝','زيارات النهارده',ctx.visitsToday)}${kpi('🗓️','زيارات الشهر',ctx.visitsMonth)}${kpi('🎯','تحقيق المبيعات',salesPct==null?'-':salesPct+'%',salesPct==null?'':fmtMoney(net))}${kpi('🏥','تغطية العملاء',ctx.coveragePctAll+'%',ctx.avgRating!=='-'?'تقييم '+ctx.avgRating:'')}</div>
+  const agrP = AGREEMENTS.length ? agrHomePct() : null;
+  const rings = [hmRingHTML(salesPct,'تحقيق المبيعات', tgt ? fmtMoney(net)+' من '+fmtMoney(tgt) : ''), hmRingHTML(Number(ctx.coveragePctAll),'تغطية العملاء', ctx.avgRating!=='-' ? 'تقييم '+ctx.avgRating : '')];
+  if(agrP) rings.push(hmRingHTML(agrP.pct,'عقود الاتفاق المحققة', agrP.ok+' من '+agrP.tot+' عقد'));
+  return `<div class="hmHero"><div class="hmHello">مرحباً ${escapeHTML(CURRENT_USER.name||CURRENT_USER.username||'')}</div>${hmHeroSVG()}
+      <div class="hmLbl">زيارات النهارده</div><div class="hmBig">${ctx.visitsToday}</div>
+      <div class="hmSub">زيارات الشهر ${ctx.visitsMonth}${net ? ' | صافي مبيعات الشهر '+fmtMoney(net) : ''}</div></div>
+    <div class="hmRings" style="grid-template-columns:repeat(${rings.length},1fr);"><div class="hmRingT">نظرة سريعة</div>${rings.join('')}</div>
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     <div class="grid grid-2" style="margin-top:12px;">
       <div class="card"><h3 class="hkH">الزيارات (آخر 14 يوم)</h3><div class="chartBox sm"><canvas id="chDaily"></canvas></div></div>
@@ -5396,7 +5451,9 @@ function viewInventory(){
       <div style="font-weight:700;font-size:13px;margin-bottom:8px;">📥 استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="document.getElementById('invFileInput').click()">📦 استيراد ملف المخزون</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('inventory')">📄 نموذج المخزون</button>
         <button class="btn btn-outline btn-sm" onclick="document.getElementById('bonusFileInput').click()">🎁 استيراد ملف البونص</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('bonus')">📄 نموذج البونص</button>
       </div>
       <input type="file" id="invFileInput" accept=".xlsx,.xls" onchange="handleInventoryExcelImport(this.files[0])" style="display:none;">
       <input type="file" id="bonusFileInput" accept=".xlsx,.xls" onchange="handleBonusExcelImport(this.files[0])" style="display:none;">
@@ -6199,6 +6256,68 @@ async function parseExcelRows(file){
     reader.onerror = reject;
     reader.readAsArrayBuffer(file);
   });
+}
+
+/* ---------- نماذج الاستيراد: ملف إكسيل فاضي بنفس أعمدة كل استيراد ----------
+   الورقة 1 = صف العناوين بس (من غير صفوف تجريبية عشان مفيش بيانات وهمية تتستورد بالغلط)، الورقة 2 = تعليمات الأعمدة.
+   الاستيراد بيقرأ الورقة الأولى بس، فورقة التعليمات ملهاش تأثير. */
+function claimsPeriodInfo(){
+  const n = new Date(), d = n.getDate(), m = n.getMonth()+1;
+  const sm = d>=14 ? m : (m===1 ? 12 : m-1), em = sm===12 ? 1 : sm+1;
+  const yr = sm > m+1 ? n.getFullYear()-1 : n.getFullYear();   // نفس استنتاج السنة بتاع استيراد المطالبات
+  return {sm, em, label:`14-${sm} ل 13-${em}`, key: yr+'-'+String(sm).padStart(2,'0')};
+}
+function claimsPeriodHeaderExample(){ return claimsPeriodInfo().label; }
+const IMPORT_TEMPLATES = {
+  inventory:{ file:'نموذج-استيراد-المخزون.xlsx', sheet:'المخزون', title:'نموذج استيراد المخزون',
+    warn:'⚠ الاستيراد بيستبدل بيانات المخزون القديمة بالكامل.',
+    cols:()=>[['اسم الصنف','نص','اسم الصنف',30],['اسم الشركة','نص','اسم الشركة',20],['سعر الجمهور','رقم بالجنيه','120.5',14],['خصم الصيدلي','رقم نسبة مئوية من غير علامة %','25',14],['الكمية','رقم (المتاح)','340',10]],
+    notes:['ترتيب الأعمدة مهم - لازم يفضل زي ما هو.','أول صف (العناوين) بيتتجاهل والبيانات تبدأ من الصف التاني.','صفوف الإجمالي/المجموع بتتتجاهل تلقائياً.'] },
+  bonus:{ file:'نموذج-استيراد-البونص.xlsx', sheet:'البونص', title:'نموذج استيراد عروض البونص',
+    warn:'⚠ الاستيراد بيستبدل عروض البونص القديمة بالكامل.',
+    cols:()=>[['اسم الصنف','نص','اسم الصنف',30],['اسم الشركة','نص','اسم الشركة',20],['الكمية','رقم - الكمية اللي بيبدأ عندها العرض','10',14],['البونص','رقم - كمية البونص','2',10]],
+    notes:['ترتيب الأعمدة مهم - لازم يفضل زي ما هو.','أول صف (العناوين) بيتتجاهل والبيانات تبدأ من الصف التاني.','الصنف الواحد ممكن يتكرر في أكتر من صف لو له أكتر من شريحة بونص.'] },
+  claims:{ file:'نموذج-استيراد-المطالبات.xlsx', sheet:'المطالبات', title:'نموذج استيراد المطالبات',
+    warn:'⚠ الاستيراد بيستبدل بيانات المطالبات القديمة بالكامل.',
+    cols:()=>[['كود','نص','1001',10],['اسم','نص','اسم العميل',26],['مدينة','نص','المدينة',14],['منطقة','نص','المنطقة',14],['حالة الدفع','نص','نقدي أخر الشهر',16],[claimsPeriodHeaderExample(),'رقم - صافي مبيعات الفترة','15000',16]],
+    notes:['ترتيب الأعمدة الخمسة الأولى مهم - لازم يفضل زي ما هو.','عنوان عمود الفترة لازم يكون بالشكل: 14-11 ل 13-12 (من يوم 14 لحد يوم 13).','تقدر تضيف أعمدة فترات تانية بنفس الشكل بعد العمود السادس، بالترتيب.','الفترة اللي كلها أصفار بتتتجاهل. ولو مفيش عناوين فترات، العمود السادس بيتاخد كصافي المبيعات.'] },
+  customerSales:{ file:'نموذج-استيراد-مبيعات-العملاء.xlsx', sheet:'مبيعات العملاء', title:'نموذج استيراد مبيعات العملاء',
+    warn:'⚠ الاستيراد بيستبدل بيانات السنة المكتوبة في خانة السنة جنب زر الاستيراد بس.',
+    cols:()=>[['كود','نص','1001',10],['اسم','نص','اسم العميل',26],['مدينة','نص','المدينة',14],['منطقة','نص','المنطقة',14],['حالة الدفع','نص','نقدي أخر الشهر',16]].concat(MONTH_LABELS.map(m=>[m,'رقم - مبيعات الشهر','15000',11])),
+    notes:['ترتيب الأعمدة مهم - لازم يفضل زي ما هو (من يناير لديسمبر).','الإجمالي والمتوسط بيتحسبوا تلقائياً - مش محتاج عمود إجمالي.','الشهر الفاضي بيتحسب صفر.'] },
+  agreementsSales:{ file:'نموذج-مبيعات-عملاء-عقود-الاتفاق.xlsx', sheet:'مبيعات عملاء العقود', title:'نموذج مبيعات عملاء عقود الاتفاق (بنفس تنسيق شيت المطالبات)',
+    warn:'⚠ استيراد الملف ده في صفحة المطالبات بيستبدل كل المطالبات القديمة بالكامل. لو فيه عملاء العقود بس، انسخ عمود الفترة جوه شيت المطالبات الكامل قبل الاستيراد.',
+    needRows:'مفيش عقود سارية فيها أكواد عملاء',
+    cols:()=>[['كود','نص','1001',10],['اسم','نص','اسم العميل',26],['مدينة','نص','المدينة',14],['منطقة','نص','المنطقة',14],['حالة الدفع','نص','نقدي أخر الشهر',16],[claimsPeriodHeaderExample(),'رقم - صافي مبيعات الفترة','15000',16]],
+    rows:()=>{ const info = claimsPeriodInfo(), seen = new Set(), out = [];
+      AGREEMENTS.filter(agrActive).forEach(a=>(a.codes||[]).forEach(c=>{
+        const code = String(c.code); if(seen.has(code)) return; seen.add(code);
+        const cl = CLAIMS.find(x=>String(x.code)===code), cu = agrCustomer(code);
+        out.push([code, c.name||(cl&&cl.name)||(cu&&cu.name)||'', a.city||(cl&&cl.city)||(cu&&cu.city)||'', a.area||(cl&&cl.area)||(cu&&cu.area)||'', (cl&&cl.paymentStatus)||(cu&&cu.payment)||'', (cl&&cl.periods&&cl.periods[info.key]!=null) ? cl.periods[info.key] : '']);
+      }));
+      return out; },
+    notes:['الصفوف دي هي أكواد عملاء كل العقود السارية (كل كود مرة واحدة)، وعمود الفترة فيه المطالبة المسجلة حالياً لو موجودة.','عنوان عمود الفترة لازم يفضل بالشكل: 14-11 ل 13-12 (من يوم 14 لحد يوم 13).','تقدر تضيف أعمدة فترات تانية بنفس الشكل بعد العمود السادس، بالترتيب.','ترتيب الأعمدة الخمسة الأولى مهم - لازم يفضل زي ما هو.'] },
+  sales:{ file:'نموذج-استيراد-شيت-المبيعات.xlsx', sheet:'شيت المبيعات', title:'نموذج استيراد شيت المبيعات',
+    warn:'⚠ الاستيراد بيستبدل تحليل المبيعات القديم، وبيحدّث مبيعات المدن ليوم الاستيراد.',
+    cols:()=>[['كود العميل','مطلوب - نص','1001',14],['اسم العميل','اختياري - نص','اسم العميل',26],['المدينة','مطلوب - نص','المدينة',14],['المنطقة','اختياري - نص','المنطقة',14],['حالة الدفع','اختياري - نص','نقدي أخر الشهر',16],['الفترة الصباحية','مطلوب - رقم','8000',16],['الفترة المسائية','مطلوب - رقم','7000',16],['الفرع','اختياري - رقم','15000',12]],
+    notes:['ترتيب الأعمدة مش مهم - المهم أسماء العناوين زي ما هي.','المطلوب: كود العميل، المدينة، الفترة الصباحية، الفترة المسائية. الباقي اختياري.','لو عمود الفرع مش موجود بيتحسب = صباحي + مسائي.','ممكن تضيف عمود اسمه متعامل بعد أي فترة (1 = متعامل، 0 = غير متعامل). لو مش موجود بيعتبر العميل متعامل لو مبيعاته أكبر من صفر.'] }
+};
+async function downloadImportTemplate(key){
+  const t = IMPORT_TEMPLATES[key]; if(!t) return;
+  try{ await loadXLSX(); }catch(e){ toast('تعذر تحميل مكتبة الإكسيل - تأكد من الاتصال بالإنترنت','err'); return; }
+  try{
+    const cols = t.cols(), dataRows = t.rows ? t.rows() : [];
+    if(t.needRows && !dataRows.length){ toast(t.needRows,'warn'); return; }
+    const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true},{RTL:true}]};
+    const ws = XLSX.utils.aoa_to_sheet([cols.map(c=>c[0])].concat(dataRows));
+    ws['!cols'] = cols.map(c=>({wch:c[3]||14}));
+    XLSX.utils.book_append_sheet(wb, ws, t.sheet);
+    const guide = [[t.title],[t.warn],[],['العمود','المطلوب فيه','مثال']].concat(cols.map(c=>[String(c[0]),c[1],c[2]]),[[]],t.notes.map(n=>[n]));
+    const gs = XLSX.utils.aoa_to_sheet(guide); gs['!cols'] = [{wch:34},{wch:44},{wch:18}];
+    XLSX.utils.book_append_sheet(wb, gs, 'تعليمات');
+    XLSX.writeFile(wb, t.file);
+    toast('تم تحميل النموذج ✔','ok');
+  }catch(e){ console.error(e); toast('فشل تحميل النموذج','err'); }
 }
 
 async function deleteCustomer(id){
@@ -7636,7 +7755,7 @@ function viewClaims(){
     <label class="btn btn-outline btn-sm" style="cursor:pointer;">
       ⬆ استيراد/تحديث ملف اكسيل
       <input type="file" accept=".xlsx,.xls" onchange="handleClaimsExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    </label><button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('claims')">📄 نموذج</button>` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
   const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>` + (isAdminLike() ? ` <button class="btn btn-outline btn-sm" onclick="goTo('dashboard');setReportsTab('claims')">📊 تقرير حالات الدفع</button>` : '');
 
@@ -9487,7 +9606,7 @@ function viewCustomerSales(){
     <label class="btn btn-outline btn-sm" style="cursor:pointer;">
       ⬆ استيراد/تحديث ملف اكسيل
       <input type="file" accept=".xlsx,.xls" onchange="handleCustomerSalesExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    </label><button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('customerSales')">📄 نموذج</button>` : '';
 
   return `
     <div class="pageHead">
@@ -10052,7 +10171,7 @@ function setSalesHubCity(c){ salesHubCity = c; renderView(); setTimeout(drawSale
 function drillCity(city){ salesHubCity = cleanCity(city); salesHubTab = 'customers'; salesAnalyticsTab = 'customers'; renderView(); setTimeout(drawSalesAnalyticsCharts, 30); }
 function viewSalesHubAnalytics(){
   const canEdit = CURRENT_USER.role==='admin', all = visibleSalesAnalytics();
-  const importControls = canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد شيت المبيعات (${todayISO()})<input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;"></label>` : '';
+  const importControls = canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد شيت المبيعات (${todayISO()})<input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;"></label><button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('sales')">📄 نموذج</button></div>` : '';
   const head = `<div class="pageHead"><div><h2>المبيعات</h2><div class="desc">${all.length} عميل · تحليل العملاء والمناطق والشرائح من نفس شيت مبيعات المدن</div></div>${importControls}</div>${salesHubTabsHTML()}`;
   if(!all.length) return head + `<div class="card"><div class="emptyState"><div class="ic">🔬</div><div class="t">لا توجد بيانات عملاء مستوردة بعد</div><div class="smallMuted">${canEdit?'استورد شيت المبيعات (نفس شيت مبيعات المدن)':'لسه الأدمن ما استوردش الشيت'}</div></div></div>`;
   const cities = [...new Set(all.map(c=>cleanCity(c.city)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -10074,7 +10193,7 @@ function viewCitySalesMain(){
     <label class="btn btn-outline btn-sm" style="cursor:pointer;">
       ⬆ استيراد شيت المبيعات (${todayISO()})
       <input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;">
-    </label><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
+    </label><button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('sales')">📄 نموذج</button><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
 
   if(!rowsForDate.length){
     return `
@@ -11705,11 +11824,11 @@ function saData(){ const l = visibleSalesAnalytics(); return salesHubCity ? l.fi
 function viewSalesAnalytics(){
   const canEdit = CURRENT_USER.role==='admin';
   const list = saData();
-  const importControls = canEdit ? `
+  const importControls = canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
     <label class="btn btn-outline btn-sm" style="cursor:pointer;">
       ⬆ استيراد/تحديث ملف اكسيل
       <input type="file" accept=".xlsx,.xls" onchange="handleSalesAnalyticsExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    </label><button class="btn btn-outline btn-sm" onclick="downloadImportTemplate('sales')">📄 نموذج</button></div>` : '';
 
   const tabs = tabs2HTML(saGroups(), salesAnalyticsTab, 'setSATab', true);
 
