@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.51)</title>
+<title>Ziedane CRM (v3.56)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -964,6 +964,11 @@ html[data-mode=dark] .topbar .brand .mark.hasLogo{background:#fff !important;}
 @media(max-width:700px){ #alertsPanel{position:fixed !important;top:74px !important;left:10px !important;right:10px !important;width:auto !important;max-height:68vh !important;} }
 html[data-mode=dark] #alertsPanel *{color:inherit;} html[data-mode=dark] #alertsPanel [style*="color:#"]{opacity:.92;}
 #alertsPanel{color:var(--gray-900);}
+
+/* نص التنبيهات كان أبيض على أبيض بسبب قواعد الهيدر */
+html[data-look=soft] .topbar #alertsPanel,html[data-look=soft] .topbar #alertsPanel *{color:var(--gray-900);}
+html[data-look=soft] .topbar #alertsPanel .smallMuted{color:var(--gray-500) !important;opacity:1 !important;}
+.imgShareBar{display:flex;justify-content:flex-start;margin:4px 0 6px;} @media print{.imgShareBar{display:none !important;}}
 /* ===================== الثيم: لون اختياري + نهاري/ليلي + شكل ناعم/كلاسيك ===================== */
 html[data-look=soft]{--radius:20px;--shadow:0 6px 22px rgba(var(--p-rgb),.12);--shadow-lg:0 12px 36px rgba(var(--p-rgb),.20);}
 html[data-look=soft] body{background:linear-gradient(180deg,var(--bg1),var(--bg2));}
@@ -1240,7 +1245,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.51';
+const APP_VERSION = '3.56';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1959,7 +1964,7 @@ function renderAlertsPanel(){
         <button class="btn btn-ghost btn-sm" onclick="markAllAlertsRead()">تعليم الكل كمقروء</button>
       </div>${perm}
       ${ALERTS.map(a=>`
-        <div style="padding:10px 12px;border-bottom:1px solid var(--gray-100);font-size:12.5px;background:${a.read?'#fff':'var(--teal-lighter)'};cursor:pointer;" onclick="goToVisitFromAlert('${safeId(a.id)}')">
+        <div style="padding:10px 12px;border-bottom:1px solid var(--gray-100);font-size:12.5px;background:${a.read?'var(--surface)':'var(--teal-lighter)'};cursor:pointer;" onclick="goToVisitFromAlert('${safeId(a.id)}')">
           ${a.title ? `<div><b>${escapeHTML(a.ic||'')} ${escapeHTML(a.title)}</b></div>${a.body?`<div class="smallMuted">${escapeHTML(a.body)}</div>`:''}` : `<div>${escapeHTML(a.text)}</div>`}
           <div class="smallMuted" style="margin-top:3px;">${a.time.toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}</div>
         </div>`).join('')}
@@ -2462,7 +2467,7 @@ function renderView(){
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = viewInventory();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
-    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); }catch(e){} }
+    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){} }
 
     if(currentView==='dashboard') [drawDashboardCharts,drawReportCharts,drawClaimsChart,drawSalesReportCharts,drawCoverageChart].forEach(f=>setTimeout(f,30));
     if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && MERGE_STATE.citysales!=='customersales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
@@ -3366,7 +3371,16 @@ function agrReportRows(){
   let rows = AGREEMENTS.map(a=>{
     const ms = agrMonths(a), cur = ms.find(x=>x.k===mk), hist = ms.filter(x=>x.has);
     const state = !cur || !cur.has ? 'none' : cur.ok ? 'ok' : 'bad';
-    return {a, cur, state, total: cur&&cur.has?cur.total:0, pct: cur&&cur.has?cur.pct:0, okMonths: hist.filter(x=>x.ok).length, hist: hist.length,
+    let why = '';
+    if(state==='none'){
+      const codes = a.codes||[], found = codes.filter(c=>CLAIMS.some(x=>String(x.code)===String(c.code)));
+      if(!ms.length) why = `العقد بيبدأ ${agrFmt(a.startDate)} (أول شهر مطالبة ${periodLabel(periodStartKey(a.startDate))})`;
+      else if(!codes.length) why = 'مفيش أكواد في العقد';
+      else if(!found.length) why = 'الأكواد مش موجودة في المطالبات';
+      else if(!hist.length) why = 'الأكواد موجودة بس مفيش أرقام فترات في المطالبات';
+      else why = 'مفيش مطالبة للشهر المختار';
+    }
+    return {why, a, cur, state, total: cur&&cur.has?cur.total:0, pct: cur&&cur.has?cur.pct:0, okMonths: hist.filter(x=>x.ok).length, hist: hist.length,
       due: ms.filter(x=>x.ok&&x.paid).reduce((s,x)=>s+x.discount,0), gap: cur&&cur.has&&!cur.ok ? Math.max(0,(Number(a.amount)||0)-cur.total) : 0};
   });
   if(agrRep.city) rows = rows.filter(r=>r.a.city===agrRep.city);
@@ -3387,7 +3401,7 @@ function viewAgreementsReport(){
   const sel = (k,list,all)=>`<select onchange="agrSet('${k}',this.value)"><option value="">${all}</option>${list.map(x=>`<option ${agrRep[k]===x?'selected':''}>${escapeHTML(x)}</option>`).join('')}</select>`;
   const tr = rows.map(r=>`<tr><td><b>${escapeHTML(r.a.pharmacist)}</b><div class="smallMuted">${(r.a.codes||[]).map(c=>c.code).join(' · ')}</div></td><td>${escapeHTML(r.a.city)}<div class="smallMuted">${escapeHTML(r.a.area)}</div></td><td>${fmtMoney(r.a.amount)}</td><td><b>${r.state==='none'?'-':fmtMoney(r.total)}</b></td>
     <td><div style="background:var(--gray-100);border-radius:6px;height:8px;min-width:70px;"><i style="display:block;height:8px;border-radius:6px;width:${Math.min(100,r.pct)}%;background:${r.state==='ok'?'var(--teal)':'var(--red)'}"></i></div><span class="smallMuted">${r.state==='none'?'-':r.pct+'%'}</span></td>
-    <td>${r.state==='ok'?'🟢 محقق':r.state==='bad'?`🔴 ناقص ${fmtMoney(r.gap)}`:'⏳ لسه'}</td><td>${r.okMonths}/${r.hist}</td></tr>`).join('');
+    <td>${r.state==='ok'?'🟢 محقق':r.state==='bad'?`🔴 ناقص ${fmtMoney(r.gap)}`:`⏳ لسه${r.why?`<div class="smallMuted" style="white-space:normal;min-width:120px;">${escapeHTML(r.why)}</div>`:''}`}</td><td>${r.okMonths}/${r.hist}</td></tr>`).join('');
   setTimeout(agrDrawCharts, 30);
   return `<div class="card" style="margin-bottom:10px;"><div class="filterBar">
       <select onchange="agrSet('month',this.value)">${opts.map(k=>`<option value="${k}" ${k===mk?'selected':''}>شهر مطالبة ${periodLabel(k)}</option>`).join('')||'<option>مفيش بيانات</option>'}</select>
@@ -11164,7 +11178,7 @@ function printCurrentView(){
   const clone = main.cloneNode(true);
   const srcCv = main.querySelectorAll('canvas'), dstCv = clone.querySelectorAll('canvas');
   dstCv.forEach((cv,i)=>{ try{ const im = document.createElement('img'); im.className='cvImg'; im.src = srcCv[i].toDataURL('image/png'); cv.replaceWith(im); }catch(e){ cv.remove(); } });
-  clone.querySelectorAll('button,input,select,textarea,.segRow,.tabsRow,.fab,[data-nopdf],details>summary small,label.btn').forEach(el=>{
+  clone.querySelectorAll('button,input,select,textarea,.segRow,.tabsRow,.fab,.imgShareBar,[data-nopdf],details>summary small,label.btn').forEach(el=>{
     if(el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA') el.remove(); else el.remove();
   });
   clone.querySelectorAll('details').forEach(d=>d.setAttribute('open',''));
@@ -11172,6 +11186,73 @@ function printCurrentView(){
   const title = (h && h.textContent.trim()) || page.label || 'تقرير';
   printGenericReport(title, '', clone.innerHTML);
   document.getElementById('printArea').classList.add('pg');
+}
+
+/* ---------- مشاركة أي جدول كصورة (واتساب وغيره) ---------- */
+function loadImg(src){ return new Promise(res=>{ if(!src) return res(null); const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+function tblCellText(el){ return (el.innerText||el.textContent||'').replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ').trim(); }
+async function shareTableImage(btn){
+  try{
+    const bar = btn.closest('.imgShareBar'), wrap = bar && bar.nextElementSibling, tb = wrap && wrap.querySelector('table');
+    if(!tb){ toast('مفيش جدول','warn'); return; }
+    const head = [...tb.querySelectorAll('thead tr:last-child th')].map(tblCellText);
+    const body = [...tb.querySelectorAll('tbody tr, tfoot tr')].map(tr=>[...tr.children].map(tblCellText)).filter(r=>r.some(Boolean));
+    if(!body.length){ toast('الجدول فاضي','warn'); return; }
+    const MAXR = 70, rows = body.slice(0,MAXR), n = Math.max(head.length, ...rows.map(r=>r.length));
+    const FONT = 'Tahoma,Arial,sans-serif', PAD = 28, RH = 54;
+    const mc = document.createElement('canvas').getContext('2d'); mc.font = '24px '+FONT;
+    const widths = Array.from({length:n},(_,i)=>{ let w = mc.measureText(head[i]||'').width; rows.forEach(r=>{ w = Math.max(w, Math.min(mc.measureText(r[i]||'').width, 360)); }); return Math.max(90, Math.ceil(w)+30); });
+    let W = widths.reduce((a,b)=>a+b,0) + PAD*2; if(W<720){ const k=(720-PAD*2)/(W-PAD*2); for(let i=0;i<n;i++) widths[i]=Math.round(widths[i]*k); W=720; }
+    const card = btn.closest('.card'), h3 = card && card.querySelector('h3'), h2 = document.querySelector('#mainView h2');
+    const dt = document.querySelector('#mainView input[type=date], #mainView input[type=month]');
+    const title = (h3 ? h3.textContent.trim() : '') || (h2 ? h2.textContent.trim() : 'تقرير');
+    const sub = [h3 && h2 ? h2.textContent.trim() : '', dt && dt.value ? dt.value : ''].filter(Boolean).join(' · ');
+    const H = 150 + RH*(rows.length+1) + 80 + (body.length>MAXR?40:0);
+    const c = document.createElement('canvas'); c.width = W*2; c.height = H*2; const x = c.getContext('2d'); x.scale(2,2);
+    x.fillStyle = '#fff'; x.fillRect(0,0,W,H); x.direction='rtl';
+    const teal = '#0F7A6B', logo = await loadImg(COMPANY && (COMPANY.logoSmall||COMPANY.logo));
+    x.fillStyle = teal; x.fillRect(0,0,W,6);
+    x.textAlign='right'; x.fillStyle = '#0B5C51'; x.font = 'bold 34px '+FONT; x.fillText(title, W-PAD, 62);
+    x.fillStyle = '#666'; x.font = '22px '+FONT; x.fillText((sub?sub+'  |  ':'')+fmtDateArabic(todayISO()), W-PAD, 98);
+    if(logo){ const lh = 56, lw = Math.min(180, logo.width*lh/logo.height); x.drawImage(logo, PAD, 28, lw, lh); }
+    // الجدول (أول عمود على اليمين)
+    let y = 124;
+    const drawRow = (cells, isHead, idx, isTot)=>{
+      x.fillStyle = isHead ? '#E6F4F1' : isTot ? '#EEF3F2' : idx%2 ? '#F7FAF9' : '#fff'; x.fillRect(PAD, y, W-PAD*2, RH);
+      x.fillStyle = '#E3ECEB'; x.fillRect(PAD, y+RH-1, W-PAD*2, 1);
+      let cx = W-PAD;
+      for(let i=0;i<n;i++){
+        const w = widths[i]; let t = cells[i]||'';
+        x.font = (isHead||isTot ? 'bold ' : '')+'24px '+FONT; x.fillStyle = isHead ? '#0B5C51' : '#1F2A2E';
+        while(t.length>1 && x.measureText(t).width > w-22) t = t.slice(0,-1);
+        if(t !== (cells[i]||'')) t += '…';
+        x.textAlign='right'; x.fillText(t, cx-12, y+RH/2+8); cx -= w;
+      }
+      y += RH;
+    };
+    drawRow(head, true, 0);
+    rows.forEach((r,i)=>drawRow(r,false,i, /^(الإجمالي|إجمالي)/.test(r[0]||'')));
+    if(body.length>MAXR){ x.fillStyle='#888'; x.font='20px '+FONT; x.textAlign='center'; x.fillText(`… و${body.length-MAXR} صف إضافي`, W/2, y+28); y+=40; }
+    x.strokeStyle='#0F7A6B'; x.lineWidth=1.5; x.strokeRect(PAD, 124, W-PAD*2, y-124 - (body.length>MAXR?40:0));
+    x.textAlign='right'; x.fillStyle='#888'; x.font='20px '+FONT; x.fillText(((COMPANY&&(COMPANY.nameAr||COMPANY.name))||'شركة الصيادلة العرب')+' · '+APP_NAME, W-PAD, H-30);
+    x.textAlign='left'; x.fillStyle='#333'; x.font='bold 22px '+FONT; x.fillText('Mohamed Ziedane', PAD, H-30);
+    let blob = await new Promise(res=>c.toBlob(res,'image/png'));
+    if(!blob) throw new Error('blob');
+    const file = new File([blob], 'report-'+todayISO()+'.png', {type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); toast('اتحفظت الصورة - ابعتها واتساب 📷','ok'); }
+  }catch(e){ if(e && e.name==='AbortError') return; console.error(e); toast('تعذّر عمل الصورة','err'); }
+}
+function injectTableShare(){
+  const main = document.getElementById('mainView'); if(!main) return;
+  main.querySelectorAll('.tableWrap').forEach(w=>{
+    const prev = w.previousElementSibling;
+    if(prev && prev.classList && prev.classList.contains('imgShareBar')) return;
+    const rows = w.querySelectorAll('tbody tr, tfoot tr'); if(!w.querySelector('table') || rows.length<2) return;
+    const bar = document.createElement('div'); bar.className='imgShareBar'; bar.setAttribute('data-nopdf','1');
+    bar.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="shareTableImage(this)">📷 مشاركة كصورة</button>';
+    w.parentNode.insertBefore(bar, w);
+  });
 }
 function injectPdfButton(){
   const main = document.getElementById('mainView'); if(!main || main.querySelector('[data-pdfbtn]')) return;
@@ -12195,7 +12276,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.51): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.56): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -12232,7 +12313,7 @@ service cloud.firestore {
       return isRep() ? get(/databases/$(database)/documents/reps/$(myRepId())).data.get('cities', [])
            : (myRole() == 'telesales' ? myProfile().get('cities', []) : []);
     }
-    function inMyCities(city) { return isAdminOrManager() || myCities().size() == 0 || city in myCities(); }
+    function inMyCities(city) { return isAdminOrManager() || (myCities().size() > 0 && city in myCities()); }
     function sameCity() { return isStaff() && inMyCities(resource.data.get('city', '')); }
 
     // ===== المستخدمون: كل واحد يقرا مستنده، والإدارة تقرا الكل =====
@@ -12358,10 +12439,9 @@ service cloud.firestore {
     }
 
     // ===== بيانات العملاء اللي بيسجلها المناديب =====
+    // بيانات العملاء القديمة (الصفحة اتشالت من التطبيق): للأدمن بس قراءة وكتابة
     match /customerData/{id} {
-      allow read: if isStaff();
-      allow create, update: if isStaff() && request.resource.data.updatedBy == myUsername();
-      allow delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
     // ===== سجل التعديلات: إضافة فقط، بشكل ثابت، وبهوية المستخدم الحقيقية (مينفعش يتزوّر) =====
