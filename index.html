@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.57)</title>
+<title>Ziedane CRM (v3.58)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.57';
+const APP_VERSION = '3.58';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3357,6 +3357,7 @@ function agrPrint(id){
     <p class="agrB">هذا الإتفاق يلغى فى حالة إخلال العميل بقيمة المسحوبات أو شرط السداد النقدي الكامل #</p>
     <p class="agrB">هذا الإتفاق يسري على الأكواد المذكورة فقط #</p>
     <div class="agrSign"><div><b>الصيادلة العرب</b><br><br>المدير المالى والإدارى</div><div><b>صيدلية د : ${escapeHTML(a.pharmacist)}</b><br><br>الإدارة</div></div></div>
+    <style>@media print{@page{margin:0}.agrDoc{padding:16mm 18mm !important;}}</style>
     <style>.agrDoc{font-family:Tahoma,Arial,sans-serif;direction:rtl;padding:10mm 14mm;color:#111;font-size:15px;line-height:1.9}.agrLogo{margin-bottom:24px}.agrTitle{text-align:center;margin:26px 0}.agrTitle span{background:#d9d9d9;padding:2px 10px;font-size:20px}.agrB{font-weight:700;margin:16px 0}.agrGap{margin-inline-end:34px}.agrTbl{width:100%;border-collapse:collapse;margin:26px 0;text-align:center}.agrTbl th{background:#cfe1f3;padding:8px;border:1px solid #8aa9cc}.agrTbl td{padding:8px;border:1px solid #8aa9cc;font-weight:700}.agrSign{display:flex;justify-content:space-around;margin-top:60px;text-align:center}</style>`;
   printSoon();
 }
@@ -11172,7 +11173,7 @@ window.addEventListener('beforeprint', function(){
   const pa = document.getElementById('printArea'); if(!pa || !pa.innerHTML.trim()) return;
   const src = COMPANY && (COMPANY.logo || COMPANY.logoSmall);
   pa.querySelectorAll('.printLogo').forEach(el=>{ if(src){ el.classList.add('hasImg'); el.innerHTML = `<img src="${src}" alt="">`; } });
-  if(pa.querySelector('.pdfDeck')) return;
+  if(pa.querySelector('.pdfDeck, .agrDoc')) return;
   pa.querySelectorAll('.printFooter,.printSign').forEach(el=>el.remove());
   pa.insertAdjacentHTML('beforeend', printSignHTML());
 });
@@ -12279,7 +12280,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.57): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.58): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
