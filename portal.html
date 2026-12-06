@@ -10,13 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="طلبيات APC">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://visits-system-306d3.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.google.com https://www.recaptcha.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://www.google.com https://www.recaptcha.net https://visits-system-306d3.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="portal.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <style>
 :root{--teal:#0F7A6B;--teal-d:#0B5C51;--teal-l:#E3F3F0;--amber:#D68910;--red:#C0392B;--g1:#F4F7F7;--g2:#E2E8E8;--g5:#6B7A7A;--g9:#1F2A2A;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -170,6 +171,7 @@ let BRAND = {name:'شركة الصيادلة العرب', logo:''};   // بيت�
 // تطبيق Firebase باسم منفصل 'portal' = جلسة دخول مستقلة عن النظام الداخلي في نفس المتصفح
 // (من غير كده تسجيل دخول العميل كان بيطرد حساب الموظف والعكس)
 const fbApp = firebase.initializeApp(firebaseConfig, 'portal');
+try{ if(firebase.appCheck) firebase.appCheck(fbApp).activate('6LfizkAuAAAAAJmUHAwYT-xMKmbElgwvo_Q7TI_k', true); }catch(e){ console.warn('AppCheck', e); }
 const auth = fbApp.auth(), db = fbApp.firestore();
 const EMAIL_DOMAIN = '@portal.apc.local';
 const PAGE = 40;

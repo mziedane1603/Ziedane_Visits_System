@@ -5,7 +5,7 @@
 <!-- سياسة أمان المحتوى (CSP): بتمنع تحميل سكريبتات من أي موقع غير المسموح، وبتمنع إرسال بيانات لأي سيرفر غير Firebase.
      لو ظهر خطأ "Refused to ..." في الـ Console بعد النشر، ابعتهولي أو شيل الـ meta ده مؤقتاً.
      ملحوظة: 'unsafe-inline' لازم دلوقتي لأن التطبيق فيه أحداث onclick مكتوبة جوه الـ HTML. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://cdn.jsdelivr.net; frame-src 'self' https://visits-system-306d3.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.google.com https://www.recaptcha.net https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://cdn.jsdelivr.net; frame-src 'self' https://www.google.com https://www.recaptcha.net https://visits-system-306d3.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0F7A6B">
 <meta name="application-name" content="Ziedane CRM">
@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.56)</title>
+<title>Ziedane CRM (v3.57)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -31,6 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
 <style>
@@ -1190,6 +1191,8 @@ if(!/^https?:$/.test(location.protocol)){
 let db, auth, secondaryAuth;
 try{
   firebase.initializeApp(firebaseConfig);
+  // App Check (reCAPTCHA v3): بيثبّت إن الطلبات جاية من التطبيق ده. لسه في وضع المراقبة لحد ما تفعّل Enforce من Firebase Console
+  try{ if(firebase.appCheck) firebase.appCheck().activate('6LfizkAuAAAAAJmUHAwYT-xMKmbElgwvo_Q7TI_k', true); }catch(e){ console.warn('AppCheck', e); }
   db = firebase.firestore();
   auth = firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err=>console.warn('Auth persistence:', err.code));
@@ -1245,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.56';
+const APP_VERSION = '3.57';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -12276,7 +12279,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.56): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.57): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
