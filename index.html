@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.58)</title>
+<title>Ziedane CRM (v3.60)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.58';
+const APP_VERSION = '3.60';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1768,7 +1768,10 @@ function doLogout(){
   document.getElementById('lgUser').value='';
   document.getElementById('lgPass').value='';
   // تصفير كل الحالة (النطاق/الداتا المحمّلة) عشان مستخدم تاني مايشوفش بيانات السابق
-  setTimeout(()=>location.reload(), 150);
+  // مسح كاش Firestore المحلي (الأوفلاين) عشان بيانات المستخدم السابق متفضلش على الجهاز
+  let _rl=false; const _reload=()=>{ if(_rl) return; _rl=true; location.reload(); };
+  setTimeout(_reload, 2500);
+  try{ db.terminate().then(()=>db.clearPersistence()).then(_reload, _reload); }catch(e){ setTimeout(_reload,150); }
 }
 function sendPresenceHeartbeat(){
   if(!CURRENT_USER || !CURRENT_USER.id) return;
@@ -2047,7 +2050,7 @@ function ensureDataForView(view){
   if(isAdminLike() || isPortalNotifyUser()) needed.push('portalOrders');
   needed.forEach(n=>{
     if(attachedData.has(n) || !DATA_ATTACHERS[n]) return;
-    if(n==='users' && CURRENT_USER.role!=='admin') return;
+    if(n==='users' && CURRENT_USER.role!=='admin' && CURRENT_USER.role!=='manager') return;
     attachedData.add(n);
     DATA_ATTACHERS[n]();
   });
@@ -2073,6 +2076,7 @@ function scopeCitiesAsync(){
 function scopedListen(coll, onData){
   scopeCitiesAsync().then(cities=>{
     const map = d=>({id:d.id, ...d.data()}), err = e=>console.error(coll+' listener', e);
+    if(!cities.length && (CURRENT_USER.role==='rep'||CURRENT_USER.role==='telesales')){ onData([]); if(!window._noCityWarn){ window._noCityWarn=1; setTimeout(()=>toast('⚠️ مفيش مدن متسجلة لحسابك. كلّم الأدمن يضيفهالك.','warn'),1500); } return; }
     if(!cities.length){ unsubs.push(db.collection(coll).onSnapshot(s=>onData(s.docs.map(map)), err)); return; }
     const parts = {};
     [...new Set(cities)].forEach(city=>{
@@ -2410,7 +2414,7 @@ function logAudit(action, collName, label){
       userName: CURRENT_USER.name || CURRENT_USER.username,
       userRole: CURRENT_USER.role,
       timestamp: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    }).catch(e=>console.error('audit log failed', e));
   }catch(e){ console.error('audit log failed', e); }
 }
 
@@ -5881,7 +5885,7 @@ function exportVisitsCSV(){
   let list = filteredVisits();
   const headers = ['التاريخ','المندوب','كود العميل','اسم العميل','المدينة','المنطقة','حالة الدفع','نتيجة الزيارة','التقييم'];
   const rows = list.map(v=>[v.date, repName(v.repId), v.customerCode, v.customerName, v.city, v.area, v.paymentStatus, v.visitResult, v.rating]);
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -8881,6 +8885,7 @@ async function importSalesSheet(file){
     toast('جاري قراءة الملف...','warn'); await loadXLSX();
     const P = parseSalesSheet(await file.arrayBuffer());
     if(!P.customers.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
+    if(!P.cities.length){ toast('الشيت مفيهوش مدن، اتأكد من عمود المدينة. الاستيراد اتلغى ومفيش حاجة اتمسحت.','err'); return; }
     const importDate = todayISO(), noTarget = P.cities.filter(c=>!targetFor('br',c.city) && !targetFor('am',c.city) && !targetFor('pm',c.city)).map(c=>c.city);
     const pctTxt = c=>{ const b = targetFor('br',c.city); return b && b.s>0 ? Math.round(c.netSales/b.s*100)+'%' : '-'; };
     showImportPreview(`شيت المبيعات - ${P.customers.length} عميل في ${P.cities.length} مدينة${noTarget.length?' ⚠️ مدن بدون هدف: '+noTarget.join('، '):''}`,
@@ -9080,7 +9085,7 @@ function exportRepsSummaryCSV(){
     const counts = columns.map(colName=>repMonthVisits.filter(v=>v.visitResult===colName).length);
     return [r.name, ...counts, repMonthVisits.length];
   });
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -9283,7 +9288,7 @@ function exportRepMatrixCSV(){
     const otherCount = hasOther ? dayVisits.filter(v=>!columns.includes(v.visitResult)).length : null;
     return [day, ...counts, ...(hasOther?[otherCount]:[]), dayVisits.length];
   });
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -10941,7 +10946,7 @@ function exportFollowupsCSV(){
   let list = FOLLOWUPS.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const headers = ['التاريخ','التلي سيلز','كود العميل','اسم العميل','المدينة','النتيجة','التقييم'];
   const rows = list.map(f=>[f.date, f.telesalesName||f.telesalesUsername, f.customerCode, f.customerName, f.city, f.resultName, f.rating]);
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -12280,7 +12285,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.58): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.60): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -12312,7 +12317,7 @@ service cloud.firestore {
     function myKey() { return get(/databases/$(database)/documents/customerPortal/$(request.auth.uid)).data.code; }
 
     // ===== نطاق المدن: المندوب (من مستند reps) والتلي سيلز (من مستند users) =====
-    // قايمة فاضية = كل المدن (نفس سلوك التطبيق). لو عايز تمنع المندوب من غير مدن، غيّر الشرط size() == 0 إلى false.
+    // قايمة فاضية = مفيش وصول للمندوب/التلي سيلز (الأدمن والمدير يشوفوا الكل). لازم تتعبى مدن كل مندوب.
     function myCities() {
       return isRep() ? get(/databases/$(database)/documents/reps/$(myRepId())).data.get('cities', [])
            : (myRole() == 'telesales' ? myProfile().get('cities', []) : []);
