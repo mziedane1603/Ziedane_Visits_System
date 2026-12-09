@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.60)</title>
+<title>Ziedane CRM (v3.63)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.60';
+const APP_VERSION = '3.63';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1421,6 +1421,7 @@ const ALL_PAGES = [
   {id:'announcements', label:'الإعلانات', ic:'📢'},
   {id:'auditlog', label:'سجل التعديلات', ic:'🕵️'},
   {id:'usage', label:'استخدام الصفحات', ic:'📈'},
+  {id:'imports', label:'مركز الرفع', ic:'📥'},
   {id:'users',     label:'المستخدمون والصلاحيات', ic:'🔐'},
 ];
 ALL_PAGES.forEach(p=>{ PAGE_LABELS_FOR_PRESENCE[p.id] = p.label; });
@@ -1429,7 +1430,7 @@ function defaultPermissionsForRole(role){
   const p = {};
   ALL_PAGES.forEach(x=>p[x.id]=false);
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
-  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.usage=false; return p; }
+  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.usage=false; p.imports=false; return p; }
   if(role==='rep'){
     ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','suggestedorders','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
     return p;
@@ -1540,7 +1541,7 @@ const NAV_GROUPS = [
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'خطتي ومهامي',     ic:'🗺️',   members:['routeplan','calendar']},
-  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','usage']}
+  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','usage','imports']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
 const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales','suggestedorders']};
@@ -1585,7 +1586,7 @@ const PAGE_SECTION = {
   routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily', followup:'daily',
   inventory:'sales', suggestedorders:'sales', portalorders:'sales', customersales:'sales', salesdeck:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
-  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin',
+  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -2023,6 +2024,7 @@ function dataNeededForView(view){
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
     case 'usage': return ['usage'];
+    case 'imports': return ['inventory','bonusOffers','claims','customerSales','citySales','salesAnalytics','customers'];
     case 'customersales': return ['customerSales','claims','customers'];
     case 'salesdeck': return ['customerSales'];
     case 'citysales': return ['citySales'].concat(isAdminLike() ? ['salesAnalytics'] : []);
@@ -2464,6 +2466,7 @@ function renderView(){
     else if(currentView==='announcements') main.innerHTML = viewAnnouncements();
     else if(currentView==='auditlog') main.innerHTML = MERGE_STATE.auditlog==='usage' ? viewUsage() : viewAuditLog();
     else if(currentView==='usage') main.innerHTML = viewUsage();
+    else if(currentView==='imports') main.innerHTML = viewImports();
     else if(currentView==='users') main.innerHTML = viewUsers();
     else if(currentView==='followup') main.innerHTML = viewFollowup();
     else if(currentView==='teamchat') main.innerHTML = viewTeamChat();
@@ -2485,6 +2488,7 @@ function renderView(){
     if(currentView==='citysales' && MERGE_STATE.citysales!=='customersales') setTimeout(loadCityThresholds, 30);
     if(currentView==='users') setTimeout(loadRecentBackups, 30);
     if(currentView==='users') setTimeout(loadVersionConfig, 30);
+    if(currentView==='imports') setTimeout(loadImportCenter, 30);
     if(currentView==='auditlog' && MERGE_STATE.auditlog!=='usage'){ setTimeout(loadAuditLog, 30); setTimeout(loadImportSummary, 40); }
     if(currentView==='teamchat'){ chatUnread=0; setTimeout(scrollChatToBottom, 30); document.getElementById('chatInput')?.focus(); }
     if(savedField){
@@ -2920,6 +2924,11 @@ function rrCustSearch(q){
   q = _nk(q).trim(); if(!q){ box.innerHTML=''; return; }
   const res = visibleCustomers().filter(c=>_nk(c.name).includes(q) || String(c.code||'').includes(q)).slice(0,6);
   box.innerHTML = res.length ? `<div class="custResults">${res.map(c=>`<div class="row" onclick="rrPickCustomer(${_jq(c.code)})"><div class="nm">${escapeHTML(c.name)}</div><div class="meta">كود ${escapeHTML(c.code)} · ${escapeHTML(c.city||'')}</div></div>`).join('')}</div>` : '<div class="smallMuted">مفيش نتايج</div>';
+}
+// إجمالي طلبية البوابة جاي من العميل: بنقارنه بمجموع الأصناف عشان أي تلاعب يبان قبل التحويل لفاتورة
+function portalTotalWarn(o){
+  const calc = (o.items||[]).reduce((s,it)=>s+(Number(it.q)||0)*(Number(it.net)||0),0), t = Number(o.total)||0;
+  return (t<=0 || Math.abs(calc-t)>1) ? ` <span class="badge badge-red" title="مجموع الأصناف ${fmtMoney(Math.round(calc*100)/100)}">⚠️ راجع الإجمالي</span>` : '';
 }
 function rrPickCustomer(code){ const c = visibleCustomers().find(x=>String(x.code)===String(code)); if(c){ rrDraft.customer = {code:c.code, name:c.name, city:c.city||''}; renderRepRequests(); } }
 async function sendRepRequest(){
@@ -5282,7 +5291,7 @@ function viewPortalOrders(){
         <div><b>${escapeHTML(o.orderNo||'')}</b> · ${escapeHTML(c.name)}</div>
         <span style="background:${st[1]};color:${st[2]};padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;">${st[0]}</span>
       </div>
-      <div class="smallMuted" style="margin:3px 0;">كود ${escapeHTML(c.code)}${c.city?' · '+escapeHTML(c.city):''} · ${portalFmtTs(o.createdAt||o.createdAtClient)} · ${Number(o.itemsCount)||(o.items||[]).length} صنف · <b>${fmtMoney(Number(o.total)||0)}</b></div>
+      <div class="smallMuted" style="margin:3px 0;">كود ${escapeHTML(c.code)}${c.city?' · '+escapeHTML(c.city):''} · ${portalFmtTs(o.createdAt||o.createdAtClient)} · ${Number(o.itemsCount)||(o.items||[]).length} صنف · <b>${fmtMoney(Number(o.total)||0)}</b>${portalTotalWarn(o)}</div>
       <details style="margin:6px 0;"><summary style="cursor:pointer;color:var(--teal-dark);font-weight:700;font-size:13px;">تفاصيل الأصناف</summary>
         <div class="tableWrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الصافي</th><th>بونص</th></tr></thead><tbody>
         ${(o.items||[]).map(it=>`<tr><td style="white-space:normal;min-width:160px;">${escapeHTML(it.n)}<div class="smallMuted">${escapeHTML(it.c||'')}</div></td><td>${Number(it.q)||0}</td><td>${fmtMoney(Number(it.p)||0)}</td><td>${Number(it.d)?(Number(it.d)+'%'):'-'}</td><td>${fmtMoney((it.net||0)*(it.q||0))}</td><td>${it.b?'🎁 '+escapeHTML(it.b):'-'}</td></tr>`).join('')}
@@ -5503,8 +5512,7 @@ function viewInventory(){
     <div class="card" style="margin-bottom:14px;padding:14px;background:var(--gray-100);box-shadow:none;">
       <div style="font-weight:700;font-size:13px;margin-bottom:8px;">📥 استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('invFileInput').click()">📦 استيراد ملف المخزون</button>
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('bonusFileInput').click()">🎁 استيراد ملف البونص</button>
+        <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 رفع المخزون والبونص من مركز الرفع</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;"><span class="smallMuted">المخزون:</span>${impExpBtns('inventory')}<span class="smallMuted" style="margin-right:8px;">البونص:</span>${impExpBtns('bonus')}</div>
       <input type="file" id="invFileInput" accept=".xlsx,.xls" onchange="handleInventoryExcelImport(this.files[0])" style="display:none;">
@@ -6126,7 +6134,7 @@ function viewCustomers(){
   const payments = [...new Set(base.map(c=>c.payment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const canEdit = CURRENT_USER.role==='admin', canExport = isAdminLike();
   const btns = [
-    canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد إكسيل<input type="file" accept=".xlsx,.xls" onchange="handleCustomersExcelImport(this.files[0]);this.value=''" style="display:none;"></label>` : '',
+    canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '',
     canEdit ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersTemplate()">📄 نموذج</button>` : '',
     canExport ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersFiltered()">⬇️ تصدير</button>` : '',
     `<button class="btn btn-outline btn-sm" onclick="printCustomersList()">🖨 طباعة</button>`,
@@ -6268,16 +6276,17 @@ async function replaceCollectionData(collName, rows){
     if(arr && arr.length) arr.pop(); else toAdd.push(r);   // موجود ومتطابق: سيبه زي ما هو
   });
   const toDelete = []; pool.forEach(arr=>arr.forEach(id=>toDelete.push(id)));
-  for(let i=0;i<toDelete.length;i+=400){
-    const batch = db.batch();
-    toDelete.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  // الأول نكتب الجديد وبعدين نمسح القديم: لو الاتصال قطع في النص، القديم لسه موجود (وإعادة الاستيراد بتنضّف التكرار)
   for(let i=0;i<toAdd.length;i+=400){
     const batch = db.batch();
     toAdd.slice(i,i+400).forEach(r=>{
       batch.set(db.collection(collName).doc(), {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
     });
+    await batch.commit();
+  }
+  for(let i=0;i<toDelete.length;i+=400){
+    const batch = db.batch();
+    toDelete.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
     await batch.commit();
   }
   return {kept: rows.length - toAdd.length, added: toAdd.length, deleted: toDelete.length};
@@ -7745,10 +7754,7 @@ function viewClaims(){
   const paymentStatuses = [...new Set(base.map(c=>c.paymentStatus).filter(Boolean))].sort();
   const canEdit = CURRENT_USER.role==='admin';
   const importFileBtn = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleClaimsExcelImport(this.files[0])" style="display:none;">
-    </label>${impExpBtns('claims')}` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('claims')}` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
   const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>` + (isAdminLike() ? ` <button class="btn btn-outline btn-sm" onclick="goTo('dashboard');setReportsTab('claims')">📊 تقرير حالات الدفع</button>` : '');
 
@@ -8262,7 +8268,7 @@ function viewDataQualityReport(){
   const orphanList = Object.entries(orphan);
   const problem = new Set([...noPhone,...badPhone,...noLoc,...dupPhone.flat(),...dupCode.flat(),...dupName.flat()].map(c=>c.id));
   const health = cs.length ? Math.round((1-problem.size/cs.length)*100) : 100;
-  const edit = c=>`<button class="btn btn-ghost btn-sm" onclick="openCustomerModal('${escapeHTML(c.id)}')">✏️ تعديل</button>`;
+  const edit = c=>CURRENT_USER.role==='admin' ? `<button class="btn btn-ghost btn-sm" onclick="openCustomerModal('${escapeHTML(c.id)}')">✏️ تعديل</button>` : '';
   const line = c=>`<div class="qrLine"><span>${escapeHTML(c.name||'-')} · ${escapeHTML(c.code||'')} ${c.phone?'· '+escapeHTML(c.phone):''}</span>${edit(c)}</div>`;
   const sec = (ic,title,n,body)=>`<div class="card"><div class="pageHead" style="margin-bottom:4px;"><h2 style="font-size:14px;">${ic} ${title}</h2><span class="badge ${n?'badge-amber':''}">${n}</span></div>${n?body:'<div class="smallMuted">سليم ✅</div>'}</div>`;
   const grp = g=>`<div style="border-top:1px solid var(--gray-200,#e5e7eb);padding:4px 0;">${g.map(line).join('')}</div>`;
@@ -9597,10 +9603,7 @@ function viewCustomerSales(){
 
   const importControls = canEdit ? `
     <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:9px 10px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;">
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleCustomerSalesExcelImport(this.files[0])" style="display:none;">
-    </label>${impExpBtns('custsales')}` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('custsales')}` : '';
 
   return `
     <div class="pageHead">
@@ -10193,7 +10196,7 @@ function setSalesHubCity(c){ salesHubCity = c; renderView(); setTimeout(drawSale
 function drillCity(city){ salesHubCity = cleanCity(city); salesHubTab = 'customers'; salesAnalyticsTab = 'customers'; renderView(); setTimeout(drawSalesAnalyticsCharts, 30); }
 function viewSalesHubAnalytics(){
   const canEdit = CURRENT_USER.role==='admin', all = visibleSalesAnalytics();
-  const importControls = canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد شيت المبيعات (${todayISO()})<input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;"></label><button class="btn btn-ghost btn-sm" onclick="impExport('citysales')">⬇ تصدير المدن</button>` : '';
+  const importControls = canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-ghost btn-sm" onclick="impExport('citysales')">⬇ تصدير المدن</button>` : '';
   const head = `<div class="pageHead"><div><h2>المبيعات</h2><div class="desc">${all.length} عميل · تحليل العملاء والمناطق والشرائح من نفس شيت مبيعات المدن</div></div>${importControls}</div>${salesHubTabsHTML()}`;
   if(!all.length) return head + `<div class="card"><div class="emptyState"><div class="ic">🔬</div><div class="t">لا توجد بيانات عملاء مستوردة بعد</div><div class="smallMuted">${canEdit?'استورد شيت المبيعات (نفس شيت مبيعات المدن)':'لسه الأدمن ما استوردش الشيت'}</div></div></div>`;
   const cities = [...new Set(all.map(c=>cleanCity(c.city)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -10212,10 +10215,7 @@ function viewCitySalesMain(){
   const rowsForDate = citySalesSelectedDate ? visibleCitySales().filter(c=>c.date===citySalesSelectedDate) : [];
 
   const importControls = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد شيت المبيعات (${todayISO()})
-      <input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;">
-    </label><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
 
   if(!rowsForDate.length){
     return `
@@ -10402,17 +10402,18 @@ async function handleCitySalesExcelImport(file){
 async function replaceCollectionDataByDate(collName, rows, dateStr){
   const existing = await db.collection(collName).where('date','==',dateStr).get();
   const existingIds = existing.docs.map(d=>d.id);
-  for(let i=0;i<existingIds.length;i+=400){
-    const batch = db.batch();
-    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  // الأول نكتب الجديد وبعدين نمسح القديم (مش العكس) عشان فشل الشبكة في النص مايضيّعش بيانات اليوم
   for(let i=0;i<rows.length;i+=400){
     const batch = db.batch();
     rows.slice(i,i+400).forEach(r=>{
       const ref = db.collection(collName).doc();
       batch.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
     });
+    await batch.commit();
+  }
+  for(let i=0;i<existingIds.length;i+=400){
+    const batch = db.batch();
+    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
     await batch.commit();
   }
 }
@@ -10461,6 +10462,44 @@ async function loadImportSummary(){
     const days = t=>t? Math.floor((Date.now()-t)/864e5) : null;
     w.innerHTML = `<table><thead><tr><th>الملف</th><th>آخر استيراد</th><th>من</th><th>منذ</th><th>التفاصيل</th></tr></thead><tbody>${IMPORT_KINDS.map(([k,l])=>{ const x = last[k]; const dd = x?days(x.t):null; return `<tr><td>${l}</td><td>${x?fmt(x.t):'<span class="smallMuted">لم يُستورد بعد</span>'}</td><td>${x?escapeHTML(x.by||'-'):'-'}</td><td>${dd==null?'-':dd===0?'النهارده':dd+' يوم'}</td><td class="smallMuted" style="white-space:normal;">${x?escapeHTML(x.label||''):''}</td></tr>`; }).join('')}</tbody></table>`;
   }catch(e){ console.error(e); w.innerHTML = '<div class="smallMuted" style="padding:12px;text-align:center;">تعذر تحميل ملخص الاستيراد</div>'; }
+}
+/* ---------- مركز الرفع: كل شيتات الاستيراد في مكان واحد (أدمن) ---------- */
+const IMPORT_CENTER = [
+  {k:'salesAnalytics', ic:'🔬', t:'شيت المبيعات اليومي', d:'تحليل المبيعات + مبيعات المدن (نفس الشيت)', h:'handleCitySalesExcelImport', exp:"impExport('citysales')", tpl:null},
+  {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
+  {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
+  {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
+  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون القديم بالكامل', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
+  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
+];
+function viewImports(){
+  if(CURRENT_USER.role!=='admin') return '<div class="card smallMuted">الصفحة دي للأدمن بس</div>';
+  return `<div class="pageHead"><div><h2>📥 مركز الرفع</h2><div class="desc">كل شيتات الاستيراد في مكان واحد، ومعاها آخر مرة اتحدّثت</div></div><button class="btn btn-outline btn-sm" onclick="loadImportCenter()">⟳ تحديث</button></div>
+  <div class="impGrid">${IMPORT_CENTER.map(c=>`<div class="card impCard">
+    <div class="impHead"><span class="impIc">${c.ic}</span><div><div class="impTitle">${c.t}</div><div class="smallMuted">${c.d}</div></div></div>
+    <div class="impLast" id="impLast_${c.k}"><span class="smallMuted">جاري التحميل...</span></div>
+    <div class="impBtns">
+      <label class="btn btn-primary btn-sm" style="cursor:pointer;">⬆ رفع<input type="file" accept=".xlsx,.xls" style="display:none;" onchange="const f=this.files[0];this.value='';${c.h}(f);setTimeout(loadImportCenter,6000)"></label>
+      <button class="btn btn-ghost btn-sm" onclick="${c.exp}">⬇ تصدير</button>
+      ${c.tpl?`<button class="btn btn-ghost btn-sm" onclick="${c.tpl}">📄 فرمة فاضية</button>`:''}
+    </div></div>`).join('')}</div>
+  <style>.impGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}.impCard{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0;}.impHead{display:flex;gap:10px;align-items:center;}.impIc{font-size:26px;}.impTitle{font-weight:800;}.impLast{font-size:13px;}.impBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}</style>`;
+}
+async function loadImportCenter(){
+  if(!document.getElementById('impLast_'+IMPORT_CENTER[0].k)) return;
+  try{
+    const snap = await db.collection('auditLog').where('action','==','import').limit(400).get();
+    const last = {};
+    snap.docs.forEach(d=>{ const x = d.data(), t = x.timestamp && x.timestamp.toMillis ? x.timestamp.toMillis() : 0; if(!last[x.collection] || t>last[x.collection].t) last[x.collection] = {t, by:x.userName}; });
+    IMPORT_CENTER.forEach(c=>{
+      const el = document.getElementById('impLast_'+c.k); if(!el) return;
+      const x = last[c.k];
+      if(!x){ el.innerHTML = '<span class="badge badge-gray">لم يُرفع بعد</span>'; return; }
+      const dd = Math.floor((Date.now()-x.t)/864e5), d = new Date(x.t);
+      const cls = dd<=1 ? 'badge-teal' : dd<=7 ? 'badge-amber' : 'badge-red';
+      el.innerHTML = `<span class="badge ${cls}">${dd===0?'النهارده':'من '+dd+' يوم'}</span> <span class="smallMuted">${d.toLocaleDateString('ar-EG',{day:'numeric',month:'short'})} · ${d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})} · ${escapeHTML(x.by||'')}</span>`;
+    });
+  }catch(e){ console.error(e); IMPORT_CENTER.forEach(c=>{ const el=document.getElementById('impLast_'+c.k); if(el) el.innerHTML='<span class="smallMuted">تعذّر تحميل التاريخ</span>'; }); }
 }
 async function loadAuditLog(){
   const wrap = document.getElementById('auditLogTableWrap');
@@ -11989,10 +12028,7 @@ function viewSalesAnalytics(){
   const canEdit = CURRENT_USER.role==='admin';
   const list = saData();
   const importControls = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleSalesAnalyticsExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '';
 
   const tabs = tabs2HTML(saGroups(), salesAnalyticsTab, 'setSATab', true);
 
@@ -12285,7 +12321,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.60): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.63): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -12396,6 +12432,7 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.type in ['return','complaint','other']
         && request.resource.data.createdBy == myUsername()
+        && (!isRep() || request.resource.data.get('repId', '') == myRepId())   // المندوب يسجّل باسمه بس
         && request.resource.data.createdAt == request.time
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600))
         && (!('item' in request.resource.data) || (request.resource.data.item is string && request.resource.data.item.size() <= 200));
@@ -12429,6 +12466,7 @@ service cloud.firestore {
       allow read: if isAdminOrManager() || (isStaff() && resource.data.createdBy == myUsername());
       allow create: if isStaff()
         && request.resource.data.createdBy == myUsername()
+        && (!isRep() || request.resource.data.get('repId', '') == myRepId())   // المندوب يسجّل باسمه بس
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly(['createdBy','repId','repName','type','text','status','createdAt','customerCode','customerName','city'])
