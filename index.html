@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.63)</title>
+<title>Ziedane CRM (v3.64)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.63';
+const APP_VERSION = '3.64';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -9802,7 +9802,7 @@ function openMonthlyDetailModal(id){
 
 async function handleCustomerSalesExcelImport(file){
   if(!file) return;
-  const year = Number(document.getElementById('salesImportYear').value) || new Date().getFullYear();
+  const yEl = document.getElementById('salesImportYear'), year = Number(yEl && yEl.value) || customerSalesFilters.year || new Date().getFullYear();
   try{
     toast('جاري قراءة الملف...','warn');
     const rawRows = await parseExcelRows(file);
@@ -10477,6 +10477,7 @@ function viewImports(){
   return `<div class="pageHead"><div><h2>📥 مركز الرفع</h2><div class="desc">كل شيتات الاستيراد في مكان واحد، ومعاها آخر مرة اتحدّثت</div></div><button class="btn btn-outline btn-sm" onclick="loadImportCenter()">⟳ تحديث</button></div>
   <div class="impGrid">${IMPORT_CENTER.map(c=>`<div class="card impCard">
     <div class="impHead"><span class="impIc">${c.ic}</span><div><div class="impTitle">${c.t}</div><div class="smallMuted">${c.d}</div></div></div>
+    ${c.k==='customerSales'?`<label class="smallMuted" style="display:flex;gap:8px;align-items:center;">السنة اللي هيتحدّث بياناتها: <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:7px 9px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;"></label>`:''}
     <div class="impLast" id="impLast_${c.k}"><span class="smallMuted">جاري التحميل...</span></div>
     <div class="impBtns">
       <label class="btn btn-primary btn-sm" style="cursor:pointer;">⬆ رفع<input type="file" accept=".xlsx,.xls" style="display:none;" onchange="const f=this.files[0];this.value='';${c.h}(f);setTimeout(loadImportCenter,6000)"></label>
@@ -12321,7 +12322,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.63): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.64): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
