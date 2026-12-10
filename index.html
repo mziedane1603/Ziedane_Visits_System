@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.64)</title>
+<title>Ziedane CRM (v3.68)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.64';
+const APP_VERSION = '3.68';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1416,7 +1416,7 @@ const ALL_PAGES = [
   {id:'agreements', label:'عقود الاتفاق', ic:'📑'},
   {id:'customersales', label:'مبيعات العملاء', ic:'📈'},
   {id:'citysales', label:'مبيعات المدن', ic:'🏙️'},
-  {id:'customerstatement', label:'كشف حساب عميل', ic:'📄'},
+  {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
   {id:'followup', label:'متابعة العملاء', ic:'☎️'},
   {id:'announcements', label:'الإعلانات', ic:'📢'},
   {id:'auditlog', label:'سجل التعديلات', ic:'🕵️'},
@@ -1466,7 +1466,7 @@ function bottomNavItemsFor(user){
     candidates = [
       {id:'dashboard', label:'الرئيسية', ic:'🏠'},
       {id:'followup', label:'متابعة العملاء', ic:'☎️'},
-      {id:'customerstatement', label:'كشف عميل', ic:'📄'},
+      {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
       {id:'teamchat', label:'المحادثة', ic:'💬'},
     ];
   }else if(user.role==='rep'){
@@ -3975,7 +3975,7 @@ function asCustomerCard(c){
   return `<div class="asCard">${rows.map(r=>`<div class="asKV"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}
     <div class="asActs">
       ${allowed.has('addvisit') ? `<button class="btn btn-primary btn-sm" onclick="asGo('addvisit');pickCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📝 تسجيل زيارة</button>` : ''}
-      ${allowed.has('customerstatement') ? `<button class="btn btn-ghost btn-sm" onclick="asGo('customerstatement');pickStatementCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📄 كشف الحساب</button>` : ''}
+      ${allowed.has('customerstatement') ? `<button class="btn btn-ghost btn-sm" onclick="asGo('customerstatement');pickStatementCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📄 تقرير العميل</button>` : ''}
       ${phone ? `<a class="btn btn-ghost btn-sm" href="tel:${escapeHTML(phone)}">📞 اتصال</a>` : ''}
     </div></div>`;
 }
@@ -6964,7 +6964,7 @@ function viewUsers(){
       <div class="permGrid">
         <div class="permRow"><b>مدير النظام (admin)</b><span class="smallMuted">تحكم كامل: إضافة/تعديل/حذف في كل الصفحات</span></div>
         <div class="permRow"><b>مشرف (manager)</b><span class="smallMuted">معاينة كل الصفحات والتقارير - بدون أي صلاحية تعديل أو إضافة أو حذف</span></div>
-        <div class="permRow"><b>مندوب مبيعات (rep)</b><span class="smallMuted">تسجيل الزيارات، وعرض زياراته والمطالبات وكشف حساب العملاء في مدنه فقط</span></div>
+        <div class="permRow"><b>مندوب مبيعات (rep)</b><span class="smallMuted">تسجيل الزيارات، وعرض زياراته والمطالبات وتقرير العملاء في مدنه فقط</span></div>
       </div>
     </div>
     <div class="card">
@@ -9874,7 +9874,7 @@ async function replaceCollectionDataByYear(collName, rows, year){
 }
 
 /* ==========================================================================
-   CUSTOMER STATEMENT (كشف حساب عميل) - بحث بالاسم يطلع مبيعات السنة والزيارات
+   CUSTOMER REPORT (تقرير عميل) - بحث بالاسم يطلع مبيعات السنة والزيارات
    متاح لكل الأدوار بما فيهم المندوب (بحث للقراءة فقط)
    ========================================================================== */
 let customerStatementState = {customer:null, year:null};
@@ -9882,7 +9882,7 @@ let customerStatementState = {customer:null, year:null};
 function viewCustomerStatement(){
   if(!customerStatementState.customer){
     return `
-      <div class="pageHead"><div><h2>كشف حساب عميل</h2><div class="desc">ابحثي باسم العميل أو كوده لعرض مبيعاته السنوية وكل زياراته</div></div></div>
+      <div class="pageHead"><div><h2>تقرير عميل</h2><div class="desc">ابحثي باسم العميل أو كوده لعرض مبيعاته السنوية وكل زياراته</div></div></div>
       <div class="card">
         <div style="display:flex;gap:6px;align-items:center;">
         <div class="searchBox" style="flex:1;">
@@ -9939,7 +9939,7 @@ function viewCustomerStatement(){
 
   return `
     <div class="pageHead">
-      <div><h2>كشف حساب عميل</h2><div class="desc">${escapeHTML(c.name)}</div></div>
+      <div><h2>تقرير عميل</h2><div class="desc">${escapeHTML(c.name)}</div></div>
       <button class="btn btn-ghost btn-sm" onclick="clearStatementCustomer()">🔍 بحث عن عميل آخر</button>
     </div>
     <div class="card" style="margin-bottom:14px;">
@@ -10590,6 +10590,9 @@ function viewSalesReport(){
   if(!years.includes(salesReportYear)) salesReportYear = years[0];
   const yearData = CUSTOMER_SALES.filter(c=>c.year===salesReportYear);
   const grandTotal = yearData.reduce((s,c)=>s+(Number(c.total)||0),0);
+  // المتوسط الشهري على الشهور اللي فيها مبيعات فعلية (آخر شهر فيه بيانات)، مش ÷12 دايمًا
+  let _lastM = 0; MONTH_KEYS.forEach((k,i)=>{ if(yearData.some(c=>(Number(c[k])||0)>0)) _lastM = i+1; });
+  const monthsCnt = _lastM || 12;
   const topCustomers = yearData.slice().sort((a,b)=>(b.total||0)-(a.total||0)).slice(0,10);
 
   const topRows = topCustomers.map((c,i)=>`
@@ -10611,7 +10614,7 @@ function viewSalesReport(){
     <div class="grid grid-3">
       <div class="kpi"><div class="ic" style="background:var(--teal-light);color:var(--teal-dark);">💰</div><div class="lbl">إجمالي مبيعات ${salesReportYear}</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal)}</div></div>
       <div class="kpi"><div class="ic" style="background:#E7F0F8;color:var(--blue);">🏥</div><div class="lbl">عدد العملاء</div><div class="val">${yearData.length}</div></div>
-      <div class="kpi"><div class="ic" style="background:#FBEEDB;color:var(--amber);">📊</div><div class="lbl">متوسط شهري</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal/12)}</div></div>
+      <div class="kpi"><div class="ic" style="background:#FBEEDB;color:var(--amber);">📊</div><div class="lbl">متوسط شهري (${monthsCnt} شهر)</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal/monthsCnt)}</div></div>
     </div>
     <div class="card">
       <div class="pageHead" style="margin-bottom:8px;"><h2 style="font-size:15px;">إجمالي المبيعات شهرياً</h2></div>
@@ -11768,7 +11771,9 @@ function viewCoverageReport(){
    📊 مقارنة المدن سنوياً: المبيعات + عدد العملاء المتعاملين فعلياً (عميل مبيعاته في الشهر > 0)
    المصدر: "مبيعات العملاء" (ملف السنة بالشهور)
    ========================================================================== */
-let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10};
+let T27 = {};
+let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10, t27:0};
+try{ const _t = Number(localStorage.getItem('cityTgt27')); if(_t>0) cityCmpState.t27 = _t; }catch(e){}
 try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){}   // screen: months | summary   // mode: both | sales | cust
 const MONTH_SHORT = ['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'];
 function fmtK(n){
@@ -11790,6 +11795,7 @@ function cityYearData(year){
   return [...map.values()].map(m=>({...m, total:m.sales.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total);
 }
 function setCityCmp(key, val){ cityCmpState[key] = val;
+  if(key==='t27'){ try{ localStorage.setItem('cityTgt27', String(val||0)); }catch(e){} }
   if(['sPct','sRound','cPct','cRound'].includes(key)){ try{ localStorage.setItem('cityTgtCfg', JSON.stringify({sPct:cityCmpState.sPct,sRound:cityCmpState.sRound,cPct:cityCmpState.cPct,cRound:cityCmpState.cRound})); }catch(e){} } renderView(); setTimeout(drawCityCompareCharts, 40); }
 const MONTH_FULL = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function bestMonthsHTML(year, data){
@@ -11906,12 +11912,14 @@ function viewCityYearCompare(){
         <label>المبيعات % <input type="number" min="1" max="500" step="1" value="${cityCmpState.sPct}" style="width:62px;" onchange="setCityCmp('sPct', Number(this.value)||70)"></label>
         <label>تقريب المبيعات <input type="number" min="1" step="1" value="${cityCmpState.sRound}" style="width:90px;" onchange="setCityCmp('sRound', Number(this.value)||1000)"></label>
         <label>العملاء % <input type="number" min="1" max="500" step="1" value="${cityCmpState.cPct}" style="width:62px;" onchange="setCityCmp('cPct', Number(this.value)||80)"></label>
-        <label>تقريب العملاء <input type="number" min="1" step="1" value="${cityCmpState.cRound}" style="width:70px;" onchange="setCityCmp('cRound', Number(this.value)||10)"></label></div>
-      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th></tr></thead>
-        <tbody>${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
-          return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td></tr>`; }).join('')}
-        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td></tr></tbody></table></div>
-      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). إجمالي الهدف = مجموع أهداف المدن. الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
+        <label>تقريب العملاء <input type="number" min="1" step="1" value="${cityCmpState.cRound}" style="width:70px;" onchange="setCityCmp('cRound', Number(this.value)||10)"></label>
+        <label style="font-weight:800;color:var(--teal-dark);">🎯 إجمالي هدف 2027 الشهري <input type="number" min="0" step="1000" placeholder="مثلاً 22000000" value="${cityCmpState.t27||''}" style="width:130px;" onchange="setCityCmp('t27', Math.max(0,Number(this.value)||0))"></label></div>
+      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th><th style="${tdc};color:var(--teal-dark);">🎯 هدف 2027<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th></tr></thead>
+        <tbody>${(()=>{ T27 = {}; const exp = d=>d.total>0?tgtAvg(d.total/monthsDiv):0, sum = data.reduce((a,d)=>a+exp(d),0); data.forEach(d=>{ const sh = sum>0 ? exp(d)/sum : 0; T27[d.city] = {sh, v: Math.round(sh*(cityCmpState.t27||0))}; }); return ''; })()}${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
+          const t27 = T27[d.city], c27 = cityCmpState.t27>0 && t27 ? `<b>${t27.v.toLocaleString('en-US')}</b><div style="font-size:10px;color:var(--gray-500);">${(t27.sh*100).toFixed(1)}% · سنوي ${(t27.v*12).toLocaleString('en-US')}</div>` : '<span class="smallMuted">اكتب الإجمالي فوق</span>';
+          return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td><td style="${tdc}color:var(--teal-dark);">${c27}</td></tr>`; }).join('')}
+        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td><td style="${tdc}">${cityCmpState.t27>0 ? (()=>{ const s = data.reduce((a,d)=>a+(T27[d.city]?T27[d.city].v:0),0); return s.toLocaleString('en-US'); })() : '-'}</td></tr></tbody></table></div>
+      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). إجمالي الهدف = مجموع أهداف المدن. هدف 2027 (شهري) = نسبة المدينة من إجمالي الهدف المتوقع × الإجمالي الشهري اللي كتبته فوق، والسنوي = × 12. الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
       : `<div class="tableWrap"><table><thead><tr><th>المدينة</th>${MONTH_SHORT.map(m=>`<th style="text-align:center;padding:8px 3px;font-size:11px;">${m}</th>`).join('')}<th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th></tr></thead>
         <tbody>${rowsM}${totalRowM}</tbody></table></div>
       <div class="smallMuted" style="margin-top:6px;">العميل المتعامل في شهر = مبيعاته في الشهر دي أكبر من صفر. الأرقام بالمختصر (K = ألف، M = مليون)، وتدرّج اللون بيوضح الأعلى في كل مدينة. المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30).</div>`}
@@ -12322,7 +12330,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.64): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.68): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -12385,7 +12393,14 @@ service cloud.firestore {
     // ===== محادثة الفريق =====
     match /teamChat/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.senderUsername == myUsername();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['text','senderUsername','senderName','senderRole','timestamp'])
+        && request.resource.data.keys().hasAll(['text','senderUsername','senderRole','timestamp'])
+        && request.resource.data.senderUsername == myUsername()
+        && request.resource.data.senderRole == myRole()
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && (!('senderName' in request.resource.data) || (request.resource.data.senderName is string && request.resource.data.senderName.size() <= 100));
       allow delete: if isAdminOrManager() || (isStaff() && resource.data.senderUsername == myUsername());
       allow update: if false;
     }
@@ -12482,7 +12497,14 @@ service cloud.firestore {
     match /suggestedOrders/{id} {
       // المندوب يقرا طلبياته هو بس (الاستعلام لازم يحتوي where repUsername == ...)
       allow read: if isAdminOrManager() || (isStaff() && resource.data.get('repUsername', '') == myUsername());
-      allow create: if isStaff() && request.resource.data.repUsername == myUsername();
+      allow create: if isStaff() && request.resource.data.repUsername == myUsername()
+        && request.resource.data.keys().hasOnly(['repId','repUsername','repName','customerCode','customerName','city','items','note','status','createdAt'])
+        && request.resource.data.keys().hasAll(['repUsername','customerCode','items','status','createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && (!isRep() || request.resource.data.get('repId', null) == myRepId())
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 300
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600));
       allow update, delete: if isAdminOrManager();
     }
 
