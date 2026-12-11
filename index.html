@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.68)</title>
+<title>Ziedane CRM (v3.69)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.68';
+const APP_VERSION = '3.69';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3595,16 +3595,49 @@ function homeCalmHTML(ctx){
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
     + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
-  return hero+`<div class="hkRow">${kpi('📝','زيارات النهارده',ctx.visitsToday)}${kpi('🗓️','زيارات الشهر',ctx.visitsMonth)}${kpi('🎯','تحقيق المبيعات',salesPct==null?'-':salesPct+'%',salesPct==null?'':fmtMoney(net))}${kpi('🏥','تغطية العملاء',ctx.coveragePctAll+'%',ctx.avgRating!=='-'?'تقييم '+ctx.avgRating:'')}</div>
+  return hero+`${repsTodayHTML(ctx.list)}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
-    <div class="grid grid-2" style="margin-top:12px;">
-      <div class="card"><h3 class="hkH">الزيارات (آخر 14 يوم)</h3><div class="chartBox sm"><canvas id="chDaily"></canvas></div></div>
-      <div class="card"><h3 class="hkH">نتائج الزيارات</h3><div class="chartBox sm"><canvas id="chTypesPie"></canvas></div></div>
-    </div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
       ${repReqCardHTML()}${homeExtrasHTML()}${dashboardAttentionHTML(ctx.list)}${topRepsCardHTML()}
     </details>`;
+}
+
+/* ---------- ملخص المناديب النهارده (للأدمن والمدير) ---------- */
+function repsTodayData(list){
+  const today = todayISO(), tv = list.filter(v=>v.date===today);
+  const ms = v=>{ const c=v.createdAt; return c && c.toMillis ? c.toMillis() : (c && c.seconds ? c.seconds*1000 : 0); };
+  const rows = REPS.filter(r=>r.active!==false).map(r=>{
+    const mine = tv.filter(v=>v.repId===r.id), rated = mine.filter(v=>Number(v.rating)>0);
+    const res = {}; mine.forEach(v=>{ const k = v.visitResult||'بدون نتيجة'; res[k]=(res[k]||0)+1; });
+    return {id:r.id, name:r.name, visits:mine.length, custs:new Set(mine.map(v=>v.customerCode)).size,
+      avg: rated.length ? rated.reduce((s,v)=>s+Number(v.rating),0)/rated.length : null,
+      last: mine.reduce((m,v)=>Math.max(m,ms(v)),0),
+      res: Object.entries(res).sort((x,y)=>y[1]-x[1]).slice(0,3)};
+  }).sort((x,y)=>y.visits-x.visits || String(x.name).localeCompare(String(y.name),'ar'));
+  return {today, rows, total: tv.length, working: rows.filter(r=>r.visits>0).length, custs: new Set(tv.map(v=>v.customerCode)).size};
+}
+function repsTodayHTML(list){
+  if(CURRENT_USER.role==='rep') return '';
+  const D = repsTodayData(list), friday = new Date().getDay()===5, idle = D.rows.length - D.working;
+  const tm = ms=>ms ? new Date(ms).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}) : '-';
+  const body = D.rows.map(r=>`<tr class="${r.visits?'':'dim'}"><td style="white-space:nowrap;font-weight:800;">${r.visits?'🟢':'⚪'} ${escapeHTML(r.name)}</td>
+    <td style="text-align:center;font-weight:800;color:var(--teal-dark);">${r.visits}</td><td style="text-align:center;">${r.custs}</td>
+    <td style="text-align:center;">${r.avg==null?'-':r.avg.toFixed(1)+'⭐'}</td><td style="text-align:center;white-space:nowrap;">${r.visits?tm(r.last):'لسه'}</td>
+    <td style="font-size:12px;">${r.res.map(([k,n])=>escapeHTML(k)+' '+n).join(' · ')||'<span class="smallMuted">—</span>'}</td></tr>`).join('');
+  return `<div class="card repsToday" style="margin-top:12px;">
+    <div class="pageHead" style="margin-bottom:6px;"><div><h3 class="hkH" style="margin:0;">🧑‍💼 المناديب النهارده</h3>
+      <div class="smallMuted">${D.working} من ${D.rows.length} اشتغلوا · ${D.total} زيارة · ${D.custs} عميل مختلف${(!friday && idle>0)?` · <b style="color:var(--amber);">${idle} لسه ما سجّلوش</b>`:''}${friday?' · 🏖️ الجمعة إجازة':''}</div></div>
+      <button class="btn btn-outline btn-sm" onclick="shareRepsTodayWhatsApp()">📤 مشاركة</button></div>
+    ${D.rows.length ? `<div class="tableWrap"><table><thead><tr><th>المندوب</th><th>زيارات</th><th>عملاء</th><th>تقييم</th><th>آخر زيارة</th><th>أبرز النتائج</th></tr></thead><tbody>${body}</tbody></table></div>` : '<div class="smallMuted">مفيش مناديب مسجلين</div>'}
+    <div class="smallMuted" style="margin-top:6px;">التقييم = متوسط الزيارات المقيّمة بس. الصفوف الرمادية = مندوب لسه ما سجّلش زيارة النهارده.</div>
+    <style>.repsToday tr.dim td{color:var(--gray-500);}</style></div>`;
+}
+function shareRepsTodayWhatsApp(){
+  const D = repsTodayData(visibleVisits());
+  let t = `🧑‍💼 *المناديب النهارده - ${fmtDateArabic(D.today)}*\n${D.working} من ${D.rows.length} اشتغلوا · ${D.total} زيارة · ${D.custs} عميل\n\n`;
+  D.rows.forEach(r=>{ t += r.visits ? `🟢 ${r.name}: ${r.visits} زيارة (${r.custs} عميل)${r.avg!=null?' · '+r.avg.toFixed(1)+'⭐':''}${r.res.length?' — '+r.res.map(([k,n])=>k+' '+n).join('، '):''}\n` : `⚪ ${r.name}: لسه\n`; });
+  shareTextWhatsApp(t+`\n_${APP_NAME}_`);
 }
 
 /* ---------- رئيسية المندوب الرايقة: 4 أرقام + اختصارات + أولوياتي + رسم + "المزيد" ---------- */
@@ -12330,7 +12363,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.68): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.69): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
