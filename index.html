@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.69)</title>
+<title>Ziedane CRM (v3.70)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.69';
+const APP_VERSION = '3.70';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3683,7 +3683,7 @@ let homeTab = 'main';
 function setHomeTab(k){ homeTab = k; renderView(); }
 function homeTabsHTML(){
   const T = [['main','🏠 الرئيسية'],['perf','🧑‍💼 أداء المناديب'],['recent','📋 آخر الزيارات'],['reports','📊 التقارير']];
-  return `<div class="segRow" style="margin:0 0 12px;">${T.map(([k,l])=>`<button class="seg ${homeTab===k?'on':''}" onclick="setHomeTab('${k}')">${l}</button>`).join('')}<button class="seg ${homeTab==='reports'&&reportsTab==='claims'?'on':''}" onclick="setReportsTab('claims')">💵 تقرير المطالبات</button></div>`;
+  return `<div class="segRow" style="margin:0 0 12px;">${T.map(([k,l])=>`<button class="seg ${homeTab===k?'on':''}" onclick="setHomeTab('${k}')">${l}</button>`).join('')}</div>`;
 }
 function viewDashboard(){
   const list = visibleVisits();
@@ -12363,7 +12363,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.69): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.70): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
