@@ -5,7 +5,7 @@
 <!-- سياسة أمان المحتوى (CSP): بتمنع تحميل سكريبتات من أي موقع غير المسموح، وبتمنع إرسال بيانات لأي سيرفر غير Firebase.
      لو ظهر خطأ "Refused to ..." في الـ Console بعد النشر، ابعتهولي أو شيل الـ meta ده مؤقتاً.
      ملحوظة: 'unsafe-inline' لازم دلوقتي لأن التطبيق فيه أحداث onclick مكتوبة جوه الـ HTML. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://cdn.jsdelivr.net; frame-src 'self' https://visits-system-306d3.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.google.com https://www.recaptcha.net https://www.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.gstatic.com https://cdn.jsdelivr.net; frame-src 'self' https://www.google.com https://www.recaptcha.net https://visits-system-306d3.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0F7A6B">
 <meta name="application-name" content="Ziedane CRM">
@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.43)</title>
+<title>Ziedane CRM (v3.69)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -31,6 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
 <style>
@@ -941,6 +942,34 @@ html[data-mode=dark] .tickerBar,html[data-mode=dark] .hkCard,html[data-mode=dark
 html[data-mode=dark] .topbar .brand .mark.hasLogo{background:#fff !important;}
 
 
+
+/* منع أي عنصر من توسيع الصفحة بالعرض (الرسوم والجداول جوه الكروت) */
+.grid>*,.card,.chartBox{min-width:0;max-width:100%;}
+.chartBox canvas{max-width:100% !important;}
+.gaugeRow{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));}
+
+/* ===== طباعة/PDF موحّد: لوجو الشركة + توقيع ===== */
+.printLogo.hasImg{background:none !important;width:auto;min-width:52px;max-width:130px;}
+.printLogo.hasImg img{max-height:52px;max-width:130px;object-fit:contain;display:block;}
+.printSign{margin-top:34px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;font-size:12px;color:#333;page-break-inside:avoid;}
+.printSign .sg{min-width:190px;text-align:center;} .printSign .sg .ln{border-top:1.5px solid #333;margin-bottom:5px;height:26px;border-top:none;border-bottom:1.5px solid #333;}
+.printSign .sg b{font-size:14px;letter-spacing:.3px;} .printSign .sm{font-size:10.5px;color:#888;}
+@media print{
+  #printArea.pg table{width:100%;border-collapse:collapse;font-size:10.5px;} #printArea.pg th,#printArea.pg td{white-space:normal !important;border:1px solid #ddd;padding:4px 6px;text-align:right;}
+  #printArea.pg th{background:#E6F4F1;color:#0B5C51;} #printArea.pg .card{box-shadow:none !important;border:1px solid #e5e5e5 !important;border-radius:8px;margin-bottom:10px;page-break-inside:avoid;padding:10px;}
+  #printArea.pg img.cvImg{max-width:100%;height:auto;} #printArea.pg .grid{display:block !important;} #printArea.pg .kpis{display:flex;flex-wrap:wrap;gap:8px;}
+  #printArea.pg .tableWrap{overflow:visible !important;border:none !important;}
+}
+
+/* لوحة التنبيهات: تتمركز في الشاشة على الموبايل ومتخرجش برا */
+@media(max-width:700px){ #alertsPanel{position:fixed !important;top:74px !important;left:10px !important;right:10px !important;width:auto !important;max-height:68vh !important;} }
+html[data-mode=dark] #alertsPanel *{color:inherit;} html[data-mode=dark] #alertsPanel [style*="color:#"]{opacity:.92;}
+#alertsPanel{color:var(--gray-900);}
+
+/* نص التنبيهات كان أبيض على أبيض بسبب قواعد الهيدر */
+html[data-look=soft] .topbar #alertsPanel,html[data-look=soft] .topbar #alertsPanel *{color:var(--gray-900);}
+html[data-look=soft] .topbar #alertsPanel .smallMuted{color:var(--gray-500) !important;opacity:1 !important;}
+.imgShareBar{display:flex;justify-content:flex-start;margin:4px 0 6px;} @media print{.imgShareBar{display:none !important;}}
 /* ===================== الثيم: لون اختياري + نهاري/ليلي + شكل ناعم/كلاسيك ===================== */
 html[data-look=soft]{--radius:20px;--shadow:0 6px 22px rgba(var(--p-rgb),.12);--shadow-lg:0 12px 36px rgba(var(--p-rgb),.20);}
 html[data-look=soft] body{background:linear-gradient(180deg,var(--bg1),var(--bg2));}
@@ -1103,7 +1132,7 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
     <div class="tbRight">
       <div id="alertsWrap" style="position:relative;display:none;">
         <button class="iconBtn" onclick="toggleAlertsPanel()" title="التنبيهات"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg><span id="alertBadge" class="hidden" style="position:absolute;top:-3px;left:-3px;background:var(--red);color:#fff;border-radius:20px;font-size:10px;padding:1px 5px;font-weight:800;"></span></button>
-        <div id="alertsPanel" class="hidden" style="position:absolute;top:44px;left:0;width:300px;background:#fff;border:1px solid var(--gray-300);border-radius:12px;box-shadow:var(--shadow-lg);max-height:360px;overflow-y:auto;z-index:900;"></div>
+        <div id="alertsPanel" class="hidden" style="position:absolute;top:44px;left:0;width:300px;background:var(--surface);border:1px solid var(--gray-300);border-radius:12px;box-shadow:var(--shadow-lg);max-height:360px;overflow-y:auto;z-index:900;"></div>
       </div>
       <button class="iconBtn" id="assistantBtn" onclick="openAssistant()" title="بحث ومساعد (Ctrl+K)"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button class="iconBtn mobileMenuBtn hidden" id="mobileMenuIcon" onclick="toggleMobileMenu()" title="كل الصفحات"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -1162,6 +1191,8 @@ if(!/^https?:$/.test(location.protocol)){
 let db, auth, secondaryAuth;
 try{
   firebase.initializeApp(firebaseConfig);
+  // App Check (reCAPTCHA v3): بيثبّت إن الطلبات جاية من التطبيق ده. لسه في وضع المراقبة لحد ما تفعّل Enforce من Firebase Console
+  try{ if(firebase.appCheck) firebase.appCheck().activate('6LfizkAuAAAAAJmUHAwYT-xMKmbElgwvo_Q7TI_k', true); }catch(e){ console.warn('AppCheck', e); }
   db = firebase.firestore();
   auth = firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err=>console.warn('Auth persistence:', err.code));
@@ -1217,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.43';
+const APP_VERSION = '3.69';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1380,17 +1411,17 @@ const ALL_PAGES = [
   {id:'portalorders', label:'طلبيات البوابة', ic:'🛒'},
   {id:'athkar', label:'الأذكار', ic:'🕌'},
   {id:'reps',      label:'المناديب', ic:'🧑‍💼'},
-  {id:'repbonus',  label:'حوافز المناديب', ic:'💰'},
   {id:'definitions', label:'التعريفات', ic:'⚙️'},
   {id:'claims',     label:'المطالبات', ic:'💵'},
   {id:'agreements', label:'عقود الاتفاق', ic:'📑'},
   {id:'customersales', label:'مبيعات العملاء', ic:'📈'},
   {id:'citysales', label:'مبيعات المدن', ic:'🏙️'},
-  {id:'customerstatement', label:'كشف حساب عميل', ic:'📄'},
+  {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
   {id:'followup', label:'متابعة العملاء', ic:'☎️'},
   {id:'announcements', label:'الإعلانات', ic:'📢'},
   {id:'auditlog', label:'سجل التعديلات', ic:'🕵️'},
   {id:'usage', label:'استخدام الصفحات', ic:'📈'},
+  {id:'imports', label:'مركز الرفع', ic:'📥'},
   {id:'users',     label:'المستخدمون والصلاحيات', ic:'🔐'},
 ];
 ALL_PAGES.forEach(p=>{ PAGE_LABELS_FOR_PRESENCE[p.id] = p.label; });
@@ -1399,7 +1430,7 @@ function defaultPermissionsForRole(role){
   const p = {};
   ALL_PAGES.forEach(x=>p[x.id]=false);
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
-  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.repbonus=false; p.usage=false; return p; }
+  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.usage=false; p.imports=false; return p; }
   if(role==='rep'){
     ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','suggestedorders','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
     return p;
@@ -1435,7 +1466,7 @@ function bottomNavItemsFor(user){
     candidates = [
       {id:'dashboard', label:'الرئيسية', ic:'🏠'},
       {id:'followup', label:'متابعة العملاء', ic:'☎️'},
-      {id:'customerstatement', label:'كشف عميل', ic:'📄'},
+      {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
       {id:'teamchat', label:'المحادثة', ic:'💬'},
     ];
   }else if(user.role==='rep'){
@@ -1475,7 +1506,7 @@ const REPORT_GROUPS = [
   {label:'🧑‍💼 المناديب', tabs:[['repssummary','إجماليات المناديب'],['repmatrix','التقرير التفصيلي'],['routeadherence','الالتزام بالخطة'],['repbonus','💰 الحوافز']]},
   {label:'📈 المبيعات', tabs:[['sales','تقارير المبيعات'],['citycompare','مقارنة المدن سنوياً']]},
   {label:'🏆 المنافسة', tabs:[['contests','المسابقات والجوايز']]},
-  {label:'🏥 العملاء', tabs:[['unvisited','عملاء لم يُزاروا'],['complaints','↩️ مرتجعات وشكاوى'],['coverage','تغطية المدن'],['areas','المشاكل حسب المنطقة'],['abc','تصنيف ABC والخطر'],['dataquality','جودة البيانات']]},
+  {label:'🏥 العملاء', tabs:[['unvisited','عملاء لم يُزاروا'],['complaints','↩️ مرتجعات وشكاوى'],['coverage','تغطية المدن'],['areas','المشاكل حسب المنطقة'],['abc','تصنيف ABC والخطر']]},
   {label:'💵 المطالبات', tabs:[['claims','تقارير المطالبات']]}
 ];
 const REPORT_DRAW = {overview:'drawReportCharts', sales:'drawSalesReportCharts', citycompare:'drawCityCompareCharts', claims:'drawClaimsChart', coverage:'drawCoverageChart', analytics:'drawSalesAnalyticsCharts'};
@@ -1510,7 +1541,7 @@ const NAV_GROUPS = [
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'خطتي ومهامي',     ic:'🗺️',   members:['routeplan','calendar']},
-  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','repbonus','definitions','users','auditlog','usage']}
+  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','usage','imports']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
 const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales','suggestedorders']};
@@ -1519,13 +1550,13 @@ function navGroupsFor(){
   return [REP_MORE_GROUP, ...NAV_GROUPS.map(g=>({...g, members:g.members.filter(m=>!REP_MORE_GROUP.members.includes(m))})).filter(g=>g.members.length)];
 }
 function navEntriesFor(user){
-  const items = navItemsFor(user), byId = new Map(items.map(i=>[i.id,i])), done = new Set(), out = [];
+  const hide = new Set(mergedGuestIds()), items = navItemsFor(user).filter(i=>!hide.has(i.id)), byId = new Map(items.map(i=>[i.id,i])), done = new Set(), out = [];
   items.forEach(it=>{
     const g = navGroupsFor().find(x=>x.members.includes(it.id));
     if(!g){ out.push({id:it.id, label:it.label, ic:it.ic, members:[it.id]}); return; }
     if(done.has(g.id)) return; done.add(g.id);
     const mem = g.members.filter(m=>byId.has(m));
-    out.push(mem.length===1 ? {id:mem[0], label:byId.get(mem[0]).label, ic:byId.get(mem[0]).ic, members:mem}
+    out.push(mem.length===1 ? {id:mem[0], label:(mem[0]==='suggestedorders' && mergeAllowed('suggestedorders') ? 'الطلبيات' : byId.get(mem[0]).label), ic:byId.get(mem[0]).ic, members:mem}
                            : {id:mem[0], label:g.label, ic:g.ic, members:mem});
   });
   return out;
@@ -1542,7 +1573,7 @@ function navEntryBadge(e){ return fmtBadge(e.members.reduce((a,m)=>a+navBadgeRaw
 function groupTabsHTML(){
   const g = navGroupsFor().find(x=>x.members.includes(currentView)); if(!g) return '';
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
-  const mem = g.members.filter(m=>allowed.has(m)); if(mem.length<2) return '';
+  const hideG = new Set(mergedGuestIds()); const mem = g.members.filter(m=>allowed.has(m) && !hideG.has(m)); if(mem.length<2) return '';
   return `<div class="tabsRow" style="margin-bottom:8px;">` + mem.map(m=>{
     const pg = ALL_PAGES.find(x=>x.id===m), bd = navBadgeFor(m);
     return `<button class="tabBtn ${m===currentView?'active':''}" onclick="goTo('${m}')">${pg.ic} ${pg.label}${bd!=null?` <span class="navBadge" style="position:static;display:inline-block;transform:none;">${bd}</span>`:''}</button>`;
@@ -1555,7 +1586,7 @@ const PAGE_SECTION = {
   routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily', followup:'daily',
   inventory:'sales', suggestedorders:'sales', portalorders:'sales', customersales:'sales', salesdeck:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
-  reps:'admin', repbonus:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin',
+  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -1594,9 +1625,28 @@ function renderNav(){
   document.getElementById('fabAdd').classList.toggle('hidden', currentView==='addvisit' || !hasAddVisit || CURRENT_USER.role==='rep');
 }
 
+
+/* ===== دمج صفحات متشابهة: الصفحة "الضيف" بتظهر كتبويب جوه صفحة "المضيف" (الصلاحيات زي ما هي) ===== */
+const MERGE_HOSTS = {
+  suggestedorders:{guest:'portalorders', hl:'🧾 الطلبيات المقترحة', gl:'🛒 طلبيات البوابة'},
+  auditlog:{guest:'usage', hl:'🕵️ سجل التعديلات', gl:'📈 استخدام الصفحات'},
+  citysales:{guest:'customersales', hl:'🏙️ مبيعات المدن', gl:'📈 شيت مبيعات العملاء'}
+};
+const MERGE_STATE = {};   // host -> guest id لو التبويب التاني مفتوح
+function mergeHostOf(guest){ for(const h in MERGE_HOSTS) if(MERGE_HOSTS[h].guest===guest) return h; return null; }
+function mergeAllowed(host){ const ids = navItemsFor(CURRENT_USER).map(i=>i.id); return ids.includes(host) && ids.includes(MERGE_HOSTS[host].guest); }
+function mergedGuestIds(){ return Object.keys(MERGE_HOSTS).filter(mergeAllowed).map(h=>MERGE_HOSTS[h].guest); }
+function setMergeTab(host,on){ MERGE_STATE[host] = on ? MERGE_HOSTS[host].guest : ''; if(on && host==='suggestedorders') suggOrdersUnread = 0; renderNav(); renderView(); }
+function mergeBarHTML(host){
+  if(!MERGE_HOSTS[host] || !mergeAllowed(host)) return '';
+  const m = MERGE_HOSTS[host], on = MERGE_STATE[host]===m.guest;
+  const bd = navBadgeFor(m.guest);
+  return `<div class="tabsRow" style="margin-bottom:8px;"><button class="tabBtn ${on?'':'active'}" onclick="setMergeTab('${host}',false)">${m.hl}</button><button class="tabBtn ${on?'active':''}" onclick="setMergeTab('${host}',true)">${m.gl}${bd!=null?` <span class="navBadge" style="position:static;display:inline-block;">${bd}</span>`:''}</button></div>`;
+}
 function goTo(view){
   const allowedIds = navItemsFor(CURRENT_USER).map(it=>it.id);
   if(!allowedIds.includes(view)) view = allowedIds[0] || 'dashboard';
+  { const gh = mergeHostOf(view); if(gh && mergeAllowed(gh)){ MERGE_STATE[gh] = view; view = gh; } else if(MERGE_HOSTS[view]) MERGE_STATE[view] = ''; }
   currentView = view;
   if(view==='teamchat') chatUnread = 0;
   if(view==='suggestedorders') suggOrdersUnread = 0;
@@ -1719,7 +1769,10 @@ function doLogout(){
   document.getElementById('lgUser').value='';
   document.getElementById('lgPass').value='';
   // تصفير كل الحالة (النطاق/الداتا المحمّلة) عشان مستخدم تاني مايشوفش بيانات السابق
-  setTimeout(()=>location.reload(), 150);
+  // مسح كاش Firestore المحلي (الأوفلاين) عشان بيانات المستخدم السابق متفضلش على الجهاز
+  let _rl=false; const _reload=()=>{ if(_rl) return; _rl=true; location.reload(); };
+  setTimeout(_reload, 2500);
+  try{ db.terminate().then(()=>db.clearPersistence()).then(_reload, _reload); }catch(e){ setTimeout(_reload,150); }
 }
 function sendPresenceHeartbeat(){
   if(!CURRENT_USER || !CURRENT_USER.id) return;
@@ -1918,7 +1971,7 @@ function renderAlertsPanel(){
         <button class="btn btn-ghost btn-sm" onclick="markAllAlertsRead()">تعليم الكل كمقروء</button>
       </div>${perm}
       ${ALERTS.map(a=>`
-        <div style="padding:10px 12px;border-bottom:1px solid var(--gray-100);font-size:12.5px;background:${a.read?'#fff':'var(--teal-lighter)'};cursor:pointer;" onclick="goToVisitFromAlert('${safeId(a.id)}')">
+        <div style="padding:10px 12px;border-bottom:1px solid var(--gray-100);font-size:12.5px;background:${a.read?'var(--surface)':'var(--teal-lighter)'};cursor:pointer;" onclick="goToVisitFromAlert('${safeId(a.id)}')">
           ${a.title ? `<div><b>${escapeHTML(a.ic||'')} ${escapeHTML(a.title)}</b></div>${a.body?`<div class="smallMuted">${escapeHTML(a.body)}</div>`:''}` : `<div>${escapeHTML(a.text)}</div>`}
           <div class="smallMuted" style="margin-top:3px;">${a.time.toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}</div>
         </div>`).join('')}
@@ -1971,7 +2024,8 @@ function dataNeededForView(view){
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
     case 'usage': return ['usage'];
-    case 'customersales': return ['customerSales'];
+    case 'imports': return ['inventory','bonusOffers','claims','customerSales','citySales','salesAnalytics','customers'];
+    case 'customersales': return ['customerSales','claims','customers'];
     case 'salesdeck': return ['customerSales'];
     case 'citysales': return ['citySales'].concat(isAdminLike() ? ['salesAnalytics'] : []);
     case 'customerstatement': return ['claims','customerSales','followups'];
@@ -1980,7 +2034,6 @@ function dataNeededForView(view){
     case 'inventory': return ['inventory','bonusOffers'];
     case 'suggestedorders': return ['suggestedOrders','inventory','orderTemplates'];
     case 'portalorders': return ['portalOrders','inventory','bonusOffers','users'];
-    case 'repbonus': return ['citySales'];
     case 'definitions': return ['companyCfg'].concat(definitionsTab==='ticker' ? ['inventory','bonusOffers'] : []);
     case 'users': return ['users'];
     default: return [];
@@ -1990,6 +2043,7 @@ function ensureDataForView(view){
   const needed = dataNeededForView(view);
   // الأدمن والمشرف محتاجين المتابعات والطلبيات المقترحة دايماً عشان تنبيهات العناصر الجديدة
   if(isAdminLike()){ needed.push('followups'); needed.push('suggestedOrders'); needed.push('complaints'); }
+  { const g = MERGE_STATE[view]; if(g) dataNeededForView(g).forEach(x=>needed.push(x)); }
   needed.push('portalCfg');
   needed.push('repRequests');   // طلبات المناديب للإدارة (المندوب بيشوف طلباته، والمدير/الأدمن بيشوفوا الكل)
   needed.push('companyCfg');   // اسم الشركة ولوجو الشريط العلوي
@@ -1998,7 +2052,7 @@ function ensureDataForView(view){
   if(isAdminLike() || isPortalNotifyUser()) needed.push('portalOrders');
   needed.forEach(n=>{
     if(attachedData.has(n) || !DATA_ATTACHERS[n]) return;
-    if(n==='users' && CURRENT_USER.role!=='admin') return;
+    if(n==='users' && CURRENT_USER.role!=='admin' && CURRENT_USER.role!=='manager') return;
     attachedData.add(n);
     DATA_ATTACHERS[n]();
   });
@@ -2024,6 +2078,7 @@ function scopeCitiesAsync(){
 function scopedListen(coll, onData){
   scopeCitiesAsync().then(cities=>{
     const map = d=>({id:d.id, ...d.data()}), err = e=>console.error(coll+' listener', e);
+    if(!cities.length && (CURRENT_USER.role==='rep'||CURRENT_USER.role==='telesales')){ onData([]); if(!window._noCityWarn){ window._noCityWarn=1; setTimeout(()=>toast('⚠️ مفيش مدن متسجلة لحسابك. كلّم الأدمن يضيفهالك.','warn'),1500); } return; }
     if(!cities.length){ unsubs.push(db.collection(coll).onSnapshot(s=>onData(s.docs.map(map)), err)); return; }
     const parts = {};
     [...new Set(cities)].forEach(city=>{
@@ -2037,17 +2092,6 @@ function lazyListen(name, query, onData){
     unsubs.push(query().onSnapshot(snap=>{ onData(snap); }, err=>console.error(name+' listener', err)));
   };
 }
-lazyListen('customerData', ()=>db.collection('customerData'), snap=>{
-  CUST_DATA = snap.docs.map(d=>({id:d.id, ...d.data()})); CUST_DATA_MAP = new Map(CUST_DATA.map(e=>[e.id,e]));
-  if(currentView==='custdata' && !document.activeElement?.closest?.('.cdEditor')) renderIfNeeds('customerData');
-});
-DATA_ATTACHERS['cdFields'] = ()=>{
-  unsubs.push(db.collection('appConfig').doc('customerDataFields').onSnapshot(snap=>{
-    CD_CFG = snap.exists ? Object.assign({active:true, fields:[]}, snap.data()) : {active:true, fields:CD_DEFAULT_FIELDS};
-    if(currentView==='custdata' && !document.activeElement?.closest?.('.cdEditor,#cdFieldsPanel')) renderView();
-    if(currentView==='dashboard' && !document.activeElement?.closest?.('input,textarea,select')) renderView();
-  }, err=>console.error('cdFields listener', err)));
-};
 lazyListen('complaints', ()=>{
   const q = db.collection('complaints');
   return (CURRENT_USER && CURRENT_USER.role==='rep') ? q.where('repId','==',CURRENT_USER.repId) : q.orderBy('createdAt','desc').limit(400);
@@ -2126,7 +2170,7 @@ lazyListen('users', ()=>db.collection('users'), snap=>{
       PORTAL_CFG = snap.exists ? snap.data() : {};
       ensureDataForView(currentView);   // ممكن المستخدم يكون بقى هو مستلم الإشعارات دلوقتي
       renderNav();
-      if(currentView==='portalorders') renderView();
+      if(currentView==='portalorders' || MERGE_STATE.suggestedorders==='portalorders') renderView();
     }, err=>console.error('portalCfg listener', err)));
   };
   DATA_ATTACHERS['ratingCfg'] = ()=>{
@@ -2176,7 +2220,7 @@ lazyListen('users', ()=>db.collection('users'), snap=>{
         if(n>0 && isPortalNotifyUser()) toast(`🛒 عندك ${n} طلبية جديدة من بوابة العملاء`,'ok');
       }
       renderNav();
-      if(currentView==='portalorders') renderView();
+      if(currentView==='portalorders' || MERGE_STATE.suggestedorders==='portalorders') renderView();
     }, err=>console.error('portalOrders listener', err)));
   };
 })();
@@ -2372,7 +2416,7 @@ function logAudit(action, collName, label){
       userName: CURRENT_USER.name || CURRENT_USER.username,
       userRole: CURRENT_USER.role,
       timestamp: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    }).catch(e=>console.error('audit log failed', e));
   }catch(e){ console.error('audit log failed', e); }
 }
 
@@ -2417,35 +2461,35 @@ function renderView(){
     else if(currentView==='agreements') main.innerHTML = viewAgreements();
     else if(currentView==='customersales') main.innerHTML = viewCustomerSales();
     else if(currentView==='salesdeck') main.innerHTML = viewSalesDeck();
-    else if(currentView==='citysales') main.innerHTML = viewCitySales();
+    else if(currentView==='citysales') main.innerHTML = MERGE_STATE.citysales==='customersales' ? viewCustomerSales() : viewCitySales();
     else if(currentView==='customerstatement') main.innerHTML = viewCustomerStatement();
     else if(currentView==='announcements') main.innerHTML = viewAnnouncements();
-    else if(currentView==='auditlog') main.innerHTML = viewAuditLog();
+    else if(currentView==='auditlog') main.innerHTML = MERGE_STATE.auditlog==='usage' ? viewUsage() : viewAuditLog();
     else if(currentView==='usage') main.innerHTML = viewUsage();
+    else if(currentView==='imports') main.innerHTML = viewImports();
     else if(currentView==='users') main.innerHTML = viewUsers();
     else if(currentView==='followup') main.innerHTML = viewFollowup();
     else if(currentView==='teamchat') main.innerHTML = viewTeamChat();
     else if(currentView==='routeplan') main.innerHTML = viewRoutePlan();
     else if(currentView==='calendar') main.innerHTML = viewCalendar();
-    else if(currentView==='repbonus') main.innerHTML = viewRepBonus();
-    else if(currentView==='suggestedorders') main.innerHTML = viewSuggestedOrders();
+    else if(currentView==='suggestedorders') main.innerHTML = MERGE_STATE.suggestedorders==='portalorders' ? viewPortalOrders() : viewSuggestedOrders();
     else if(currentView==='portalorders') main.innerHTML = viewPortalOrders();
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = viewInventory();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
-    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); }
+    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){} }
 
     if(currentView==='dashboard') [drawDashboardCharts,drawReportCharts,drawClaimsChart,drawSalesReportCharts,drawCoverageChart].forEach(f=>setTimeout(f,30));
-    if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
+    if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && MERGE_STATE.citysales!=='customersales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
     if(currentView==='dashboard' && reportsTab==='citycompare') setTimeout(drawCityCompareCharts, 30);
     if(currentView==='customers' && custTab==='reports') setTimeout(drawCustomerCharts, 30);
     if(currentView==='customerstatement') setTimeout(drawCustomerStatementChart, 30);
-    if(currentView==='citysales') setTimeout(drawCitySalesChart, 30);
-    if(currentView==='citysales') setTimeout(loadCityThresholds, 30);
+    if(currentView==='citysales' && MERGE_STATE.citysales!=='customersales') setTimeout(drawCitySalesChart, 30);
+    if(currentView==='citysales' && MERGE_STATE.citysales!=='customersales') setTimeout(loadCityThresholds, 30);
     if(currentView==='users') setTimeout(loadRecentBackups, 30);
     if(currentView==='users') setTimeout(loadVersionConfig, 30);
-    if(currentView==='auditlog') setTimeout(loadAuditLog, 30);
-    if(currentView==='repbonus') setTimeout(loadRepBonusRules, 30);
+    if(currentView==='imports') setTimeout(loadImportCenter, 30);
+    if(currentView==='auditlog' && MERGE_STATE.auditlog!=='usage'){ setTimeout(loadAuditLog, 30); setTimeout(loadImportSummary, 40); }
     if(currentView==='teamchat'){ chatUnread=0; setTimeout(scrollChatToBottom, 30); document.getElementById('chatInput')?.focus(); }
     if(savedField){
       const el = document.getElementById(savedField.id);
@@ -2881,6 +2925,11 @@ function rrCustSearch(q){
   const res = visibleCustomers().filter(c=>_nk(c.name).includes(q) || String(c.code||'').includes(q)).slice(0,6);
   box.innerHTML = res.length ? `<div class="custResults">${res.map(c=>`<div class="row" onclick="rrPickCustomer(${_jq(c.code)})"><div class="nm">${escapeHTML(c.name)}</div><div class="meta">كود ${escapeHTML(c.code)} · ${escapeHTML(c.city||'')}</div></div>`).join('')}</div>` : '<div class="smallMuted">مفيش نتايج</div>';
 }
+// إجمالي طلبية البوابة جاي من العميل: بنقارنه بمجموع الأصناف عشان أي تلاعب يبان قبل التحويل لفاتورة
+function portalTotalWarn(o){
+  const calc = (o.items||[]).reduce((s,it)=>s+(Number(it.q)||0)*(Number(it.net)||0),0), t = Number(o.total)||0;
+  return (t<=0 || Math.abs(calc-t)>1) ? ` <span class="badge badge-red" title="مجموع الأصناف ${fmtMoney(Math.round(calc*100)/100)}">⚠️ راجع الإجمالي</span>` : '';
+}
 function rrPickCustomer(code){ const c = visibleCustomers().find(x=>String(x.code)===String(code)); if(c){ rrDraft.customer = {code:c.code, name:c.name, city:c.city||''}; renderRepRequests(); } }
 async function sendRepRequest(){
   const text = (rrDraft.text||'').trim();
@@ -2942,7 +2991,9 @@ function repMotivationLine(visitsToday){
    ========================================================================== */
 const SalesDeck = (()=>{
   const MN = MONTH_LABELS, COL=['#6a9a82','#7aa9a6','#c9b284','#c9917a','#8ea4bb','#a898b8','#97b385','#b3a390','#cba2ab','#86a092'];
-  let D=null, CH=null, idx=0, paused=false, DUR=13000, t0=0, hold=0, sx=0, year=null, loop=0, theme='';
+  let D=null, CH=null, idx=0, paused=false, DUR=13000, t0=0, hold=0, sx=0, year=null, loop=0, theme='', spd=1;
+  const SPEEDS=[['🐇 عادي',1],['🐢 بطيء',1.8],['🐌 أبطأ',2.8]];
+  try{ const raw=localStorage.getItem('deckSpd'); if(raw!==null && +raw>=0 && +raw<SPEEDS.length) spd=+raw; }catch(e){}
   try{ theme = localStorage.getItem('deckTheme')||''; }catch(e){}
   const $=s=>document.querySelector(s), sum=a=>a.reduce((x,y)=>x+y,0);
   const root=()=>document.querySelector('.deckRoot');
@@ -3033,7 +3084,7 @@ const Q=[['الربع 1',0,2],['الربع 2',3,5],['الربع 3',6,8],['الر
     const A=agg(), S=slides(A); if(idx>=S.length) idx=0; const s=S[idx];
     if(CH){ CH.destroy(); CH=null; }
     m.innerHTML=`<div class="dkSl"><h2>${s.t}</h2>${s.h}<div class="dkCap" ${s.x?'':'hidden'}>${s.x}</div><div class="dkTip" ${s.tip?'':'hidden'}>💡 ${s.tip}</div></div>`;
-    DUR=Math.min(30000,Math.max(12000,9000+((s.x||'').length+(s.tip||'').length)*60+(s.t=='الخلاصة والتوصيات'?15000:0)));
+    DUR=Math.min(70000,Math.max(20000,9000+((s.x||'').length+(s.tip||'').length)*60+(s.t=='الخلاصة والتوصيات'?15000:0))*SPEEDS[spd][1]);
     $('#dkDots').innerHTML=S.map((_,i)=>`<i class="dkDot ${i==idx?'on':''}" data-i="${i}"></i>`).join('');
     if(s.c && window.Chart){
       const c=s.c(); if(!c.type) c.type='bar';
@@ -3064,6 +3115,55 @@ const Q=[['الربع 1',0,2],['الربع 2',3,5],['الربع 3',6,8],['الر
     m.addEventListener('touchend',e=>{ const d=e.changedTouches[0].clientX-sx; if(Math.abs(d)>70) go(d<0?idx+1:idx-1); });
     draw(); t0=performance.now(); startLoop();
   }
+
+  /* ---- تصدير العرض: صفحات PDF + ملف HTML للتحميل (نفس الألوان والتصميم) ---- */
+  function deckCSS(){ let out=''; try{ [...document.styleSheets].forEach(ss=>{ try{ [...ss.cssRules].forEach(r=>{ if(r.cssText.includes('.deckRoot')) out+=r.cssText+'\n'; }); }catch(e){} }); }catch(e){} return out; }
+  function chartImg(s){
+    return new Promise(res=>{
+      try{
+        const c=s.c(); if(!c.type) c.type='bar';
+        const o=c.options||{}, hz=o.indexAxis=='y', va=hz?'x':'y';
+        o.scales=Object.assign({},o.scales);
+        if(c.type!=='doughnut'){ o.scales[va]=Object.assign({grace:'14%'},o.scales[va]); if(o.scales.y1) o.scales.y1=Object.assign({grace:'14%'},o.scales.y1); }
+        c.options=Object.assign({responsive:false,animation:false,devicePixelRatio:2,color:cs('--tx'),borderColor:cs('--ln'),font:{size:15,weight:'600'},elements:{bar:{borderRadius:6,borderSkipped:false}}},o);
+        c.plugins=[LBL];
+        const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0;width:1100px;height:480px;';
+        const cv=document.createElement('canvas'); cv.width=1100; cv.height=480; w.appendChild(cv); document.body.appendChild(w);
+        const ch=new Chart(cv,c); const url=cv.toDataURL('image/png'); ch.destroy(); w.remove(); res(url);
+      }catch(e){ console.error(e); res(''); }
+    });
+  }
+  async function pagesHTML(){
+    const A=agg(), S=slides(A); let out='';
+    for(const s of S){
+      const box=document.createElement('div'); box.innerHTML=s.h;
+      box.querySelectorAll('[data-n]').forEach(e=>{ e.textContent=f(+e.dataset.n); });
+      if(s.c){ const url=await chartImg(s); box.querySelectorAll('canvas').forEach(cv=>{ if(url){ const im=document.createElement('img'); im.src=url; im.style.cssText='width:100%;height:100%;object-fit:contain;display:block;'; cv.replaceWith(im); } else cv.remove(); }); }
+      out+=`<section class="dkPage"><div class="dkSl"><h2>${s.t}</h2>${box.innerHTML}${s.x?`<div class="dkCap">${s.x}</div>`:''}${s.tip?`<div class="dkTip">💡 ${s.tip}</div>`:''}</div></section>`;
+    }
+    return out;
+  }
+  const PDF_CSS=`.pdfDeck{height:auto !important;min-height:0 !important;display:block !important;font-size:16px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .pdfDeck *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .pdfDeck .dkPage{display:flex;padding:0;box-sizing:border-box;}
+    .pdfDeck .dkPage .dkSl{flex:1;min-height:0;}
+    .pdfDeck .dkTw{overflow:visible !important;} .pdfDeck .dkCv{min-height:300px;}`;
+  async function pdf(){
+    if(!D){ toast('مفيش بيانات للعرض','warn'); return; }
+    toast('جاري تجهيز صفحات العرض...','warn');
+    const pages=await pagesHTML(), pa=document.getElementById('printArea');
+    pa.classList.remove('pg');
+    pa.innerHTML=`<style>@media print{@page deckpg{size:A4 landscape;margin:6mm}.pdfDeck{page:deckpg;background:var(--bg)} .pdfDeck .dkPage{height:196mm;break-after:page;page-break-after:always;background:var(--bg);padding:3mm;} .pdfDeck .dkPage:last-child{break-after:auto;page-break-after:auto}}${PDF_CSS}</style><div class="deckRoot pdfDeck" ${theme?`data-theme="${theme}"`:''}>${pages}</div>`;
+    printSoon();
+  }
+  async function download(){
+    if(!D){ toast('مفيش بيانات للعرض','warn'); return; }
+    toast('جاري تجهيز ملف العرض...','warn');
+    const pages=await pagesHTML();
+    const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عرض المبيعات ${year}</title><style>*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f1eee5}${deckCSS()}${PDF_CSS}.pdfDeck{padding:12px;max-width:1200px;margin:0 auto}.pdfDeck .dkPage{min-height:80vh;margin-bottom:14px}.pdfDeck .dkSl{min-height:76vh}@media print{@page{size:A4 landscape;margin:6mm}.pdfDeck .dkPage{height:196mm;break-after:page;page-break-after:always}}</style></head><body><div class="deckRoot pdfDeck" ${theme?`data-theme="${theme}"`:''}><h1 style="color:var(--ac);margin:6px 8px 12px;font-size:22px;">🌿 عرض المبيعات ${year}</h1>${pages}</div></body></html>`;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})); a.download='sales-deck-'+year+'.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    toast('تم تحميل العرض ✔','ok');
+  }
   function view(){
     const ys=years();
     if(!ys.length) return `<div class="card"><div class="emptyState"><div class="ic">🎬</div><div class="t">لا توجد بيانات مبيعات عملاء</div><div class="desc">استورد شيت مبيعات العملاء السنوي من صفحة "مبيعات العملاء" وهيظهر العرض هنا تلقائيًا.</div></div></div>`;
@@ -3075,6 +3175,9 @@ const Q=[['الربع 1',0,2],['الربع 2',3,5],['الربع 3',6,8],['الر
       <div class="dkHead"><h1>🌿 عرض المبيعات ${year}</h1><span id="dkSt"></span>
         <select onchange="SalesDeck.setYear(this.value)">${ys.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('')}</select>
         ${isAdminLike()?`<button onclick="goTo('customersales')" title="تحديث البيانات من صفحة مبيعات العملاء">📥 تحديث الشيت</button>`:''}
+        <button onclick="SalesDeck.speed(this)" id="dkSpd" title="سرعة التبديل">${SPEEDS[spd][0]}</button>
+        <button onclick="SalesDeck.pdf()" title="كل الشرائح صفحات PDF">📄 PDF</button>
+        <button onclick="SalesDeck.download()" title="تحميل العرض كملف يتفتح من أي جهاز">⬇ تحميل</button>
         <button onclick="SalesDeck.toggleTheme()" title="فاتح / داكن">🌓</button></div>
       <main id="dkM"></main>
       <footer><button onclick="SalesDeck.step(-1)" id="dkPv">▶</button><button onclick="SalesDeck.pause(this)">${paused?'▶':'⏸'}</button><button onclick="SalesDeck.step(1)" id="dkNx">◀</button><span id="dkDots" onclick="SalesDeck.dot(event)"></span></footer>
@@ -3086,6 +3189,8 @@ const Q=[['الربع 1',0,2],['الربع 2',3,5],['الربع 3',6,8],['الر
     pause:b=>{ paused=!paused; b.textContent=paused?'▶':'⏸'; },
     dot:e=>{ const i=e.target.dataset?e.target.dataset.i:undefined; if(i!==undefined) go(+i); },
     setYear:y=>{ year=+y; idx=0; renderView(); },
+    pdf, download,
+    speed:b=>{ spd=(spd+1)%SPEEDS.length; try{ localStorage.setItem('deckSpd',spd); }catch(e){} b.textContent=SPEEDS[spd][0]; t0=performance.now(); draw(); },
     toggleTheme:()=>{ theme=theme==='dark'?'light':'dark'; try{ localStorage.setItem('deckTheme',theme); }catch(e){} const r=root(); if(r) r.dataset.theme=theme; draw(); }
   };
 })();
@@ -3265,6 +3370,7 @@ function agrPrint(id){
     <p class="agrB">هذا الإتفاق يلغى فى حالة إخلال العميل بقيمة المسحوبات أو شرط السداد النقدي الكامل #</p>
     <p class="agrB">هذا الإتفاق يسري على الأكواد المذكورة فقط #</p>
     <div class="agrSign"><div><b>الصيادلة العرب</b><br><br>المدير المالى والإدارى</div><div><b>صيدلية د : ${escapeHTML(a.pharmacist)}</b><br><br>الإدارة</div></div></div>
+    <style>@media print{@page{margin:0}.agrDoc{padding:16mm 18mm !important;}}</style>
     <style>.agrDoc{font-family:Tahoma,Arial,sans-serif;direction:rtl;padding:10mm 14mm;color:#111;font-size:15px;line-height:1.9}.agrLogo{margin-bottom:24px}.agrTitle{text-align:center;margin:26px 0}.agrTitle span{background:#d9d9d9;padding:2px 10px;font-size:20px}.agrB{font-weight:700;margin:16px 0}.agrGap{margin-inline-end:34px}.agrTbl{width:100%;border-collapse:collapse;margin:26px 0;text-align:center}.agrTbl th{background:#cfe1f3;padding:8px;border:1px solid #8aa9cc}.agrTbl td{padding:8px;border:1px solid #8aa9cc;font-weight:700}.agrSign{display:flex;justify-content:space-around;margin-top:60px;text-align:center}</style>`;
   printSoon();
 }
@@ -3282,7 +3388,16 @@ function agrReportRows(){
   let rows = AGREEMENTS.map(a=>{
     const ms = agrMonths(a), cur = ms.find(x=>x.k===mk), hist = ms.filter(x=>x.has);
     const state = !cur || !cur.has ? 'none' : cur.ok ? 'ok' : 'bad';
-    return {a, cur, state, total: cur&&cur.has?cur.total:0, pct: cur&&cur.has?cur.pct:0, okMonths: hist.filter(x=>x.ok).length, hist: hist.length,
+    let why = '';
+    if(state==='none'){
+      const codes = a.codes||[], found = codes.filter(c=>CLAIMS.some(x=>String(x.code)===String(c.code)));
+      if(!ms.length) why = `العقد بيبدأ ${agrFmt(a.startDate)} (أول شهر مطالبة ${periodLabel(periodStartKey(a.startDate))})`;
+      else if(!codes.length) why = 'مفيش أكواد في العقد';
+      else if(!found.length) why = 'الأكواد مش موجودة في المطالبات';
+      else if(!hist.length) why = 'الأكواد موجودة بس مفيش أرقام فترات في المطالبات';
+      else why = 'مفيش مطالبة للشهر المختار';
+    }
+    return {why, a, cur, state, total: cur&&cur.has?cur.total:0, pct: cur&&cur.has?cur.pct:0, okMonths: hist.filter(x=>x.ok).length, hist: hist.length,
       due: ms.filter(x=>x.ok&&x.paid).reduce((s,x)=>s+x.discount,0), gap: cur&&cur.has&&!cur.ok ? Math.max(0,(Number(a.amount)||0)-cur.total) : 0};
   });
   if(agrRep.city) rows = rows.filter(r=>r.a.city===agrRep.city);
@@ -3303,7 +3418,7 @@ function viewAgreementsReport(){
   const sel = (k,list,all)=>`<select onchange="agrSet('${k}',this.value)"><option value="">${all}</option>${list.map(x=>`<option ${agrRep[k]===x?'selected':''}>${escapeHTML(x)}</option>`).join('')}</select>`;
   const tr = rows.map(r=>`<tr><td><b>${escapeHTML(r.a.pharmacist)}</b><div class="smallMuted">${(r.a.codes||[]).map(c=>c.code).join(' · ')}</div></td><td>${escapeHTML(r.a.city)}<div class="smallMuted">${escapeHTML(r.a.area)}</div></td><td>${fmtMoney(r.a.amount)}</td><td><b>${r.state==='none'?'-':fmtMoney(r.total)}</b></td>
     <td><div style="background:var(--gray-100);border-radius:6px;height:8px;min-width:70px;"><i style="display:block;height:8px;border-radius:6px;width:${Math.min(100,r.pct)}%;background:${r.state==='ok'?'var(--teal)':'var(--red)'}"></i></div><span class="smallMuted">${r.state==='none'?'-':r.pct+'%'}</span></td>
-    <td>${r.state==='ok'?'🟢 محقق':r.state==='bad'?`🔴 ناقص ${fmtMoney(r.gap)}`:'⏳ لسه'}</td><td>${r.okMonths}/${r.hist}</td></tr>`).join('');
+    <td>${r.state==='ok'?'🟢 محقق':r.state==='bad'?`🔴 ناقص ${fmtMoney(r.gap)}`:`⏳ لسه${r.why?`<div class="smallMuted" style="white-space:normal;min-width:120px;">${escapeHTML(r.why)}</div>`:''}`}</td><td>${r.okMonths}/${r.hist}</td></tr>`).join('');
   setTimeout(agrDrawCharts, 30);
   return `<div class="card" style="margin-bottom:10px;"><div class="filterBar">
       <select onchange="agrSet('month',this.value)">${opts.map(k=>`<option value="${k}" ${k===mk?'selected':''}>شهر مطالبة ${periodLabel(k)}</option>`).join('')||'<option>مفيش بيانات</option>'}</select>
@@ -3480,16 +3595,49 @@ function homeCalmHTML(ctx){
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
     + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
-  return hero+`<div class="hkRow">${kpi('📝','زيارات النهارده',ctx.visitsToday)}${kpi('🗓️','زيارات الشهر',ctx.visitsMonth)}${kpi('🎯','تحقيق المبيعات',salesPct==null?'-':salesPct+'%',salesPct==null?'':fmtMoney(net))}${kpi('🏥','تغطية العملاء',ctx.coveragePctAll+'%',ctx.avgRating!=='-'?'تقييم '+ctx.avgRating:'')}</div>
+  return hero+`${repsTodayHTML(ctx.list)}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
-    <div class="grid grid-2" style="margin-top:12px;">
-      <div class="card"><h3 class="hkH">الزيارات (آخر 14 يوم)</h3><div class="chartBox sm"><canvas id="chDaily"></canvas></div></div>
-      <div class="card"><h3 class="hkH">نتائج الزيارات</h3><div class="chartBox sm"><canvas id="chTypesPie"></canvas></div></div>
-    </div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
       ${repReqCardHTML()}${homeExtrasHTML()}${dashboardAttentionHTML(ctx.list)}${topRepsCardHTML()}
     </details>`;
+}
+
+/* ---------- ملخص المناديب النهارده (للأدمن والمدير) ---------- */
+function repsTodayData(list){
+  const today = todayISO(), tv = list.filter(v=>v.date===today);
+  const ms = v=>{ const c=v.createdAt; return c && c.toMillis ? c.toMillis() : (c && c.seconds ? c.seconds*1000 : 0); };
+  const rows = REPS.filter(r=>r.active!==false).map(r=>{
+    const mine = tv.filter(v=>v.repId===r.id), rated = mine.filter(v=>Number(v.rating)>0);
+    const res = {}; mine.forEach(v=>{ const k = v.visitResult||'بدون نتيجة'; res[k]=(res[k]||0)+1; });
+    return {id:r.id, name:r.name, visits:mine.length, custs:new Set(mine.map(v=>v.customerCode)).size,
+      avg: rated.length ? rated.reduce((s,v)=>s+Number(v.rating),0)/rated.length : null,
+      last: mine.reduce((m,v)=>Math.max(m,ms(v)),0),
+      res: Object.entries(res).sort((x,y)=>y[1]-x[1]).slice(0,3)};
+  }).sort((x,y)=>y.visits-x.visits || String(x.name).localeCompare(String(y.name),'ar'));
+  return {today, rows, total: tv.length, working: rows.filter(r=>r.visits>0).length, custs: new Set(tv.map(v=>v.customerCode)).size};
+}
+function repsTodayHTML(list){
+  if(CURRENT_USER.role==='rep') return '';
+  const D = repsTodayData(list), friday = new Date().getDay()===5, idle = D.rows.length - D.working;
+  const tm = ms=>ms ? new Date(ms).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}) : '-';
+  const body = D.rows.map(r=>`<tr class="${r.visits?'':'dim'}"><td style="white-space:nowrap;font-weight:800;">${r.visits?'🟢':'⚪'} ${escapeHTML(r.name)}</td>
+    <td style="text-align:center;font-weight:800;color:var(--teal-dark);">${r.visits}</td><td style="text-align:center;">${r.custs}</td>
+    <td style="text-align:center;">${r.avg==null?'-':r.avg.toFixed(1)+'⭐'}</td><td style="text-align:center;white-space:nowrap;">${r.visits?tm(r.last):'لسه'}</td>
+    <td style="font-size:12px;">${r.res.map(([k,n])=>escapeHTML(k)+' '+n).join(' · ')||'<span class="smallMuted">—</span>'}</td></tr>`).join('');
+  return `<div class="card repsToday" style="margin-top:12px;">
+    <div class="pageHead" style="margin-bottom:6px;"><div><h3 class="hkH" style="margin:0;">🧑‍💼 المناديب النهارده</h3>
+      <div class="smallMuted">${D.working} من ${D.rows.length} اشتغلوا · ${D.total} زيارة · ${D.custs} عميل مختلف${(!friday && idle>0)?` · <b style="color:var(--amber);">${idle} لسه ما سجّلوش</b>`:''}${friday?' · 🏖️ الجمعة إجازة':''}</div></div>
+      <button class="btn btn-outline btn-sm" onclick="shareRepsTodayWhatsApp()">📤 مشاركة</button></div>
+    ${D.rows.length ? `<div class="tableWrap"><table><thead><tr><th>المندوب</th><th>زيارات</th><th>عملاء</th><th>تقييم</th><th>آخر زيارة</th><th>أبرز النتائج</th></tr></thead><tbody>${body}</tbody></table></div>` : '<div class="smallMuted">مفيش مناديب مسجلين</div>'}
+    <div class="smallMuted" style="margin-top:6px;">التقييم = متوسط الزيارات المقيّمة بس. الصفوف الرمادية = مندوب لسه ما سجّلش زيارة النهارده.</div>
+    <style>.repsToday tr.dim td{color:var(--gray-500);}</style></div>`;
+}
+function shareRepsTodayWhatsApp(){
+  const D = repsTodayData(visibleVisits());
+  let t = `🧑‍💼 *المناديب النهارده - ${fmtDateArabic(D.today)}*\n${D.working} من ${D.rows.length} اشتغلوا · ${D.total} زيارة · ${D.custs} عميل\n\n`;
+  D.rows.forEach(r=>{ t += r.visits ? `🟢 ${r.name}: ${r.visits} زيارة (${r.custs} عميل)${r.avg!=null?' · '+r.avg.toFixed(1)+'⭐':''}${r.res.length?' — '+r.res.map(([k,n])=>k+' '+n).join('، '):''}\n` : `⚪ ${r.name}: لسه\n`; });
+  shareTextWhatsApp(t+`\n_${APP_NAME}_`);
 }
 
 /* ---------- رئيسية المندوب الرايقة: 4 أرقام + اختصارات + أولوياتي + رسم + "المزيد" ---------- */
@@ -3860,7 +4008,7 @@ function asCustomerCard(c){
   return `<div class="asCard">${rows.map(r=>`<div class="asKV"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}
     <div class="asActs">
       ${allowed.has('addvisit') ? `<button class="btn btn-primary btn-sm" onclick="asGo('addvisit');pickCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📝 تسجيل زيارة</button>` : ''}
-      ${allowed.has('customerstatement') ? `<button class="btn btn-ghost btn-sm" onclick="asGo('customerstatement');pickStatementCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📄 كشف الحساب</button>` : ''}
+      ${allowed.has('customerstatement') ? `<button class="btn btn-ghost btn-sm" onclick="asGo('customerstatement');pickStatementCustomer(${escapeHTML(JSON.stringify(String(c.code)))})">📄 تقرير العميل</button>` : ''}
       ${phone ? `<a class="btn btn-ghost btn-sm" href="tel:${escapeHTML(phone)}">📞 اتصال</a>` : ''}
     </div></div>`;
 }
@@ -5144,198 +5292,6 @@ function companyCardHTML(){
     </div>`;
 }
 
-/* ==========================================================================
-   🪪 بيانات العملاء: الأدمن يطلب حقول (زي رقم الرخصة والكود المكاني)، والمندوب يبحث عن العميل ويسجّلها،
-   والأدمن يصدّرها Excel (كود العميل - اسم العميل - الحقول المطلوبة)
-   ========================================================================== */
-let CUST_DATA = [], CUST_DATA_MAP = new Map();
-const CD_DEFAULT_FIELDS = [{key:'license', label:'رقم الرخصة'}, {key:'spatial', label:'الكود المكاني'}];
-let CD_CFG = {active:true, fields:CD_DEFAULT_FIELDS};
-let cdPanelOpen = false, cdQuery = '', cdFilter = 'all', cdShown = 30, cdOpen = '', cdDraft = {}, cdFieldsDraft = null, cdExtraCols = false, cdSaving = false;
-function cdFields(){ return Array.isArray(CD_CFG.fields) ? CD_CFG.fields : []; }
-async function cdDeleteAll(){
-  if(!CURRENT_USER || CURRENT_USER.role!=='admin'){ toast('الحذف للأدمن بس','warn'); return; }
-  try{
-    const snap = await db.collection('customerData').get();
-    if(snap.empty){ toast('مفيش بيانات عملاء للحذف','warn'); return; }
-    if(!confirm(`هتحذف ${snap.size} مستند من بيانات العملاء (رقم الرخصة والكود المكاني...). هيتنزّل ملف نسخة احتياطية الأول. متابعة؟`)) return;
-    const typed = prompt('للتأكيد اكتب كلمة: حذف');
-    if((typed||'').trim()!=='حذف'){ toast('اتلغى الحذف','warn'); return; }
-    // نسخة احتياطية محلية قبل أي مسح
-    const data = snap.docs.map(d=>({id:d.id, data:serializeDoc(d.data())}));
-    const blob = new Blob([JSON.stringify({collection:'customerData', exportedAt:new Date().toISOString(), docs:data}, null, 1)], {type:'application/json'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `customerData-backup-${todayISO()}.json`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-    const ids = snap.docs.map(d=>d.id);
-    for(let i=0;i<ids.length;i+=400){
-      const batch = db.batch();
-      ids.slice(i,i+400).forEach(id=>batch.delete(db.collection('customerData').doc(id)));
-      await batch.commit();
-    }
-    logAudit('delete','customerData', `حذف كل بيانات العملاء (${ids.length} مستند)`);
-    toast(`اتحذف ${ids.length} مستند. ملف النسخة الاحتياطية اتنزّل على جهازك`,'ok');
-  }catch(e){ console.error(e); toast('فشل الحذف: '+(e.message||e),'err'); }
-}
-function cdDocId(code){ return String(code).trim().replace(/[\/\s]+/g,'_'); }
-function cdEntry(code){ return CUST_DATA_MAP.get(cdDocId(code)); }
-function cdVal(e, key){ return String((e && e.values && e.values[key]) || '').trim(); }
-function cdRows(){
-  const fields = cdFields(), qn = asNorm(cdQuery), terms = qn ? qn.split(' ') : [];
-  let list = visibleCustomers().map(c=>{
-    const e = cdEntry(c.code), vals = fields.map(f=>cdVal(e, f.key));
-    return {c, e, vals, filled: vals.filter(Boolean).length};
-  });
-  if(cdFilter==='missing') list = list.filter(x=>fields.length && x.filled<fields.length);
-  else if(cdFilter==='done') list = list.filter(x=>fields.length && x.filled===fields.length);
-  if(terms.length) list = list.filter(x=>{ const t = asNorm((x.c.name||'')+' '+(x.c.code||'')+' '+(x.c.city||'')+' '+x.vals.join(' ')); return terms.every(w=>t.includes(w)); });
-  return list;
-}
-function cdEditorHTML(x){
-  const fields = cdFields(), code = String(x.c.code), q = v=>escapeHTML(JSON.stringify(v));
-  const d = cdDraft[code] || {};
-  return `<div class="cdEditor">
-    <div class="cdFields">${fields.map(f=>`<label class="cdField"><span>${escapeHTML(f.label)}</span>
-      <input type="text" inputmode="text" autocomplete="off" maxlength="80" value="${escapeHTML(d[f.key]!==undefined ? d[f.key] : cdVal(x.e, f.key))}" placeholder="${escapeHTML(f.label)}"
-        oninput="cdType(${q(code)}, ${q(f.key)}, this.value)"></label>`).join('')}</div>
-    <div class="cdActs">
-      <button class="btn btn-primary btn-sm" ${cdSaving?'disabled':''} onclick="cdSave(${q(code)})">💾 حفظ</button>
-      <button class="btn btn-ghost btn-sm" onclick="cdToggle('')">إغلاق</button>
-      ${x.e && x.e.updatedAt ? `<span class="smallMuted">آخر تحديث: ${escapeHTML(x.e.updatedByName||x.e.updatedBy||'')} · ${portalFmtTs(x.e.updatedAt)}</span>` : ''}
-    </div></div>`;
-}
-function cdListHTML(){
-  const fields = cdFields();
-  if(!fields.length) return '<div class="emptyState">مفيش حقول مطلوبة حالياً.</div>';
-  const rows = cdRows();
-  if(!rows.length) return '<div class="emptyState">مفيش عملاء مطابقين</div>';
-  const q = v=>escapeHTML(JSON.stringify(v));
-  const html = rows.slice(0, cdShown).map(x=>{
-    const code = String(x.c.code), open = cdOpen===code;
-    const st = x.filled===fields.length ? ['✅','done'] : x.filled>0 ? ['◐','part'] : ['○','none'];
-    return `<div class="cdRow ${open?'open':''}">
-      <div class="cdMain" onclick="cdToggle(${q(code)})">
-        <span class="cdSt ${st[1]}">${st[0]}</span>
-        <div class="cdTx"><b>${escapeHTML(x.c.name||code)}</b><small>${escapeHTML(code)}${x.c.city?' · '+escapeHTML(x.c.city):''}</small>
-          <div class="cdChips">${fields.map((f,i)=>`<span class="${x.vals[i]?'ok':''}">${escapeHTML(f.label)}: ${x.vals[i]?escapeHTML(x.vals[i]):'—'}</span>`).join('')}</div></div>
-        <span class="cdGo">${open?'▾':'‹'}</span>
-      </div>${open ? cdEditorHTML(x) : ''}</div>`;
-  }).join('');
-  return html + (rows.length>cdShown ? `<button class="btn btn-ghost" style="margin:8px auto;display:block;" onclick="cdShown+=30;cdRefreshList()">عرض المزيد (${rows.length-cdShown})</button>` : '');
-}
-function cdRefreshList(){ const el = document.getElementById('cdList'); if(el) el.innerHTML = cdListHTML(); }
-let _cdT; function cdOnSearch(v){ cdQuery = v; cdShown = 30; clearTimeout(_cdT); _cdT = setTimeout(cdRefreshList, 140); }
-function cdSetFilter(f){ cdFilter = f; cdShown = 30; renderView(); }
-function cdToggle(code){ cdOpen = (cdOpen===code) ? '' : code; cdRefreshList(); if(cdOpen) setTimeout(()=>document.querySelector('.cdRow.open .cdField input')?.focus(), 60); }
-function cdType(code, key, val){ cdDraft[code] = Object.assign(cdDraft[code]||{}, {[key]:val}); }
-async function cdSave(code){
-  const c = CUSTOMERS.find(x=>String(x.code)===String(code)); if(!c) return;
-  const fields = cdFields(), e = cdEntry(code), base = (e && e.values) || {}, d = cdDraft[code] || {};
-  const merged = Object.assign({}, base);
-  fields.forEach(f=>{ merged[f.key] = String(d[f.key]!==undefined ? d[f.key] : (base[f.key]||'')).trim().slice(0,80); });
-  cdSaving = true; cdRefreshList();
-  try{
-    await db.collection('customerData').doc(cdDocId(code)).set({
-      code:String(code), name:c.name||'', city:c.city||'', values:merged,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: CURRENT_USER.username||'', updatedByName: CURRENT_USER.name||CURRENT_USER.username||'', repId: CURRENT_USER.repId||null
-    }, {merge:true});
-    delete cdDraft[code]; cdOpen = '';
-    toast(`تم حفظ بيانات ${c.name||code} ✔`,'ok');
-  }catch(err){ console.error(err); toast('فشل الحفظ: ' + (err.code==='permission-denied'?'الصلاحيات (راجع قواعد Firestore)':(err.message||'خطأ')),'err'); }
-  cdSaving = false; renderView();
-}
-// ---- إعداد الحقول المطلوبة (أدمن) ----
-function cdFieldsEdit(){ if(!cdFieldsDraft) cdFieldsDraft = {active: CD_CFG.active!==false, fields: cdFields().map(f=>({...f}))}; return cdFieldsDraft; }
-function cdAddField(){
-  const inp = document.getElementById('cdNewField'); const label = (inp && inp.value || '').trim().slice(0,40); if(!label){ toast('اكتب اسم الحقل','warn'); return; }
-  const d = cdFieldsEdit(); if(d.fields.some(f=>f.label===label)){ toast('الحقل ده موجود','warn'); return; }
-  d.fields.push({key:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,4), label}); renderView();
-}
-function cdRenameField(key, val){ const f = cdFieldsEdit().fields.find(x=>x.key===key); if(f && String(val).trim()) f.label = String(val).trim().slice(0,40); renderView(); }
-function cdDelField(key){
-  const f = cdFieldsEdit().fields.find(x=>x.key===key); if(!f) return;
-  if(!confirm(`مسح الحقل "${f.label}"؟\nالبيانات اللي اتسجلت فيه بتفضل محفوظة بس مش هتظهر ولا تتصدّر.`)) return;
-  cdFieldsDraft.fields = cdFieldsDraft.fields.filter(x=>x.key!==key); renderView();
-}
-function cdSetActive(on){ cdFieldsEdit().active = !!on; renderView(); }
-async function cdSaveFields(){
-  if(CURRENT_USER.role!=='admin'){ toast('التعديل للأدمن فقط','err'); return; }
-  const d = cdFieldsEdit();
-  try{
-    await db.collection('appConfig').doc('customerDataFields').set({active:d.active, fields:d.fields, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: CURRENT_USER.username||''});
-    CD_CFG = {active:d.active, fields:d.fields}; cdFieldsDraft = null;
-    logAudit('edit','appConfig',`الحقول المطلوبة من المناديب: ${d.fields.map(f=>f.label).join('، ')||'(فاضي)'}`);
-    toast('تم حفظ الحقول المطلوبة ✔','ok'); renderView();
-  }catch(err){ console.error(err); toast('فشل الحفظ: ' + (err.code==='permission-denied'?'الصلاحيات (راجع قواعد Firestore)':(err.message||'خطأ')),'err'); }
-}
-// ---- تصدير Excel: كود العميل - اسم العميل - الحقول المطلوبة ----
-function cdExport(mode){
-  if(typeof XLSX==='undefined'){ toast('جاري تحميل مكتبة Excel...','warn'); loadXLSX().then(()=>cdExport(mode)).catch(()=>toast('تعذّر تحميل مكتبة Excel - تأكد من الاتصال','warn')); return; }
-  const fields = cdFields();
-  const head = ['كود العميل','اسم العميل', ...fields.map(f=>f.label)];
-  if(cdExtraCols) head.push('المدينة','سجّل البيانات','آخر تحديث');
-  const rows = [];
-  CUSTOMERS.forEach(c=>{
-    const e = cdEntry(c.code), vals = fields.map(f=>cdVal(e, f.key));
-    if(mode==='filled' && !vals.some(Boolean)) return;
-    const row = [String(c.code), c.name||'', ...vals];
-    if(cdExtraCols) row.push(c.city||'', (e && (e.updatedByName||e.updatedBy))||'', e && e.updatedAt ? portalFmtTs(e.updatedAt) : '');
-    rows.push(row);
-  });
-  if(!rows.length){ toast('مفيش بيانات مسجّلة للتصدير','warn'); return; }
-  const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
-  ws['!cols'] = head.map((h,i)=>({wch: i===1 ? 30 : Math.max(14, String(h).length+4)}));
-  ws['!views'] = [{RTL:true}];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'بيانات العملاء');
-  XLSX.writeFile(wb, `بيانات_العملاء_${todayISO()}.xlsx`);
-  toast(`تم تصدير ${rows.length} عميل ✔`,'ok');
-}
-function viewCustData(){
-  const isAdmin = CURRENT_USER.role==='admin', canExport = isAdminLike();
-  const fields = cdFields(), custs = visibleCustomers();
-  let done = 0, started = 0;
-  custs.forEach(c=>{ const e = cdEntry(c.code); const n = fields.filter(f=>cdVal(e,f.key)).length; if(fields.length && n===fields.length) done++; if(n>0) started++; });
-  const pct = custs.length ? Math.round(done/custs.length*100) : 0;
-  const fd = cdFieldsDraft || {active: CD_CFG.active!==false, fields};
-  const chip = (id,l)=>`<button class="seg ${cdFilter===id?'on':''}" onclick="cdSetFilter('${id}')">${l}</button>`;
-  // مساهمة كل مندوب (للإدارة)
-  let contrib = '';
-  if(canExport){
-    const by = new Map(); CUST_DATA.forEach(e=>{ if(fields.some(f=>cdVal(e,f.key))){ const k = e.updatedByName||e.updatedBy||'-'; by.set(k,(by.get(k)||0)+1); } });
-    const arr = [...by.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
-    if(arr.length) contrib = `<div class="qrSub">مين سجّل كام عميل</div><div class="cdContrib">${arr.map(([n,c])=>`<span>${escapeHTML(n)} <b>${c}</b></span>`).join('')}</div>`;
-  }
-  const adminPanel = isAdmin ? `
-    <details class="card" id="cdFieldsPanel" style="margin-bottom:10px;" ${cdPanelOpen?'open':''} ontoggle="cdPanelOpen=this.open">
-      <summary style="cursor:pointer;font-weight:800;">⚙️ الحقول المطلوبة من المناديب (${fd.fields.length})</summary>
-      <div style="margin-top:10px;">
-        ${fd.fields.map(f=>`<div class="cdFieldRow"><input class="rbLabel" style="border-color:#D5E3E1;background:#fff;" value="${escapeHTML(f.label)}" onchange="cdRenameField(${escapeHTML(JSON.stringify(f.key))}, this.value)"><button type="button" class="rbDel" onclick="cdDelField(${escapeHTML(JSON.stringify(f.key))})" title="مسح الحقل">🗑</button></div>`).join('') || '<div class="smallMuted">مفيش حقول. أضف حقل.</div>'}
-        <div class="cdFieldRow"><input id="cdNewField" class="rbIn" style="flex:1;text-align:right;" placeholder="اسم حقل جديد (مثلاً: رقم السجل التجاري)" onkeydown="if(event.key==='Enter')cdAddField()"><button class="btn btn-ghost btn-sm" onclick="cdAddField()">➕ إضافة</button></div>
-        <label class="tkRow"><span>الطلب نشط (يظهر تنبيه للمناديب في الرئيسية)</span><label class="rbSwitch"><input type="checkbox" ${fd.active?'checked':''} onchange="cdSetActive(this.checked)"><span></span></label></label>
-        <div class="rbActions"><button class="btn btn-primary btn-sm" onclick="cdSaveFields()">💾 حفظ الحقول</button>${cdFieldsDraft?`<button class="btn btn-ghost btn-sm" onclick="cdFieldsDraft=null;renderView();">↩ تراجع</button>`:''}</div>
-      </div>
-    </details>` : '';
-  const exportBar = canExport ? `<div class="cdExport">
-      <button class="btn btn-primary btn-sm" onclick="cdExport('filled')">📥 تصدير Excel (المسجّل فقط)</button>
-      <button class="btn btn-ghost btn-sm" onclick="cdExport('all')">📥 تصدير كل العملاء</button>
-      ${CURRENT_USER.role==='admin' ? `<button class="btn btn-danger btn-sm" onclick="cdDeleteAll()">🗑 حذف كل بيانات العملاء</button>` : ''}
-      <label class="rbChip ${cdExtraCols?'on':''}"><input type="checkbox" ${cdExtraCols?'checked':''} onchange="cdExtraCols=this.checked;renderView();">+ المدينة ومين سجّل</label>
-    </div>` : '';
-  return `
-    <div class="pageHead"><div><h2>🪪 بيانات العملاء</h2><div class="desc">${fields.length ? 'ابحث عن العميل وسجّل: <b>'+fields.map(f=>escapeHTML(f.label)).join('، ')+'</b>' : 'مفيش حقول مطلوبة حالياً'}</div></div></div>
-    ${adminPanel}
-    <div class="goal">
-      <div class="goalTop"><span>📊 اكتمال البيانات</span><span><b>${pct}%</b> · ${done} من ${custs.length} عميل</span></div>
-      <div class="goalBar"><div class="goalFill" style="width:${pct}%"></div></div>
-      <div class="goalSub">${started} عميل اتسجّلت له بيانات (كلها أو جزء منها)</div>
-      ${contrib}${exportBar}
-    </div>
-    <div class="card">
-      <div class="cdBar"><input type="search" class="cdSearch" placeholder="🔍 ابحث بالاسم أو الكود أو المدينة أو رقم الرخصة..." value="${escapeHTML(cdQuery)}" oninput="cdOnSearch(this.value)" autocomplete="off">
-        <div class="segRow" style="margin:0;">${chip('all','الكل')}${chip('missing','ناقص')}${chip('done','مكتمل')}</div></div>
-      <div id="cdList">${cdListHTML()}</div>
-    </div>`;
-}
-
 function viewPortalOrders(){
   const isAdmin = CURRENT_USER.role==='admin';
   const map = new Map(); CUSTOMERS.forEach(c=>{ const k=portalKey(c.code); if(k && !map.has(k)) map.set(k,c); });
@@ -5368,7 +5324,7 @@ function viewPortalOrders(){
         <div><b>${escapeHTML(o.orderNo||'')}</b> · ${escapeHTML(c.name)}</div>
         <span style="background:${st[1]};color:${st[2]};padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;">${st[0]}</span>
       </div>
-      <div class="smallMuted" style="margin:3px 0;">كود ${escapeHTML(c.code)}${c.city?' · '+escapeHTML(c.city):''} · ${portalFmtTs(o.createdAt||o.createdAtClient)} · ${Number(o.itemsCount)||(o.items||[]).length} صنف · <b>${fmtMoney(Number(o.total)||0)}</b></div>
+      <div class="smallMuted" style="margin:3px 0;">كود ${escapeHTML(c.code)}${c.city?' · '+escapeHTML(c.city):''} · ${portalFmtTs(o.createdAt||o.createdAtClient)} · ${Number(o.itemsCount)||(o.items||[]).length} صنف · <b>${fmtMoney(Number(o.total)||0)}</b>${portalTotalWarn(o)}</div>
       <details style="margin:6px 0;"><summary style="cursor:pointer;color:var(--teal-dark);font-weight:700;font-size:13px;">تفاصيل الأصناف</summary>
         <div class="tableWrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الصافي</th><th>بونص</th></tr></thead><tbody>
         ${(o.items||[]).map(it=>`<tr><td style="white-space:normal;min-width:160px;">${escapeHTML(it.n)}<div class="smallMuted">${escapeHTML(it.c||'')}</div></td><td>${Number(it.q)||0}</td><td>${fmtMoney(Number(it.p)||0)}</td><td>${Number(it.d)?(Number(it.d)+'%'):'-'}</td><td>${fmtMoney((it.net||0)*(it.q||0))}</td><td>${it.b?'🎁 '+escapeHTML(it.b):'-'}</td></tr>`).join('')}
@@ -5589,9 +5545,9 @@ function viewInventory(){
     <div class="card" style="margin-bottom:14px;padding:14px;background:var(--gray-100);box-shadow:none;">
       <div style="font-weight:700;font-size:13px;margin-bottom:8px;">📥 استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('invFileInput').click()">📦 استيراد ملف المخزون</button>
-        <button class="btn btn-outline btn-sm" onclick="document.getElementById('bonusFileInput').click()">🎁 استيراد ملف البونص</button>
+        <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 رفع المخزون والبونص من مركز الرفع</button>
       </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;"><span class="smallMuted">المخزون:</span>${impExpBtns('inventory')}<span class="smallMuted" style="margin-right:8px;">البونص:</span>${impExpBtns('bonus')}</div>
       <input type="file" id="invFileInput" accept=".xlsx,.xls" onchange="handleInventoryExcelImport(this.files[0])" style="display:none;">
       <input type="file" id="bonusFileInput" accept=".xlsx,.xls" onchange="handleBonusExcelImport(this.files[0])" style="display:none;">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
@@ -5970,7 +5926,7 @@ function exportVisitsCSV(){
   let list = filteredVisits();
   const headers = ['التاريخ','المندوب','كود العميل','اسم العميل','المدينة','المنطقة','حالة الدفع','نتيجة الزيارة','التقييم'];
   const rows = list.map(v=>[v.date, repName(v.repId), v.customerCode, v.customerName, v.city, v.area, v.paymentStatus, v.visitResult, v.rating]);
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -6165,6 +6121,7 @@ function filteredCustomers(){
   if(f.city) list = list.filter(c=>c.city===f.city);
   if(f.gov) list = list.filter(c=>c.gov===f.gov);
   if(f.payment) list = list.filter(c=>c.payment===f.payment);
+  if(f.codes) list = list.filter(c=>f.codes.has(String(c.code).trim()));
   if(f.missing==='any') list = list.filter(c=>custMissing(c).length);
   else if(f.missing==='complete') list = list.filter(c=>!custMissing(c).length);
   else if(f.missing) list = list.filter(c=>custMissing(c).includes(f.missing));
@@ -6210,15 +6167,17 @@ function viewCustomers(){
   const payments = [...new Set(base.map(c=>c.payment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const canEdit = CURRENT_USER.role==='admin', canExport = isAdminLike();
   const btns = [
-    canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد إكسيل<input type="file" accept=".xlsx,.xls" onchange="handleCustomersExcelImport(this.files[0]);this.value=''" style="display:none;"></label>` : '',
+    canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '',
     canEdit ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersTemplate()">📄 نموذج</button>` : '',
     canExport ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersFiltered()">⬇️ تصدير</button>` : '',
     `<button class="btn btn-outline btn-sm" onclick="printCustomersList()">🖨 طباعة</button>`,
     canEdit ? `<button class="btn btn-primary btn-sm" onclick="openCustomerModal()">+ عميل جديد</button>` : ''].join('');
   const sel = (k, opts, ph)=>`<select onchange="customerFilters.${k}=this.value; updateCustomersResults();"><option value="">${ph}</option>${opts.map(o=>`<option value="${escapeHTML(o)}" ${customerFilters[k]===o?'selected':''}>${escapeHTML(o)}</option>`).join('')}</select>`;
-  const tabs = `<div class="segRow" style="margin:0 0 10px;"><button class="seg ${custTab==='list'?'on':''}" onclick="setCustTab('list')">📋 القائمة</button><button class="seg ${custTab==='reports'?'on':''}" onclick="setCustTab('reports')">📊 تقارير واكتمال البيانات</button></div>`;
-  const head = `<div class="pageHead"><div><h2>قاعدة العملاء</h2><div class="desc" id="customersCountDesc">${custTab==='list'?filteredCustomers().length:base.length} عميل</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${btns}</div></div>${tabs}`;
+  const tabs = `<div class="segRow" style="margin:0 0 10px;"><button class="seg ${custTab==='list'?'on':''}" onclick="setCustTab('list')">📋 القائمة</button><button class="seg ${custTab==='reports'?'on':''}" onclick="setCustTab('reports')">📊 تقارير واكتمال البيانات</button><button class="seg ${custTab==='quality'?'on':''}" onclick="setCustTab('quality')">🧹 جودة البيانات</button></div>`;
+  const newBar = customerFilters.codes ? `<div class="card" style="border-top-color:var(--amber);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;"><div>⚠️ بتعرض ${customerFilters.codes.size} عميل جديد اتضافوا من شيت المبيعات - كمّل بياناتهم</div><button class="btn btn-outline btn-sm" onclick="customerFilters.codes=null;customerFilters.missing='';renderView()">عرض كل العملاء</button></div>` : '';
+  const head = newBar + `<div class="pageHead"><div><h2>قاعدة العملاء</h2><div class="desc" id="customersCountDesc">${custTab==='list'?filteredCustomers().length:base.length} عميل</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${btns}</div></div>${tabs}`;
   if(custTab==='reports') return head + viewCustomersReports(base);
+  if(custTab==='quality') return head + tabs + viewDataQualityReport();
   return head + `
     <div class="card">
       <div class="filterBar" style="flex-wrap:wrap;">
@@ -6350,16 +6309,17 @@ async function replaceCollectionData(collName, rows){
     if(arr && arr.length) arr.pop(); else toAdd.push(r);   // موجود ومتطابق: سيبه زي ما هو
   });
   const toDelete = []; pool.forEach(arr=>arr.forEach(id=>toDelete.push(id)));
-  for(let i=0;i<toDelete.length;i+=400){
-    const batch = db.batch();
-    toDelete.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  // الأول نكتب الجديد وبعدين نمسح القديم: لو الاتصال قطع في النص، القديم لسه موجود (وإعادة الاستيراد بتنضّف التكرار)
   for(let i=0;i<toAdd.length;i+=400){
     const batch = db.batch();
     toAdd.slice(i,i+400).forEach(r=>{
       batch.set(db.collection(collName).doc(), {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
     });
+    await batch.commit();
+  }
+  for(let i=0;i<toDelete.length;i+=400){
+    const batch = db.batch();
+    toDelete.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
     await batch.commit();
   }
   return {kept: rows.length - toAdd.length, added: toAdd.length, deleted: toDelete.length};
@@ -6555,7 +6515,7 @@ async function loadRepBonusRules(){
       }
       if(JSON.stringify(next) !== JSON.stringify(REP_BONUS_RULES) || rbMigrated){
         REP_BONUS_RULES = next;
-        if(currentView==='repbonus' || (currentView==='dashboard' && reportsTab==='repbonus')) renderView();
+        if(currentView==='dashboard' && reportsTab==='repbonus') renderView();
       }
     }
   }catch(e){ console.error('loadRepBonusRules failed', e); repBonusRulesLoadedAt = 0; }
@@ -7037,7 +6997,7 @@ function viewUsers(){
       <div class="permGrid">
         <div class="permRow"><b>مدير النظام (admin)</b><span class="smallMuted">تحكم كامل: إضافة/تعديل/حذف في كل الصفحات</span></div>
         <div class="permRow"><b>مشرف (manager)</b><span class="smallMuted">معاينة كل الصفحات والتقارير - بدون أي صلاحية تعديل أو إضافة أو حذف</span></div>
-        <div class="permRow"><b>مندوب مبيعات (rep)</b><span class="smallMuted">تسجيل الزيارات، وعرض زياراته والمطالبات وكشف حساب العملاء في مدنه فقط</span></div>
+        <div class="permRow"><b>مندوب مبيعات (rep)</b><span class="smallMuted">تسجيل الزيارات، وعرض زياراته والمطالبات وتقرير العملاء في مدنه فقط</span></div>
       </div>
     </div>
     <div class="card">
@@ -7827,10 +7787,7 @@ function viewClaims(){
   const paymentStatuses = [...new Set(base.map(c=>c.paymentStatus).filter(Boolean))].sort();
   const canEdit = CURRENT_USER.role==='admin';
   const importFileBtn = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleClaimsExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('claims')}` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
   const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>` + (isAdminLike() ? ` <button class="btn btn-outline btn-sm" onclick="goTo('dashboard');setReportsTab('claims')">📊 تقرير حالات الدفع</button>` : '');
 
@@ -8344,7 +8301,7 @@ function viewDataQualityReport(){
   const orphanList = Object.entries(orphan);
   const problem = new Set([...noPhone,...badPhone,...noLoc,...dupPhone.flat(),...dupCode.flat(),...dupName.flat()].map(c=>c.id));
   const health = cs.length ? Math.round((1-problem.size/cs.length)*100) : 100;
-  const edit = c=>`<button class="btn btn-ghost btn-sm" onclick="openCustomerModal('${escapeHTML(c.id)}')">✏️ تعديل</button>`;
+  const edit = c=>CURRENT_USER.role==='admin' ? `<button class="btn btn-ghost btn-sm" onclick="openCustomerModal('${escapeHTML(c.id)}')">✏️ تعديل</button>` : '';
   const line = c=>`<div class="qrLine"><span>${escapeHTML(c.name||'-')} · ${escapeHTML(c.code||'')} ${c.phone?'· '+escapeHTML(c.phone):''}</span>${edit(c)}</div>`;
   const sec = (ic,title,n,body)=>`<div class="card"><div class="pageHead" style="margin-bottom:4px;"><h2 style="font-size:14px;">${ic} ${title}</h2><span class="badge ${n?'badge-amber':''}">${n}</span></div>${n?body:'<div class="smallMuted">سليم ✅</div>'}</div>`;
   const grp = g=>`<div style="border-top:1px solid var(--gray-200,#e5e7eb);padding:4px 0;">${g.map(line).join('')}</div>`;
@@ -8967,6 +8924,7 @@ async function importSalesSheet(file){
     toast('جاري قراءة الملف...','warn'); await loadXLSX();
     const P = parseSalesSheet(await file.arrayBuffer());
     if(!P.customers.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
+    if(!P.cities.length){ toast('الشيت مفيهوش مدن، اتأكد من عمود المدينة. الاستيراد اتلغى ومفيش حاجة اتمسحت.','err'); return; }
     const importDate = todayISO(), noTarget = P.cities.filter(c=>!targetFor('br',c.city) && !targetFor('am',c.city) && !targetFor('pm',c.city)).map(c=>c.city);
     const pctTxt = c=>{ const b = targetFor('br',c.city); return b && b.s>0 ? Math.round(c.netSales/b.s*100)+'%' : '-'; };
     showImportPreview(`شيت المبيعات - ${P.customers.length} عميل في ${P.cities.length} مدينة${noTarget.length?' ⚠️ مدن بدون هدف: '+noTarget.join('، '):''}`,
@@ -9166,7 +9124,7 @@ function exportRepsSummaryCSV(){
     const counts = columns.map(colName=>repMonthVisits.filter(v=>v.visitResult===colName).length);
     return [r.name, ...counts, repMonthVisits.length];
   });
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -9369,7 +9327,7 @@ function exportRepMatrixCSV(){
     const otherCount = hasOther ? dayVisits.filter(v=>!columns.includes(v.visitResult)).length : null;
     return [day, ...counts, ...(hasOther?[otherCount]:[]), dayVisits.length];
   });
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -9678,10 +9636,7 @@ function viewCustomerSales(){
 
   const importControls = canEdit ? `
     <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:9px 10px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;">
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleCustomerSalesExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('custsales')}` : '';
 
   return `
     <div class="pageHead">
@@ -9707,6 +9662,7 @@ function viewCustomerSales(){
           ${paymentStatuses.map(p=>`<option value="${escapeHTML(p)}" ${customerSalesFilters.payment===p?'selected':''}>${escapeHTML(p)}</option>`).join('')}
         </select>
       </div>
+      <div style="margin:8px 0;"><button class="btn btn-outline btn-sm" onclick="customerSalesCSV()">📥 تصدير (السنة + المطالبة الحالية)</button></div>
       <div class="tableWrap" id="salesTableWrap">${customerSalesTableHTML(filteredCustomerSales())}</div>
     </div>
     ${!CUSTOMER_SALES.length ? `<div class="smallMuted" style="margin-top:10px;">لا توجد بيانات مبيعات مستوردة بعد. حدّدي السنة ثم استوردي ملف اكسيل بالأعمدة: كود، اسم، مدينة، منطقة، حالة الدفع، يناير..ديسمبر (الإجمالي والمتوسط الفعلي بيُحسبوا تلقائياً من الشهور، مش محتاجة عمود إجمالي في الملف).</div>` : ''}
@@ -9832,8 +9788,15 @@ function updateCustomerSalesResults(){
 // هدف المبيعات للعميل: متوسط المبيعات الفعلي = 70% من الهدف (مقرب لأقرب 1000)
 const CUST_TARGET_PCT = 70, CUST_TARGET_ROUND = 1000;
 function custSalesTarget(c){ const a = calcActualAverage(c); return a>0 ? Math.round(a/(CUST_TARGET_PCT/100)/CUST_TARGET_ROUND)*CUST_TARGET_ROUND : 0; }
+function custClaimNet(code){ const x = CLAIMS.find(k=>String(k.code)===String(code)); return x ? (Number(x.netSales)||0) : null; }
+function customerSalesCSV(){
+  const list = filteredCustomerSales(), q = v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows = [['الكود','الاسم','المدينة','حالة الدفع','سنة '+customerSalesFilters.year,'متوسط فعلي','هدف','المطالبة الحالية']].concat(list.map(c=>{ const cn = custClaimNet(c.code); return [c.code,c.name,c.city,c.paymentStatus||'',Number(c.total)||0,Math.round(calcActualAverage(c)),custSalesTarget(c)||'',cn==null?'':cn]; }));
+  const blob = new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'customer-sales-'+customerSalesFilters.year+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 function customerSalesTableHTML(list){
-  const rows = list.slice(0,300).map(c=>`
+  const rows = list.slice(0,300).map(c=>{ const cn = custClaimNet(c.code); return `
     <tr>
       <td>${escapeHTML(c.code)}</td>
       <td style="white-space:normal;min-width:150px;">${escapeHTML(c.name)}</td>
@@ -9842,10 +9805,11 @@ function customerSalesTableHTML(list){
       <td style="font-weight:700;">${fmtMoney(c.total)}</td>
       <td>${fmtMoney(calcActualAverage(c))}</td>
       <td style="font-weight:700;color:var(--teal-dark);">${custSalesTarget(c)? fmtMoney(custSalesTarget(c)) : '-'}</td>
+      <td style="font-weight:700;color:var(--blue);">${cn==null?'-':fmtMoney(cn)}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="openMonthlyDetailModal(${escapeHTML(JSON.stringify(c.id))})">📅 تفاصيل شهرية</button></td>
-    </tr>`).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
+    </tr>`; }).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
   return `<table><thead><tr>
-      <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>إجمالي المبيعات</th><th>متوسط المبيعات الفعلي</th><th>هدف المبيعات</th><th></th>
+      <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>إجمالي مبيعات السنة</th><th>متوسط المبيعات الفعلي</th><th>هدف المبيعات</th><th>مبيعات المطالبة الحالية</th><th></th>
     </tr></thead><tbody>${rows}</tbody></table>
     ${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 300 نتيجة - استخدم البحث لتضييق النتائج</div>`:''}`;
 }
@@ -9871,7 +9835,7 @@ function openMonthlyDetailModal(id){
 
 async function handleCustomerSalesExcelImport(file){
   if(!file) return;
-  const year = Number(document.getElementById('salesImportYear').value) || new Date().getFullYear();
+  const yEl = document.getElementById('salesImportYear'), year = Number(yEl && yEl.value) || customerSalesFilters.year || new Date().getFullYear();
   try{
     toast('جاري قراءة الملف...','warn');
     const rawRows = await parseExcelRows(file);
@@ -9898,6 +9862,7 @@ async function handleCustomerSalesExcelImport(file){
         customerSalesFilters.year = year;
         logAudit('import','customerSales', `استيراد مبيعات سنة ${year} - ${rows.length} عميل من ملف ${file.name}`);
         toast('تم تحديث مبيعات العملاء بنجاح ✔','ok');
+        await addMissingCustomersFromSales(rows);
       });
   }catch(e){
     console.error(e);
@@ -9905,6 +9870,24 @@ async function handleCustomerSalesExcelImport(file){
   }
 }
 
+async function addMissingCustomersFromSales(rows){
+  try{
+    const have = new Set(CUSTOMERS.map(c=>String(c.code).trim())), seen = new Set(), fresh = [];
+    rows.forEach(r=>{ const k = String(r.code||'').trim(); if(k && !have.has(k) && !seen.has(k)){ seen.add(k); fresh.push(r); } });
+    if(!fresh.length) return;
+    for(let i=0;i<fresh.length;i+=400){
+      const b = db.batch();
+      fresh.slice(i,i+400).forEach(r=>b.set(db.collection('customers').doc(), {code:String(r.code).trim(), name:r.name||'', gov:'', city:r.city||'', area:r.area||'', address:'', phone:'', payment:r.paymentStatus||'', taxId:'', license:'', spatial:'', source:'salesImport', createdAt: firebase.firestore.FieldValue.serverTimestamp()}));
+      await b.commit();
+    }
+    logAudit('import','customers', `إضافة ${fresh.length} عميل جديد من شيت مبيعات العملاء (محتاجين استكمال بيانات)`);
+    toast(`⚠️ اتضاف ${fresh.length} عميل جديد لقاعدة العملاء - كمّل بياناتهم`,'warn');
+    if(confirm(`اتضاف ${fresh.length} عميل جديد لقاعدة العملاء من شيت المبيعات (الكود والاسم والمدينة والمنطقة بس).\nتفتح قاعدة العملاء على الجداد دلوقتي عشان تكمّل بياناتهم؟`)){
+      customerFilters = {q:'', city:'', gov:'', payment:'', missing:'any', codes:new Set(fresh.map(r=>String(r.code).trim()))};
+      custTab = 'list'; goTo('customers');
+    }
+  }catch(e){ console.error(e); toast('تم استيراد المبيعات لكن تعذّرت إضافة العملاء الجدد تلقائيًا - راجع قاعدة العملاء','warn'); }
+}
 async function replaceCollectionDataByYear(collName, rows, year){
   const existing = await db.collection(collName).where('year','==',year).get();
   const existingIds = existing.docs.map(d=>d.id);
@@ -9924,7 +9907,7 @@ async function replaceCollectionDataByYear(collName, rows, year){
 }
 
 /* ==========================================================================
-   CUSTOMER STATEMENT (كشف حساب عميل) - بحث بالاسم يطلع مبيعات السنة والزيارات
+   CUSTOMER REPORT (تقرير عميل) - بحث بالاسم يطلع مبيعات السنة والزيارات
    متاح لكل الأدوار بما فيهم المندوب (بحث للقراءة فقط)
    ========================================================================== */
 let customerStatementState = {customer:null, year:null};
@@ -9932,7 +9915,7 @@ let customerStatementState = {customer:null, year:null};
 function viewCustomerStatement(){
   if(!customerStatementState.customer){
     return `
-      <div class="pageHead"><div><h2>كشف حساب عميل</h2><div class="desc">ابحثي باسم العميل أو كوده لعرض مبيعاته السنوية وكل زياراته</div></div></div>
+      <div class="pageHead"><div><h2>تقرير عميل</h2><div class="desc">ابحثي باسم العميل أو كوده لعرض مبيعاته السنوية وكل زياراته</div></div></div>
       <div class="card">
         <div style="display:flex;gap:6px;align-items:center;">
         <div class="searchBox" style="flex:1;">
@@ -9989,7 +9972,7 @@ function viewCustomerStatement(){
 
   return `
     <div class="pageHead">
-      <div><h2>كشف حساب عميل</h2><div class="desc">${escapeHTML(c.name)}</div></div>
+      <div><h2>تقرير عميل</h2><div class="desc">${escapeHTML(c.name)}</div></div>
       <button class="btn btn-ghost btn-sm" onclick="clearStatementCustomer()">🔍 بحث عن عميل آخر</button>
     </div>
     <div class="card" style="margin-bottom:14px;">
@@ -10246,7 +10229,7 @@ function setSalesHubCity(c){ salesHubCity = c; renderView(); setTimeout(drawSale
 function drillCity(city){ salesHubCity = cleanCity(city); salesHubTab = 'customers'; salesAnalyticsTab = 'customers'; renderView(); setTimeout(drawSalesAnalyticsCharts, 30); }
 function viewSalesHubAnalytics(){
   const canEdit = CURRENT_USER.role==='admin', all = visibleSalesAnalytics();
-  const importControls = canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد شيت المبيعات (${todayISO()})<input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;"></label>` : '';
+  const importControls = canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-ghost btn-sm" onclick="impExport('citysales')">⬇ تصدير المدن</button>` : '';
   const head = `<div class="pageHead"><div><h2>المبيعات</h2><div class="desc">${all.length} عميل · تحليل العملاء والمناطق والشرائح من نفس شيت مبيعات المدن</div></div>${importControls}</div>${salesHubTabsHTML()}`;
   if(!all.length) return head + `<div class="card"><div class="emptyState"><div class="ic">🔬</div><div class="t">لا توجد بيانات عملاء مستوردة بعد</div><div class="smallMuted">${canEdit?'استورد شيت المبيعات (نفس شيت مبيعات المدن)':'لسه الأدمن ما استوردش الشيت'}</div></div></div>`;
   const cities = [...new Set(all.map(c=>cleanCity(c.city)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -10265,10 +10248,7 @@ function viewCitySalesMain(){
   const rowsForDate = citySalesSelectedDate ? visibleCitySales().filter(c=>c.date===citySalesSelectedDate) : [];
 
   const importControls = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد شيت المبيعات (${todayISO()})
-      <input type="file" accept=".xlsx,.xls" onchange="handleCitySalesExcelImport(this.files[0])" style="display:none;">
-    </label><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
 
   if(!rowsForDate.length){
     return `
@@ -10455,17 +10435,18 @@ async function handleCitySalesExcelImport(file){
 async function replaceCollectionDataByDate(collName, rows, dateStr){
   const existing = await db.collection(collName).where('date','==',dateStr).get();
   const existingIds = existing.docs.map(d=>d.id);
-  for(let i=0;i<existingIds.length;i+=400){
-    const batch = db.batch();
-    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  // الأول نكتب الجديد وبعدين نمسح القديم (مش العكس) عشان فشل الشبكة في النص مايضيّعش بيانات اليوم
   for(let i=0;i<rows.length;i+=400){
     const batch = db.batch();
     rows.slice(i,i+400).forEach(r=>{
       const ref = db.collection(collName).doc();
       batch.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
     });
+    await batch.commit();
+  }
+  for(let i=0;i<existingIds.length;i+=400){
+    const batch = db.batch();
+    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
     await batch.commit();
   }
 }
@@ -10489,6 +10470,7 @@ const AUDIT_ACTION_BADGE = {add:'badge-teal', edit:'badge-blue', delete:'badge-r
 function viewAuditLog(){
   return `
     <div class="pageHead"><div><h2>سجل التعديلات</h2><div class="desc">آخر 200 عملية إضافة/تعديل/حذف في النظام</div></div></div>
+    <div class="card"><h3 style="margin:0 0 8px;font-size:14px;">📥 آخر استيراد لكل ملف</h3><div class="tableWrap" id="importSummaryWrap"><div class="smallMuted" style="padding:12px;text-align:center;">جاري التحميل...</div></div></div>
     <div class="card">
       <div class="filterBar">
         <select onchange="auditLogFilters.collection=this.value; renderAuditLogTable();">
@@ -10502,6 +10484,57 @@ function viewAuditLog(){
   `;
 }
 
+const IMPORT_KINDS = [['customers','👥 قاعدة العملاء'],['customerSales','📈 مبيعات العملاء'],['salesAnalytics','🔬 شيت المبيعات (تحليل)'],['citySales','🏙️ مبيعات المدن'],['claims','💵 المطالبات'],['inventory','📦 المخزون'],['bonusOffers','🎁 البونص']];
+async function loadImportSummary(){
+  const w = document.getElementById('importSummaryWrap'); if(!w) return;
+  try{
+    const snap = await db.collection('auditLog').where('action','==','import').limit(400).get();
+    const last = {};
+    snap.docs.forEach(d=>{ const x = d.data(), t = x.timestamp && x.timestamp.toMillis ? x.timestamp.toMillis() : 0; if(!last[x.collection] || t>last[x.collection].t) last[x.collection] = {t, by:x.userName, label:x.label}; });
+    const fmt = t=>{ if(!t) return '-'; const d = new Date(t); return d.toLocaleDateString('ar-EG',{year:'numeric',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); };
+    const days = t=>t? Math.floor((Date.now()-t)/864e5) : null;
+    w.innerHTML = `<table><thead><tr><th>الملف</th><th>آخر استيراد</th><th>من</th><th>منذ</th><th>التفاصيل</th></tr></thead><tbody>${IMPORT_KINDS.map(([k,l])=>{ const x = last[k]; const dd = x?days(x.t):null; return `<tr><td>${l}</td><td>${x?fmt(x.t):'<span class="smallMuted">لم يُستورد بعد</span>'}</td><td>${x?escapeHTML(x.by||'-'):'-'}</td><td>${dd==null?'-':dd===0?'النهارده':dd+' يوم'}</td><td class="smallMuted" style="white-space:normal;">${x?escapeHTML(x.label||''):''}</td></tr>`; }).join('')}</tbody></table>`;
+  }catch(e){ console.error(e); w.innerHTML = '<div class="smallMuted" style="padding:12px;text-align:center;">تعذر تحميل ملخص الاستيراد</div>'; }
+}
+/* ---------- مركز الرفع: كل شيتات الاستيراد في مكان واحد (أدمن) ---------- */
+const IMPORT_CENTER = [
+  {k:'salesAnalytics', ic:'🔬', t:'شيت المبيعات اليومي', d:'تحليل المبيعات + مبيعات المدن (نفس الشيت)', h:'handleCitySalesExcelImport', exp:"impExport('citysales')", tpl:null},
+  {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
+  {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
+  {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
+  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون القديم بالكامل', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
+  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
+];
+function viewImports(){
+  if(CURRENT_USER.role!=='admin') return '<div class="card smallMuted">الصفحة دي للأدمن بس</div>';
+  return `<div class="pageHead"><div><h2>📥 مركز الرفع</h2><div class="desc">كل شيتات الاستيراد في مكان واحد، ومعاها آخر مرة اتحدّثت</div></div><button class="btn btn-outline btn-sm" onclick="loadImportCenter()">⟳ تحديث</button></div>
+  <div class="impGrid">${IMPORT_CENTER.map(c=>`<div class="card impCard">
+    <div class="impHead"><span class="impIc">${c.ic}</span><div><div class="impTitle">${c.t}</div><div class="smallMuted">${c.d}</div></div></div>
+    ${c.k==='customerSales'?`<label class="smallMuted" style="display:flex;gap:8px;align-items:center;">السنة اللي هيتحدّث بياناتها: <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:7px 9px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;"></label>`:''}
+    <div class="impLast" id="impLast_${c.k}"><span class="smallMuted">جاري التحميل...</span></div>
+    <div class="impBtns">
+      <label class="btn btn-primary btn-sm" style="cursor:pointer;">⬆ رفع<input type="file" accept=".xlsx,.xls" style="display:none;" onchange="const f=this.files[0];this.value='';${c.h}(f);setTimeout(loadImportCenter,6000)"></label>
+      <button class="btn btn-ghost btn-sm" onclick="${c.exp}">⬇ تصدير</button>
+      ${c.tpl?`<button class="btn btn-ghost btn-sm" onclick="${c.tpl}">📄 فرمة فاضية</button>`:''}
+    </div></div>`).join('')}</div>
+  <style>.impGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}.impCard{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0;}.impHead{display:flex;gap:10px;align-items:center;}.impIc{font-size:26px;}.impTitle{font-weight:800;}.impLast{font-size:13px;}.impBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}</style>`;
+}
+async function loadImportCenter(){
+  if(!document.getElementById('impLast_'+IMPORT_CENTER[0].k)) return;
+  try{
+    const snap = await db.collection('auditLog').where('action','==','import').limit(400).get();
+    const last = {};
+    snap.docs.forEach(d=>{ const x = d.data(), t = x.timestamp && x.timestamp.toMillis ? x.timestamp.toMillis() : 0; if(!last[x.collection] || t>last[x.collection].t) last[x.collection] = {t, by:x.userName}; });
+    IMPORT_CENTER.forEach(c=>{
+      const el = document.getElementById('impLast_'+c.k); if(!el) return;
+      const x = last[c.k];
+      if(!x){ el.innerHTML = '<span class="badge badge-gray">لم يُرفع بعد</span>'; return; }
+      const dd = Math.floor((Date.now()-x.t)/864e5), d = new Date(x.t);
+      const cls = dd<=1 ? 'badge-teal' : dd<=7 ? 'badge-amber' : 'badge-red';
+      el.innerHTML = `<span class="badge ${cls}">${dd===0?'النهارده':'من '+dd+' يوم'}</span> <span class="smallMuted">${d.toLocaleDateString('ar-EG',{day:'numeric',month:'short'})} · ${d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})} · ${escapeHTML(x.by||'')}</span>`;
+    });
+  }catch(e){ console.error(e); IMPORT_CENTER.forEach(c=>{ const el=document.getElementById('impLast_'+c.k); if(el) el.innerHTML='<span class="smallMuted">تعذّر تحميل التاريخ</span>'; }); }
+}
 async function loadAuditLog(){
   const wrap = document.getElementById('auditLogTableWrap');
   if(!wrap) return;
@@ -10590,6 +10623,9 @@ function viewSalesReport(){
   if(!years.includes(salesReportYear)) salesReportYear = years[0];
   const yearData = CUSTOMER_SALES.filter(c=>c.year===salesReportYear);
   const grandTotal = yearData.reduce((s,c)=>s+(Number(c.total)||0),0);
+  // المتوسط الشهري على الشهور اللي فيها مبيعات فعلية (آخر شهر فيه بيانات)، مش ÷12 دايمًا
+  let _lastM = 0; MONTH_KEYS.forEach((k,i)=>{ if(yearData.some(c=>(Number(c[k])||0)>0)) _lastM = i+1; });
+  const monthsCnt = _lastM || 12;
   const topCustomers = yearData.slice().sort((a,b)=>(b.total||0)-(a.total||0)).slice(0,10);
 
   const topRows = topCustomers.map((c,i)=>`
@@ -10611,7 +10647,7 @@ function viewSalesReport(){
     <div class="grid grid-3">
       <div class="kpi"><div class="ic" style="background:var(--teal-light);color:var(--teal-dark);">💰</div><div class="lbl">إجمالي مبيعات ${salesReportYear}</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal)}</div></div>
       <div class="kpi"><div class="ic" style="background:#E7F0F8;color:var(--blue);">🏥</div><div class="lbl">عدد العملاء</div><div class="val">${yearData.length}</div></div>
-      <div class="kpi"><div class="ic" style="background:#FBEEDB;color:var(--amber);">📊</div><div class="lbl">متوسط شهري</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal/12)}</div></div>
+      <div class="kpi"><div class="ic" style="background:#FBEEDB;color:var(--amber);">📊</div><div class="lbl">متوسط شهري (${monthsCnt} شهر)</div><div class="val" style="font-size:19px;">${fmtMoney(grandTotal/monthsCnt)}</div></div>
     </div>
     <div class="card">
       <div class="pageHead" style="margin-bottom:8px;"><h2 style="font-size:15px;">إجمالي المبيعات شهرياً</h2></div>
@@ -10986,7 +11022,7 @@ function exportFollowupsCSV(){
   let list = FOLLOWUPS.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const headers = ['التاريخ','التلي سيلز','كود العميل','اسم العميل','المدينة','النتيجة','التقييم'];
   const rows = list.map(f=>[f.date, f.telesalesName||f.telesalesUsername, f.customerCode, f.customerName, f.city, f.resultName, f.rating]);
-  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  let csv = '\uFEFF' + headers.join(',') + '\n' + rows.map(r=>r.map(c=>{ let s=String(c??''); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return `"${s.replace(/"/g,'""')}"`; }).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -11209,7 +11245,136 @@ function shareTextWhatsApp(text){
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   }
 }
+
+/* ---------- طباعة/PDF موحّد ---------- */
+function printSignHTML(){
+  return `<div class="printSign"><div class="sm">${escapeHTML((COMPANY&&(COMPANY.nameAr||COMPANY.name))||'شركة الصيادلة العرب')} · ${fmtDateArabic(todayISO())}<br>${escapeHTML(APP_NAME)}</div><div class="sg"><div class="ln"></div><b>Mohamed Ziedane</b></div></div>`;
+}
+window.addEventListener('beforeprint', function(){
+  const pa = document.getElementById('printArea'); if(!pa || !pa.innerHTML.trim()) return;
+  const src = COMPANY && (COMPANY.logo || COMPANY.logoSmall);
+  pa.querySelectorAll('.printLogo').forEach(el=>{ if(src){ el.classList.add('hasImg'); el.innerHTML = `<img src="${src}" alt="">`; } });
+  if(pa.querySelector('.pdfDeck, .agrDoc')) return;
+  pa.querySelectorAll('.printFooter,.printSign').forEach(el=>el.remove());
+  pa.insertAdjacentHTML('beforeend', printSignHTML());
+});
+function printCurrentView(){
+  const main = document.getElementById('mainView'); if(!main) return;
+  const clone = main.cloneNode(true);
+  const srcCv = main.querySelectorAll('canvas'), dstCv = clone.querySelectorAll('canvas');
+  dstCv.forEach((cv,i)=>{ try{ const im = document.createElement('img'); im.className='cvImg'; im.src = srcCv[i].toDataURL('image/png'); cv.replaceWith(im); }catch(e){ cv.remove(); } });
+  clone.querySelectorAll('button,input,select,textarea,.segRow,.tabsRow,.fab,.imgShareBar,[data-nopdf],details>summary small,label.btn').forEach(el=>{
+    if(el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA') el.remove(); else el.remove();
+  });
+  clone.querySelectorAll('details').forEach(d=>d.setAttribute('open',''));
+  const h = clone.querySelector('h2'), page = (typeof ALL_PAGES!=='undefined' && ALL_PAGES.find(x=>x.id===currentView)) || {};
+  const title = (h && h.textContent.trim()) || page.label || 'تقرير';
+  printGenericReport(title, '', clone.innerHTML);
+  document.getElementById('printArea').classList.add('pg');
+}
+
+/* ---------- مشاركة أي جدول كصورة (واتساب وغيره) ---------- */
+function loadImg(src){ return new Promise(res=>{ if(!src) return res(null); const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+function tblCellText(el){ return (el.innerText||el.textContent||'').replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ').trim(); }
+async function shareTableImage(btn){
+  try{
+    const bar = btn.closest('.imgShareBar'), wrap = bar && bar.nextElementSibling, tb = wrap && wrap.querySelector('table');
+    if(!tb){ toast('مفيش جدول','warn'); return; }
+    const head = [...tb.querySelectorAll('thead tr:last-child th')].map(tblCellText);
+    const body = [...tb.querySelectorAll('tbody tr, tfoot tr')].map(tr=>[...tr.children].map(tblCellText)).filter(r=>r.some(Boolean));
+    if(!body.length){ toast('الجدول فاضي','warn'); return; }
+    const MAXR = 70, rows = body.slice(0,MAXR), n = Math.max(head.length, ...rows.map(r=>r.length));
+    const FONT = 'Tahoma,Arial,sans-serif', PAD = 28, RH = 54;
+    const mc = document.createElement('canvas').getContext('2d'); mc.font = '24px '+FONT;
+    const widths = Array.from({length:n},(_,i)=>{ let w = mc.measureText(head[i]||'').width; rows.forEach(r=>{ w = Math.max(w, Math.min(mc.measureText(r[i]||'').width, 360)); }); return Math.max(90, Math.ceil(w)+30); });
+    let W = widths.reduce((a,b)=>a+b,0) + PAD*2; if(W<720){ const k=(720-PAD*2)/(W-PAD*2); for(let i=0;i<n;i++) widths[i]=Math.round(widths[i]*k); W=720; }
+    const card = btn.closest('.card'), h3 = card && card.querySelector('h3'), h2 = document.querySelector('#mainView h2');
+    const dt = document.querySelector('#mainView input[type=date], #mainView input[type=month]');
+    const title = (h3 ? h3.textContent.trim() : '') || (h2 ? h2.textContent.trim() : 'تقرير');
+    const sub = [h3 && h2 ? h2.textContent.trim() : '', dt && dt.value ? dt.value : ''].filter(Boolean).join(' · ');
+    const H = 150 + RH*(rows.length+1) + 80 + (body.length>MAXR?40:0);
+    const c = document.createElement('canvas'); c.width = W*2; c.height = H*2; const x = c.getContext('2d'); x.scale(2,2);
+    x.fillStyle = '#fff'; x.fillRect(0,0,W,H); x.direction='rtl';
+    const teal = '#0F7A6B', logo = await loadImg(COMPANY && (COMPANY.logoSmall||COMPANY.logo));
+    x.fillStyle = teal; x.fillRect(0,0,W,6);
+    x.textAlign='right'; x.fillStyle = '#0B5C51'; x.font = 'bold 34px '+FONT; x.fillText(title, W-PAD, 62);
+    x.fillStyle = '#666'; x.font = '22px '+FONT; x.fillText((sub?sub+'  |  ':'')+fmtDateArabic(todayISO()), W-PAD, 98);
+    if(logo){ const lh = 56, lw = Math.min(180, logo.width*lh/logo.height); x.drawImage(logo, PAD, 28, lw, lh); }
+    // الجدول (أول عمود على اليمين)
+    let y = 124;
+    const drawRow = (cells, isHead, idx, isTot)=>{
+      x.fillStyle = isHead ? '#E6F4F1' : isTot ? '#EEF3F2' : idx%2 ? '#F7FAF9' : '#fff'; x.fillRect(PAD, y, W-PAD*2, RH);
+      x.fillStyle = '#E3ECEB'; x.fillRect(PAD, y+RH-1, W-PAD*2, 1);
+      let cx = W-PAD;
+      for(let i=0;i<n;i++){
+        const w = widths[i]; let t = cells[i]||'';
+        x.font = (isHead||isTot ? 'bold ' : '')+'24px '+FONT; x.fillStyle = isHead ? '#0B5C51' : '#1F2A2E';
+        while(t.length>1 && x.measureText(t).width > w-22) t = t.slice(0,-1);
+        if(t !== (cells[i]||'')) t += '…';
+        x.textAlign='right'; x.fillText(t, cx-12, y+RH/2+8); cx -= w;
+      }
+      y += RH;
+    };
+    drawRow(head, true, 0);
+    rows.forEach((r,i)=>drawRow(r,false,i, /^(الإجمالي|إجمالي)/.test(r[0]||'')));
+    if(body.length>MAXR){ x.fillStyle='#888'; x.font='20px '+FONT; x.textAlign='center'; x.fillText(`… و${body.length-MAXR} صف إضافي`, W/2, y+28); y+=40; }
+    x.strokeStyle='#0F7A6B'; x.lineWidth=1.5; x.strokeRect(PAD, 124, W-PAD*2, y-124 - (body.length>MAXR?40:0));
+    x.textAlign='right'; x.fillStyle='#888'; x.font='20px '+FONT; x.fillText(((COMPANY&&(COMPANY.nameAr||COMPANY.name))||'شركة الصيادلة العرب')+' · '+APP_NAME, W-PAD, H-30);
+    x.textAlign='left'; x.fillStyle='#333'; x.font='bold 22px '+FONT; x.fillText('Mohamed Ziedane', PAD, H-30);
+    let blob = await new Promise(res=>c.toBlob(res,'image/png'));
+    if(!blob) throw new Error('blob');
+    const file = new File([blob], 'report-'+todayISO()+'.png', {type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); toast('اتحفظت الصورة - ابعتها واتساب 📷','ok'); }
+  }catch(e){ if(e && e.name==='AbortError') return; console.error(e); toast('تعذّر عمل الصورة','err'); }
+}
+function injectTableShare(){
+  const main = document.getElementById('mainView'); if(!main) return;
+  main.querySelectorAll('.tableWrap').forEach(w=>{
+    const prev = w.previousElementSibling;
+    if(prev && prev.classList && prev.classList.contains('imgShareBar')) return;
+    const rows = w.querySelectorAll('tbody tr, tfoot tr'); if(!w.querySelector('table') || rows.length<2) return;
+    const bar = document.createElement('div'); bar.className='imgShareBar'; bar.setAttribute('data-nopdf','1');
+    bar.innerHTML = '<button class="btn btn-ghost btn-sm" onclick="shareTableImage(this)">📷 مشاركة كصورة</button>';
+    w.parentNode.insertBefore(bar, w);
+  });
+}
+function injectPdfButton(){
+  const main = document.getElementById('mainView'); if(!main || main.querySelector('[data-pdfbtn]')) return;
+  if(['addvisit','teamchat','athkar','users','definitions','announcements'].includes(currentView)) return;
+  const ph = main.querySelector('.pageHead'); if(!ph) return;
+  const b = document.createElement('button'); b.className='btn btn-ghost btn-sm'; b.setAttribute('data-pdfbtn','1'); b.setAttribute('data-nopdf','1'); b.title='حفظ الصفحة PDF / طباعة'; b.textContent='📄 PDF'; b.onclick = printCurrentView;
+  ph.appendChild(b);
+}
+/* ---------- تصدير إكسيل ونماذج فاضية ---------- */
+async function xlsxDownload(fname, sheet, head, rows){
+  await loadXLSX();
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+  ws['!cols'] = head.map(()=>({wch:18}));
+  const wb = XLSX.utils.book_new(); wb.Workbook = {Views:[{RTL:true}]};
+  XLSX.utils.book_append_sheet(wb, ws, sheet);
+  XLSX.writeFile(wb, fname);
+}
+function impExpBtns(kind){
+  return `<button class="btn btn-ghost btn-sm" onclick="impExport('${kind}')">⬇ تصدير</button><button class="btn btn-ghost btn-sm" onclick="impTemplate('${kind}')">📄 نموذج فاضي</button>`;
+}
+function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
+function impExport(kind){
+  const d = todayISO();
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية'], INVENTORY.map(x=>[x.itemName,x.company,x.publicPrice,x.pharmacyDiscount,x.quantity]));
+  if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemName,x.company,x.qty,x.bonusQty]));
+  if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), visibleClaims().map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
+  if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
+  if(kind==='citysales'){ const dates=[...new Set(visibleCitySales().map(c=>c.date))].sort(), last=dates[dates.length-1]; return xlsxDownload('city-sales-'+(last||d)+'.xlsx','cities',['المدينة','صباحي','عملاء صباحي','مسائي','عملاء مسائي','صافي المبيعات','عملاء نشطين','هدف المبيعات','هدف العملاء'], visibleCitySales().filter(c=>c.date===last).map(c=>[c.city,c.amSales||0,c.amCustomers||0,c.pmSales||0,c.pmCustomers||0,c.netSales||0,c.customersActive||0,c.salesTarget||0,c.customerTarget||0])); }
+}
+function impTemplate(kind){
+  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية'],[['اسم الصنف','اسم الشركة',100,10,50]]);
+  if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'],[['اسم الصنف','اسم الشركة',10,1]]);
+  if(kind==='claims') return xlsxDownload('claims-template.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع','14-11 ← 13-12'],[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر',0]]);
+  if(kind==='custsales') return xlsxDownload('customer-sales-template.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS),[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر'].concat(MONTH_LABELS.map(()=>0))]);
+}
 function printGenericReport(title, subtitle, sectionsHTML){
+  document.getElementById('printArea').classList.remove('pg');
   document.getElementById('printArea').innerHTML = `
     <div class="printHeader">
       <div class="printLogo"><span class="logoZ">Z</span>⚡</div>
@@ -11639,7 +11804,9 @@ function viewCoverageReport(){
    📊 مقارنة المدن سنوياً: المبيعات + عدد العملاء المتعاملين فعلياً (عميل مبيعاته في الشهر > 0)
    المصدر: "مبيعات العملاء" (ملف السنة بالشهور)
    ========================================================================== */
-let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10};
+let T27 = {};
+let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10, t27:0};
+try{ const _t = Number(localStorage.getItem('cityTgt27')); if(_t>0) cityCmpState.t27 = _t; }catch(e){}
 try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){}   // screen: months | summary   // mode: both | sales | cust
 const MONTH_SHORT = ['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'];
 function fmtK(n){
@@ -11661,6 +11828,7 @@ function cityYearData(year){
   return [...map.values()].map(m=>({...m, total:m.sales.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total);
 }
 function setCityCmp(key, val){ cityCmpState[key] = val;
+  if(key==='t27'){ try{ localStorage.setItem('cityTgt27', String(val||0)); }catch(e){} }
   if(['sPct','sRound','cPct','cRound'].includes(key)){ try{ localStorage.setItem('cityTgtCfg', JSON.stringify({sPct:cityCmpState.sPct,sRound:cityCmpState.sRound,cPct:cityCmpState.cPct,cRound:cityCmpState.cRound})); }catch(e){} } renderView(); setTimeout(drawCityCompareCharts, 40); }
 const MONTH_FULL = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function bestMonthsHTML(year, data){
@@ -11777,12 +11945,14 @@ function viewCityYearCompare(){
         <label>المبيعات % <input type="number" min="1" max="500" step="1" value="${cityCmpState.sPct}" style="width:62px;" onchange="setCityCmp('sPct', Number(this.value)||70)"></label>
         <label>تقريب المبيعات <input type="number" min="1" step="1" value="${cityCmpState.sRound}" style="width:90px;" onchange="setCityCmp('sRound', Number(this.value)||1000)"></label>
         <label>العملاء % <input type="number" min="1" max="500" step="1" value="${cityCmpState.cPct}" style="width:62px;" onchange="setCityCmp('cPct', Number(this.value)||80)"></label>
-        <label>تقريب العملاء <input type="number" min="1" step="1" value="${cityCmpState.cRound}" style="width:70px;" onchange="setCityCmp('cRound', Number(this.value)||10)"></label></div>
-      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th></tr></thead>
-        <tbody>${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
-          return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td></tr>`; }).join('')}
-        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td></tr></tbody></table></div>
-      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). إجمالي الهدف = مجموع أهداف المدن. الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
+        <label>تقريب العملاء <input type="number" min="1" step="1" value="${cityCmpState.cRound}" style="width:70px;" onchange="setCityCmp('cRound', Number(this.value)||10)"></label>
+        <label style="font-weight:800;color:var(--teal-dark);">🎯 إجمالي هدف 2027 الشهري <input type="number" min="0" step="1000" placeholder="مثلاً 22000000" value="${cityCmpState.t27||''}" style="width:130px;" onchange="setCityCmp('t27', Math.max(0,Number(this.value)||0))"></label></div>
+      <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th><th style="${tdc};color:var(--teal-dark);">🎯 هدف 2027<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th></tr></thead>
+        <tbody>${(()=>{ T27 = {}; const exp = d=>d.total>0?tgtAvg(d.total/monthsDiv):0, sum = data.reduce((a,d)=>a+exp(d),0); data.forEach(d=>{ const sh = sum>0 ? exp(d)/sum : 0; T27[d.city] = {sh, v: Math.round(sh*(cityCmpState.t27||0))}; }); return ''; })()}${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
+          const t27 = T27[d.city], c27 = cityCmpState.t27>0 && t27 ? `<b>${t27.v.toLocaleString('en-US')}</b><div style="font-size:10px;color:var(--gray-500);">${(t27.sh*100).toFixed(1)}% · سنوي ${(t27.v*12).toLocaleString('en-US')}</div>` : '<span class="smallMuted">اكتب الإجمالي فوق</span>';
+          return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td><td style="${tdc}color:var(--teal-dark);">${c27}</td></tr>`; }).join('')}
+        <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td><td style="${tdc}">${cityCmpState.t27>0 ? (()=>{ const s = data.reduce((a,d)=>a+(T27[d.city]?T27[d.city].v:0),0); return s.toLocaleString('en-US'); })() : '-'}</td></tr></tbody></table></div>
+      <div class="smallMuted" style="margin-top:6px;">المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30). إجمالي الهدف = مجموع أهداف المدن. هدف 2027 (شهري) = نسبة المدينة من إجمالي الهدف المتوقع × الإجمالي الشهري اللي كتبته فوق، والسنوي = × 12. الهدف المتوقع: مبيعات/شهر = ${cityCmpState.sPct}% من الهدف (مقرب لأقرب ${cityCmpState.sRound.toLocaleString('en-US')})، وعملاء/شهر = ${cityCmpState.cPct}% من الهدف (مقرب لأقرب ${cityCmpState.cRound}).</div>`
       : `<div class="tableWrap"><table><thead><tr><th>المدينة</th>${MONTH_SHORT.map(m=>`<th style="text-align:center;padding:8px 3px;font-size:11px;">${m}</th>`).join('')}<th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th></tr></thead>
         <tbody>${rowsM}${totalRowM}</tbody></table></div>
       <div class="smallMuted" style="margin-top:6px;">العميل المتعامل في شهر = مبيعاته في الشهر دي أكبر من صفر. الأرقام بالمختصر (K = ألف، M = مليون)، وتدرّج اللون بيوضح الأعلى في كل مدينة. المتوسط الشهري = إجمالي السنة ÷ ${monthsTxt} شهر (شهور كاملة + يوم النهاردة ÷ 30).</div>`}
@@ -11900,10 +12070,7 @@ function viewSalesAnalytics(){
   const canEdit = CURRENT_USER.role==='admin';
   const list = saData();
   const importControls = canEdit ? `
-    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-      ⬆ استيراد/تحديث ملف اكسيل
-      <input type="file" accept=".xlsx,.xls" onchange="handleSalesAnalyticsExcelImport(this.files[0])" style="display:none;">
-    </label>` : '';
+    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '';
 
   const tabs = tabs2HTML(saGroups(), salesAnalyticsTab, 'setSATab', true);
 
@@ -12196,7 +12363,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.43): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.69): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
@@ -12228,12 +12395,12 @@ service cloud.firestore {
     function myKey() { return get(/databases/$(database)/documents/customerPortal/$(request.auth.uid)).data.code; }
 
     // ===== نطاق المدن: المندوب (من مستند reps) والتلي سيلز (من مستند users) =====
-    // قايمة فاضية = كل المدن (نفس سلوك التطبيق). لو عايز تمنع المندوب من غير مدن، غيّر الشرط size() == 0 إلى false.
+    // قايمة فاضية = مفيش وصول للمندوب/التلي سيلز (الأدمن والمدير يشوفوا الكل). لازم تتعبى مدن كل مندوب.
     function myCities() {
       return isRep() ? get(/databases/$(database)/documents/reps/$(myRepId())).data.get('cities', [])
            : (myRole() == 'telesales' ? myProfile().get('cities', []) : []);
     }
-    function inMyCities(city) { return isAdminOrManager() || myCities().size() == 0 || city in myCities(); }
+    function inMyCities(city) { return isAdminOrManager() || (myCities().size() > 0 && city in myCities()); }
     function sameCity() { return isStaff() && inMyCities(resource.data.get('city', '')); }
 
     // ===== المستخدمون: كل واحد يقرا مستنده، والإدارة تقرا الكل =====
@@ -12259,7 +12426,14 @@ service cloud.firestore {
     // ===== محادثة الفريق =====
     match /teamChat/{id} {
       allow read: if isStaff();
-      allow create: if isStaff() && request.resource.data.senderUsername == myUsername();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['text','senderUsername','senderName','senderRole','timestamp'])
+        && request.resource.data.keys().hasAll(['text','senderUsername','senderRole','timestamp'])
+        && request.resource.data.senderUsername == myUsername()
+        && request.resource.data.senderRole == myRole()
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && (!('senderName' in request.resource.data) || (request.resource.data.senderName is string && request.resource.data.senderName.size() <= 100));
       allow delete: if isAdminOrManager() || (isStaff() && resource.data.senderUsername == myUsername());
       allow update: if false;
     }
@@ -12307,6 +12481,7 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.type in ['return','complaint','other']
         && request.resource.data.createdBy == myUsername()
+        && (!isRep() || request.resource.data.get('repId', '') == myRepId())   // المندوب يسجّل باسمه بس
         && request.resource.data.createdAt == request.time
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600))
         && (!('item' in request.resource.data) || (request.resource.data.item is string && request.resource.data.item.size() <= 200));
@@ -12340,6 +12515,7 @@ service cloud.firestore {
       allow read: if isAdminOrManager() || (isStaff() && resource.data.createdBy == myUsername());
       allow create: if isStaff()
         && request.resource.data.createdBy == myUsername()
+        && (!isRep() || request.resource.data.get('repId', '') == myRepId())   // المندوب يسجّل باسمه بس
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly(['createdBy','repId','repName','type','text','status','createdAt','customerCode','customerName','city'])
@@ -12354,15 +12530,21 @@ service cloud.firestore {
     match /suggestedOrders/{id} {
       // المندوب يقرا طلبياته هو بس (الاستعلام لازم يحتوي where repUsername == ...)
       allow read: if isAdminOrManager() || (isStaff() && resource.data.get('repUsername', '') == myUsername());
-      allow create: if isStaff() && request.resource.data.repUsername == myUsername();
+      allow create: if isStaff() && request.resource.data.repUsername == myUsername()
+        && request.resource.data.keys().hasOnly(['repId','repUsername','repName','customerCode','customerName','city','items','note','status','createdAt'])
+        && request.resource.data.keys().hasAll(['repUsername','customerCode','items','status','createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && (!isRep() || request.resource.data.get('repId', null) == myRepId())
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 300
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600));
       allow update, delete: if isAdminOrManager();
     }
 
     // ===== بيانات العملاء اللي بيسجلها المناديب =====
+    // بيانات العملاء القديمة (الصفحة اتشالت من التطبيق): للأدمن بس قراءة وكتابة
     match /customerData/{id} {
-      allow read: if isStaff();
-      allow create, update: if isStaff() && request.resource.data.updatedBy == myUsername();
-      allow delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
     // ===== سجل التعديلات: إضافة فقط، بشكل ثابت، وبهوية المستخدم الحقيقية (مينفعش يتزوّر) =====
