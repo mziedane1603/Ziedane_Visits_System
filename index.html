@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.71)</title>
+<title>Ziedane CRM (v3.73)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.71';
+const APP_VERSION = '3.73';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -4910,7 +4910,7 @@ let invTab = 'list', invAn = {hideEst:false, company:''};
 function invSlowDays(){ let n = 60; try{ n = Number(localStorage.getItem('crmSlowDays'))||60; }catch(e){} return n; }
 function setInvSlowDays(n){ try{ localStorage.setItem('crmSlowDays', String(n)); }catch(e){} renderView(); }
 const isSlowItem = (i, n)=>(Number(i.quantity)||0)>0 && invDaysSince(invLastSell(i)) >= (n||invSlowDays());
-const invValue = i=>(Number(i.quantity)||0)*(Number(i.publicPrice)||0);
+const invValue = i=>Number(i.value)>0 ? Number(i.value) : (Number(i.quantity)||0)*(Number(i.publicPrice)||0);
 function invInsights(){
   const n = invSlowDays(), st = invStockStats();
   let all = INVENTORY.filter(i=>(Number(i.quantity)||0)>0);
@@ -4954,8 +4954,6 @@ function viewInventoryAnalysis(){
   const hotRows = I.hot.slice(0,30).map(i=>`<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${tiers(i)}</td><td>${invDateCell(i,'sale')}</td></tr>`).join('');
   const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
   const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')} <span class="smallMuted">(${sd} يوم)</span></td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
-  const byCo = {}; I.slow.forEach(i=>{ const c = i.company||'بدون شركة'; (byCo[c] = byCo[c]||{n:0,v:0}); byCo[c].n++; byCo[c].v += invValue(i); });
-  const coRows = Object.entries(byCo).sort((a,b)=>b[1].v-a[1].v).slice(0,10).map(([c,x])=>`<tr><td><b>${escapeHTML(c)}</b></td><td>${x.n}</td><td>${fm(x.v)}</td><td>${I.slowVal?Math.round(x.v/I.slowVal*100):0}%</td></tr>`).join('');
   return `<div class="pageHead"><div><h2>تحليل المخزون</h2><div class="desc">الأصناف الأكتر مخزوناً، والبونص اللي قرب يخلص، وبطيئة الحركة</div></div>
       ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">⬇ تصدير البطيء إكسيل</button>` : ''}</div>
     ${invTabsHTML()}
@@ -4966,10 +4964,40 @@ function viewInventoryAnalysis(){
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
       <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (سعر الجمهور)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
       ${I.est ? `<div class="smallMuted" style="margin-top:8px;">* ${I.est} صنف ملهمش تاريخ بيع مسجل في الملف، فبيتحسبوا من ${invDateTxt(INV_DEFAULT_DATE)}. ارفع شيت المخزون بعمود آخر بيع عشان الأرقام تبقى دقيقة.</div>` : ''}</div>
+    ${invGroupCardHTML()}
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','القيمة','آخر بيع'], topRows)}</div>
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
-    ${coRows ? `<div class="card"><h3 class="hkH">🏭 البطيء حسب الشركة</h3>${tbl(['الشركة','عدد الأصناف','قيمة البطيء','النسبة'], coRows)}</div>` : ''}`;
+`;
+}
+function invGroupRows(by){
+  const n = invSlowDays(), st = invStockStats(), pool = INVENTORY.filter(i=>(Number(i.quantity)||0)>0), G = {};
+  pool.forEach(i=>{
+    const k = by==='company' ? (i.company||'بدون شركة') : (i.paymentStatus||'غير محدد'), g = G[k] = G[k] || {k, n:0, qty:0, val:0, slowN:0, slowVal:0, hot:0, last:''};
+    g.n++; g.qty += Number(i.quantity)||0; g.val += invValue(i);
+    if(isSlowItem(i,n) && !(invAn.hideEst && invEstSell(i))){ g.slowN++; g.slowVal += invValue(i); }
+    if(isHotItem(i,st)) g.hot++;
+    if(!invEstSell(i) && invLastSell(i)>g.last) g.last = invLastSell(i);
+  });
+  return Object.values(G).sort((a,b)=>b.val-a.val);
+}
+function setInvBy(k){ invAn.by = k; renderView(); }
+function invGroupCardHTML(){
+  const by = invAn.by || 'company', rows = invGroupRows(by), fm = n=>Math.round(Number(n)).toLocaleString('en-US'), isAdmin = CURRENT_USER.role==='admin';
+  const tv = rows.reduce((s,r)=>s+r.val,0), tq = rows.reduce((s,r)=>s+r.qty,0), tn = rows.reduce((s,r)=>s+r.n,0), ts = rows.reduce((s,r)=>s+r.slowN,0), tsv = rows.reduce((s,r)=>s+r.slowVal,0), th = rows.reduce((s,r)=>s+r.hot,0);
+  const noPay = by==='pay' && rows.length===1 && rows[0].k==='غير محدد';
+  const body = noPay ? `<div class="smallMuted" style="padding:10px 2px;">الشيت اللي اترفع مفيهوش عمود <b>حالة الدفع</b>. أضف عمود بالاسم ده (نقدي / أجل...) في شيت المخزون وارفعه تاني، وهيتقسم التقرير بيه.</div>` :
+   `<div class="tableWrap"><table><thead><tr><th>${by==='company'?'الشركة':'حالة الدفع'}</th><th>أصناف</th><th>الكمية</th><th>القيمة</th><th>% من القيمة</th><th>🐢 بطيء</th><th>قيمة البطيء</th><th>⚡ بونص قرب يخلص</th><th>آخر بيع</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><b>${escapeHTML(r.k)}</b></td><td>${r.n}</td><td>${fm(r.qty)}</td><td>${fm(r.val)}</td><td>${tv?(r.val/tv*100).toFixed(1):0}%</td><td>${r.slowN}${r.n?` <span class="smallMuted">(${Math.round(r.slowN/r.n*100)}%)</span>`:''}</td><td>${fm(r.slowVal)}</td><td>${r.hot||'-'}</td><td>${r.last?invDateTxt(r.last):'-'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>الإجمالي</b></td><td><b>${tn}</b></td><td><b>${fm(tq)}</b></td><td><b>${fm(tv)}</b></td><td>100%</td><td><b>${ts}</b></td><td><b>${fm(tsv)}</b></td><td><b>${th||'-'}</b></td><td></td></tr></tfoot></table></div>`;
+  return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">📑 تقرير المخزون</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><div class="segRow" style="margin:0;"><button class="seg ${by==='company'?'on':''}" onclick="setInvBy('company')">🏭 حسب الشركة</button><button class="seg ${by==='pay'?'on':''}" onclick="setInvBy('pay')">💳 حسب حالة الدفع</button></div>
+    ${isAdmin&&!noPay?`<button class="btn btn-outline btn-sm" onclick="exportInvGroup()">⬇ تصدير</button>`:''}</div></div>${body}</div>`;
+}
+function exportInvGroup(){
+  if(CURRENT_USER.role!=='admin') return;
+  const by = invAn.by||'company', rows = invGroupRows(by);
+  xlsxDownload('inventory-by-'+by+'-'+todayISO()+'.xlsx','report',[by==='company'?'الشركة':'حالة الدفع','أصناف','الكمية','القيمة','بطيء','قيمة البطيء','بونص قرب يخلص','آخر بيع'], rows.map(r=>[r.k,r.n,r.qty,Math.round(r.val),r.slowN,Math.round(r.slowVal),r.hot,r.last||'']));
 }
 function exportSlowInventory(){
   if(CURRENT_USER.role!=='admin') return;
@@ -5701,15 +5729,21 @@ async function handleInventoryExcelImport(file){
   if(!file) return;
   try{
     toast('جاري قراءة ملف المخزون...','warn');
-    const rawRows = await parseExcelRows(file);
-    const rows = rawRows.filter(r=>r && r[0] && !isTotalRowLabel(r[0])).map(r=>({
-      itemName: String(r[0]??'').trim(),
-      company: String(r[1]??'').trim(),
-      publicPrice: parseNum(r[2])||0,
-      pharmacyDiscount: parseNum(r[3])||0,
-      quantity: parseNum(r[4])||0,
-      lastPurchase: parseXlDate(r[5]) || INV_DEFAULT_DATE,
-      lastSale: parseXlDate(r[6]) || INV_DEFAULT_DATE
+    const sh = await parseExcelSheet(file), hd = sh.head;
+    const ci = {name:colIdx(hd,['الصنف','اسم الصنف'],0), co:colIdx(hd,['الشركه'],1), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['الجمهور','سعر'],2),
+      disc:colIdx(hd,['خصم'],3), val:colIdx(hd,['القيمه'],-1), qty:colIdx(hd,['الكميه','كميه'],4), buy:colIdx(hd,['شراء'],5), sell:colIdx(hd,['بيع'],6)};
+    const hasHeads = hd.some(x=>normHead(x).includes('الصنف'));
+    const g = (r,k)=>ci[k]>=0 ? r[ci[k]] : '';
+    const rows = sh.rows.filter(r=>r && r[ci.name] && !isTotalRowLabel(r[ci.name])).map(r=>({
+      itemName: String(g(r,'name')??'').trim(),
+      company: String(g(r,'co')??'').trim(),
+      ...(hasHeads && ci.pay>=0 && String(g(r,'pay')).trim() ? {paymentStatus: String(g(r,'pay')).trim()} : {}),
+      publicPrice: parseNum(g(r,'price'))||0,
+      pharmacyDiscount: parseNum(g(r,'disc'))||0,
+      quantity: parseNum(g(r,'qty'))||0,
+      ...(ci.val>=0 && parseNum(g(r,'val'))>0 ? {value: parseNum(g(r,'val'))} : {}),
+      lastPurchase: parseXlDate(g(r,'buy')) || INV_DEFAULT_DATE,
+      lastSale: parseXlDate(g(r,'sell')) || INV_DEFAULT_DATE
     }));
     const noDates = rows.filter(r=>r.lastSale===INV_DEFAULT_DATE).length;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
@@ -6449,6 +6483,23 @@ function loadXLSX(){
   });
   return _xlsxP;
 }
+async function parseExcelSheet(file){
+  await loadXLSX();
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = e=>{
+      try{
+        const wb = XLSX.read(e.target.result, {type:'array'});
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
+        resolve({head: (rows[0]||[]).map(x=>String(x||'')), rows: rows.slice(1)});
+      }catch(err){ reject(err); }
+    };
+    reader.onerror = reject; reader.readAsArrayBuffer(file);
+  });
+}
+const normHead = s=>String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+// بيدوّر على العمود باسمه (أول عنوان فيه أي كلمة من القايمة)، ولو ملقاهوش بيرجع للترتيب القديم
+function colIdx(head, words, fallback){ const H = head.map(normHead); for(const w of words){ const i = H.findIndex(x=>x.includes(w)); if(i>=0) return i; } return fallback; }
 async function parseExcelRows(file){
   await loadXLSX();
   return new Promise((resolve,reject)=>{
@@ -11472,7 +11523,7 @@ function impExpBtns(kind){
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
   const d = todayISO();
-  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','آخر شراء','آخر بيع'], INVENTORY.map(x=>[x.itemName,x.company,x.publicPrice,x.pharmacyDiscount,x.quantity,invLastBuy(x),invLastSell(x)]));
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','القيمة','آخر بيع','آخر شراء'], INVENTORY.map(x=>[x.itemName,x.company,x.paymentStatus||'',x.publicPrice,x.pharmacyDiscount,x.quantity,x.value||'',invLastSell(x),invLastBuy(x)]));
   if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemName,x.company,x.qty,x.bonusQty]));
   if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), visibleClaims().map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
@@ -12474,7 +12525,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.71): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.73): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
