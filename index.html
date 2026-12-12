@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.70)</title>
+<title>Ziedane CRM (v3.71)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.70';
+const APP_VERSION = '3.71';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -4865,16 +4865,18 @@ function inventoryFilteredList(){
   if(inventoryFilters.bonusOnly) list = list.filter(i=>bonusTiersFor(i.itemName, i.company).length>0);
   if(invView.lowOnly){ const st = invStockStats(); list = list.filter(i=>invLevel(Number(i.quantity)||0, st)!=='ok'); }
   if(invView.hot){ const st = invStockStats(); list = list.filter(i=>isHotItem(i, st)); }
+  if(invView.slow) list = list.filter(i=>isSlowItem(i));
   const nm = (a,b)=>(a.itemName||'').localeCompare(b.itemName||'','ar'), qn = i=>Number(i.quantity)||0;
   const by = {name:nm, qtyDesc:(a,b)=>qn(b)-qn(a)||nm(a,b), qtyAsc:(a,b)=>qn(a)-qn(b)||nm(a,b), price:(a,b)=>(Number(b.publicPrice)||0)-(Number(a.publicPrice)||0)||nm(a,b),
-    bonus:(a,b)=>(bonusTiersFor(b.itemName,b.company).length-bonusTiersFor(a.itemName,a.company).length)||nm(a,b)}[invView.sort] || nm;
+    bonus:(a,b)=>(bonusTiersFor(b.itemName,b.company).length-bonusTiersFor(a.itemName,a.company).length)||nm(a,b),
+    lastSale:(a,b)=>String(invLastSell(a)).localeCompare(String(invLastSell(b)))||(qn(b)-qn(a))}[invView.sort] || nm;
   if(rel && invView.sort==='name') return list.slice().sort((a,b)=>(rel.get(a)-rel.get(b)) || nm(a,b));   // لما بتبحث: الأقرب للي كتبته الأول
   return list.slice().sort(by);
 }
 function invLoadView(){
   let s = {}; try{ s = JSON.parse(localStorage.getItem('crmInvView')||'{}'); }catch(e){}
   const w = window.innerWidth;   // الافتراضي حسب حجم الشاشة، وبعدها اختيار المستخدم هو اللي بيتحفظ
-  return {sort:'name', lowOnly:false, hot:false, mode:s.mode || (w<420 ? 'list' : w<900 ? 'cards' : 'table'), size:s.size || 'm', comfort:!!s.comfort};
+  return {sort:'name', lowOnly:false, hot:false, slow:false, mode:s.mode || (w<420 ? 'list' : w<900 ? 'cards' : 'table'), size:s.size || 'm', comfort:!!s.comfort};
 }
 function invSaveView(){ try{ localStorage.setItem('crmInvView', JSON.stringify({mode:invView.mode, size:invView.size, comfort:invView.comfort})); }catch(e){} }
 let invView = invLoadView();
@@ -4884,6 +4886,103 @@ function invStockStats(){
   return {maxQ:Math.max(maxQ,1), lowAt:Math.max(INTEL_CFG.lowStockMin, Math.round(maxQ*0.1))};
 }
 const invLevel = (qty, st)=> qty<=0 ? 'out' : qty<=st.lowAt ? 'low' : 'ok';
+/* ---------- تحليل المخزون: آخر شراء / آخر بيع ---------- */
+const INV_DEFAULT_DATE = '2026-01-01';   // الصنف اللي ملوش تاريخ شراء/بيع بيتحسب من أول 2026
+function parseXlDate(v){
+  if(v===null||v===undefined||v==='') return '';
+  const iso = (y,m,d)=>{ y=+y; m=+m; d=+d; if(y<100) y+=2000; if(y<2000||y>2100||m<1||m>12||d<1||d>31) return ''; return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); };
+  if(typeof v==='number'){ if(v>30000 && v<80000){ const dt = new Date(Math.round((v-25569)*864e5)); return iso(dt.getUTCFullYear(), dt.getUTCMonth()+1, dt.getUTCDate()); } return ''; }
+  if(v instanceof Date && !isNaN(v)) return iso(v.getFullYear(), v.getMonth()+1, v.getDate());
+  let s = String(v).trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+  let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/); if(m) return iso(m[1],m[2],m[3]);
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/); if(m) return iso(m[3],m[2],m[1]);
+  return '';
+}
+const invLastBuy = i=>i.lastPurchase || INV_DEFAULT_DATE;
+const invLastSell = i=>i.lastSale || INV_DEFAULT_DATE;
+const invEstBuy = i=>!i.lastPurchase || i.lastPurchase===INV_DEFAULT_DATE;
+const invEstSell = i=>!i.lastSale || i.lastSale===INV_DEFAULT_DATE;
+function invDaysSince(iso){ const d = new Date(iso+'T00:00:00'); return isNaN(d) ? 0 : Math.max(0, Math.floor((Date.now()-d.getTime())/864e5)); }
+function invDateTxt(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'/'+m[2]+'/'+m[1] : '-'; }
+function invDateCell(i,f){ const est = f==='sale' ? invEstSell(i) : invEstBuy(i), iso = f==='sale' ? invLastSell(i) : invLastBuy(i);
+  return `<span ${est?'class="smallMuted" title="مفيش تاريخ مسجل: محسوب من أول 2026"':''}>${invDateTxt(iso)}${est?' *':''}</span>`; }
+let invTab = 'list', invAn = {hideEst:false, company:''};
+function invSlowDays(){ let n = 60; try{ n = Number(localStorage.getItem('crmSlowDays'))||60; }catch(e){} return n; }
+function setInvSlowDays(n){ try{ localStorage.setItem('crmSlowDays', String(n)); }catch(e){} renderView(); }
+const isSlowItem = (i, n)=>(Number(i.quantity)||0)>0 && invDaysSince(invLastSell(i)) >= (n||invSlowDays());
+const invValue = i=>(Number(i.quantity)||0)*(Number(i.publicPrice)||0);
+function invInsights(){
+  const n = invSlowDays(), st = invStockStats();
+  let all = INVENTORY.filter(i=>(Number(i.quantity)||0)>0);
+  if(invAn.company) all = all.filter(i=>i.company===invAn.company);
+  const slowPool = invAn.hideEst ? all.filter(i=>!invEstSell(i)) : all;
+  const slow = slowPool.filter(i=>isSlowItem(i,n)).sort((a,b)=>invValue(b)-invValue(a));
+  const hot = all.filter(i=>isHotItem(i,st)).sort((a,b)=>(Number(a.quantity)||0)-(Number(b.quantity)||0));
+  const top = all.slice().sort((a,b)=>(Number(b.quantity)||0)-(Number(a.quantity)||0));
+  return {n, st, all, slow, hot, top, totalQty: all.reduce((s,i)=>s+(Number(i.quantity)||0),0), totalVal: all.reduce((s,i)=>s+invValue(i),0),
+    slowVal: slow.reduce((s,i)=>s+invValue(i),0), est: all.filter(invEstSell).length};
+}
+function openInventorySlow(){ invTab='list'; invView.slow = true; invView.hot = false; invView.lowOnly = false; invView.sort = 'lastSale'; inventoryFilters.q=''; inventoryFilters.company=''; inventoryFilters.bonusOnly=false; if(currentView==='inventory') renderView(); else goTo('inventory'); }
+function openInventoryTop(){ invTab='list'; invView.slow = false; invView.hot = false; invView.lowOnly = false; invView.sort = 'qtyDesc'; inventoryFilters.q=''; inventoryFilters.company=''; inventoryFilters.bonusOnly=false; if(currentView==='inventory') renderView(); else goTo('inventory'); }
+function setInvSlow(v){ invView.slow = v; if(v){ invView.sort='lastSale'; invView.hot=false; invView.lowOnly=false; } renderView(); }
+function setInvTab(k){ invTab = k; renderView(); }
+function invTabsHTML(){
+  if(isSimpleUser()) return '';
+  return `<div class="segRow" style="margin:0 0 12px;"><button class="seg ${invTab==='list'?'on':''}" onclick="setInvTab('list')">📦 المخزون</button><button class="seg ${invTab==='analysis'?'on':''}" onclick="setInvTab('analysis')">📊 تحليل المخزون</button></div>`;
+}
+function invMiniRows(arr, kind, max){
+  const fm = n=>Number(n).toLocaleString('en-US');
+  return arr.slice(0,max).map(i=>{ const q = Number(i.quantity)||0, tiers = bonusTiersFor(i.itemName,i.company).slice(0,2).map(t=>`🎁 ${t.qty}+${t.bonusQty}`).join(' ');
+    const sd = invDaysSince(invLastSell(i));
+    return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span>
+      <div class="s">${fm(q)} متاح${kind==='slow'?` · آخر بيع من ${sd} يوم${invEstSell(i)?' (تقديري)':''}`:''}${kind==='hot'&&tiers?' · '+tiers:''}${kind==='top'&&sd>=invSlowDays()?` · ⚠️ آخر بيع من ${sd} يوم`:''}</div></div>`; }).join('');
+}
+// تنبيهات المندوب: 3 قوايم مختصرة فوق صفحة المخزون
+function invAlertsCardHTML(){
+  if(!isSimpleUser() || !INVENTORY.length) return '';
+  const I = invInsights(), sec = (ic,t,arr,kind,btn)=>arr.length ? `<details class="hkDet" style="margin-top:6px;"><summary>${ic} ${t} <span class="hkBadge">${arr.length}</span></summary>${invMiniRows(arr,kind,6)}<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="${btn}">عرض الكل ‹</button></details>` : '';
+  const body = sec('⚡','بونص وقرب يخلص - الحق',I.hot,'hot','openInventoryHot()') + sec('📦','أكتر الأصناف مخزوناً',I.top.slice(0,10),'top','openInventoryTop()') + sec('🐢',`بطيئة الحركة (${I.n} يوم+ من غير بيع) - ركّز عليها`,I.slow,'slow','openInventorySlow()');
+  return body ? `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:4px;"><h2 style="font-size:15px;">🔔 تنبيهات المخزون</h2></div>${body}</div>` : '';
+}
+function viewInventoryAnalysis(){
+  const isAdmin = CURRENT_USER.role==='admin', I = invInsights(), fm = n=>Math.round(Number(n)).toLocaleString('en-US');
+  const companies = [...new Set(INVENTORY.map(i=>i.company).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const k = (v,l,cls)=>`<div class="${cls||''}"><b>${v}</b><span>${l}</span></div>`;
+  const tiers = i=>bonusTiersFor(i.itemName,i.company).slice(0,3).map(t=>`<span class="invTier">🎁 ${t.qty} + ${t.bonusQty}</span>`).join('');
+  const tbl = (head, rows)=>`<div class="tableWrap"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}"><span class="smallMuted">مفيش أصناف</span></td></tr>`}</tbody></table></div>`;
+  const nm = i=>`<td><b>${escapeHTML(i.itemName||'')}</b></td><td>${escapeHTML(i.company||'')}</td>`;
+  const hotRows = I.hot.slice(0,30).map(i=>`<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${tiers(i)}</td><td>${invDateCell(i,'sale')}</td></tr>`).join('');
+  const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
+  const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')} <span class="smallMuted">(${sd} يوم)</span></td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
+  const byCo = {}; I.slow.forEach(i=>{ const c = i.company||'بدون شركة'; (byCo[c] = byCo[c]||{n:0,v:0}); byCo[c].n++; byCo[c].v += invValue(i); });
+  const coRows = Object.entries(byCo).sort((a,b)=>b[1].v-a[1].v).slice(0,10).map(([c,x])=>`<tr><td><b>${escapeHTML(c)}</b></td><td>${x.n}</td><td>${fm(x.v)}</td><td>${I.slowVal?Math.round(x.v/I.slowVal*100):0}%</td></tr>`).join('');
+  return `<div class="pageHead"><div><h2>تحليل المخزون</h2><div class="desc">الأصناف الأكتر مخزوناً، والبونص اللي قرب يخلص، وبطيئة الحركة</div></div>
+      ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">⬇ تصدير البطيء إكسيل</button>` : ''}</div>
+    ${invTabsHTML()}
+    <div class="card" style="margin-bottom:12px;"><div class="filterBar">
+      <label style="font-size:13px;">بطيء = من غير بيع
+        <select onchange="setInvSlowDays(Number(this.value))">${[30,60,90,120,180].map(d=>`<option value="${d}" ${I.n===d?'selected':''}>${d} يوم</option>`).join('')}</select></label>
+      <select onchange="invAn.company=this.value; renderView();"><option value="">كل الشركات</option>${companies.map(c=>`<option value="${escapeHTML(c)}" ${invAn.company===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
+      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (سعر الجمهور)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
+      ${I.est ? `<div class="smallMuted" style="margin-top:8px;">* ${I.est} صنف ملهمش تاريخ بيع مسجل في الملف، فبيتحسبوا من ${invDateTxt(INV_DEFAULT_DATE)}. ارفع شيت المخزون بعمود آخر بيع عشان الأرقام تبقى دقيقة.</div>` : ''}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','القيمة','آخر بيع'], topRows)}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
+    ${coRows ? `<div class="card"><h3 class="hkH">🏭 البطيء حسب الشركة</h3>${tbl(['الشركة','عدد الأصناف','قيمة البطيء','النسبة'], coRows)}</div>` : ''}`;
+}
+function exportSlowInventory(){
+  if(CURRENT_USER.role!=='admin') return;
+  const I = invInsights();
+  xlsxDownload('slow-inventory-'+todayISO()+'.xlsx','slow',['الصنف','الشركة','الكمية','سعر الجمهور','القيمة','آخر شراء','آخر بيع','أيام من غير بيع'], I.slow.map(i=>[i.itemName,i.company,i.quantity,i.publicPrice,invValue(i),invLastBuy(i),invLastSell(i),invDaysSince(invLastSell(i))]));
+}
+// تنبيهات يومية للمندوب: بطيء الحركة + الأكتر مخزوناً
+function stockInsightTick(){
+  if(!INVENTORY.length || !isSimpleUser()) return;
+  const h = new Date().getHours(), today = todayISO(), I = invInsights();
+  if(h>=8 && h<19 && I.slow.length) pushAlert({key:'slow-'+today, ic:'🐢', title:`${I.slow.length} صنف بطيء الحركة (من غير بيع ${I.n} يوم+)`, body:'ركّز عليهم مع العملاء: '+I.slow.slice(0,3).map(i=>i.itemName).join('، '), go:'openInventorySlow()'});
+  if(h>=8 && h<14 && I.top.length) pushAlert({key:'top-'+today, ic:'📦', title:'أكتر الأصناف مخزوناً النهارده', body:I.top.slice(0,3).map(i=>`${i.itemName} (${Number(i.quantity)||0})`).join('، '), go:'openInventoryTop()'});
+}
 function setInvSort(v){ invView.sort = v; updateInventoryResults(); }
 function setInvLow(v){ invView.lowOnly = v; updateInventoryResults(); }
 const hashSeed = s=>{ let h = 0; for(const c of String(s)) h = (h*31 + c.charCodeAt(0))>>>0; return h; };
@@ -4914,19 +5013,20 @@ function inventoryTableHTML(list){
   const hot = d=>d.hot ? '<span class="invHot">⚡ الحق</span>' : '', price = d=>d.i.publicPrice!=null ? fm(d.i.publicPrice) : '-', nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
   let body;
   if(!rows.length) body = `<div class="emptyState"><div class="ic">📦</div><div class="t">لا توجد أصناف مطابقة</div></div>`;
-  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الصنف</th><th>الشركة</th><th>السعر</th><th>خصم</th><th>المتاح</th><th>البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td><b>${nm(d)}</b> ${hot(d)}</td><td>${escapeHTML(d.i.company||'')}</td><td>${price(d)}</td><td>${d.i.pharmacyDiscount!=null?d.i.pharmacyDiscount+'%':'-'}</td><td><span class="invMini"><i style="width:${d.pct}%"></i></span> <b>${fm(d.qty)}</b></td><td>${tiers(d,9)}</td></tr>`).join('')}</tbody></table></div>`;
+  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الصنف</th><th>الشركة</th><th>السعر</th><th>خصم</th><th>المتاح</th><th>البونص</th><th>آخر شراء</th><th>آخر بيع</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td><b>${nm(d)}</b> ${hot(d)}</td><td>${escapeHTML(d.i.company||'')}</td><td>${price(d)}</td><td>${d.i.pharmacyDiscount!=null?d.i.pharmacyDiscount+'%':'-'}</td><td><span class="invMini"><i style="width:${d.pct}%"></i></span> <b>${fm(d.qty)}</b></td><td>${tiers(d,9)}</td><td>${invDateCell(d.i,'buy')}</td><td>${invDateCell(d.i,'sale')}</td></tr>`).join('')}</tbody></table></div>`;
   else if(isSimpleUser() && invView.mode==='full') body = `<div class="invFull">${rows.map(d=>{
       const pr = Number(d.i.publicPrice), dc = Number(d.i.pharmacyDiscount), net = (pr>0 && dc>0) ? pr*(1-dc/100) : null;
       const f = (l,v)=>`<div class="ifCell"><span>${l}</span><b>${v}</b></div>`;
       return `<div class="invFullItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
         <div class="ifHead"><span class="invName">${nm(d)} ${hot(d)}</span>${co(d)}</div>
-        <div class="ifGrid">${f('السعر', d.i.publicPrice!=null ? fm(pr)+' ج' : '-')}${f('خصم الصيدلي', d.i.pharmacyDiscount!=null ? dc+'%' : '-')}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('المتاح', fm(d.qty))}${f('الحالة', LV[d.lv][1])}</div>
+        <div class="ifGrid">${f('السعر', d.i.publicPrice!=null ? fm(pr)+' ج' : '-')}${f('خصم الصيدلي', d.i.pharmacyDiscount!=null ? dc+'%' : '-')}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('المتاح', fm(d.qty))}${f('الحالة', LV[d.lv][1])}${f('آخر شراء', invDateCell(d.i,'buy'))}${f('آخر بيع', invDateCell(d.i,'sale'))}</div>
         ${d.tiers.length ? `<div class="ifBonus"><span>🎁 البونص:</span> ${tiers(d,50)}</div>` : ''}</div>`; }).join('')}</div>`;
   else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${price(d)}<small>ج</small></span></div><div class="invRowBot">${d.i.pharmacyDiscount!=null&&d.i.pharmacyDiscount!==0?`<span class="invDiscChip">خصم ${d.i.pharmacyDiscount}%</span>`:''}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${fm(d.qty)}</b> ${LV[d.lv][1]}</span>${tiers(d,3)}${co(d)}</div></div>`).join('')}</div>`;
   else body = `<div class="invGrid">${rows.map(d=>`<div class="invItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
       <div class="invTop"><div><div class="invName">${nm(d)} ${hot(d)}</div>${co(d)}</div><div class="invPrice">${price(d)}<small>ج.م</small>${d.i.pharmacyDiscount!=null?`<span class="invDisc">خصم الصيدلي ${d.i.pharmacyDiscount}%</span>`:''}</div></div>
       <div class="invStock"><div class="invBarWrap"><div class="invBar" style="width:${d.pct}%"></div></div><span class="invQty"><b>${fm(d.qty)}</b> ${LV[d.lv][1]}</span></div>
-      ${d.tiers.length?`<div class="invBonus">${tiers(d,9)}</div>`:''}</div>`).join('')}</div>`;
+      ${d.tiers.length?`<div class="invBonus">${tiers(d,9)}</div>`:''}
+      <div class="smallMuted" style="margin-top:6px;font-size:11.5px;">🛒 شراء ${invDateCell(d.i,'buy')} · 💰 بيع ${invDateCell(d.i,'sale')}</div></div>`).join('')}</div>`;
   const qTxt = (inventoryFilters.q||'').trim();
   return `<div class="invRoot sz-${invView.size} mode-${invView.mode} ${invView.comfort?'invComfort':''}">${qTxt ? `<div class="smallMuted" style="margin:2px 2px 8px;">🔎 ${list.length} نتيجة لـ "${escapeHTML(qTxt)}"</div>` : ''}${body}${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:10px;">تم عرض أول 300 صنف من ${list.length} - استخدم البحث أو الفلاتر</div>`:''}</div>`;
 }
@@ -5536,6 +5636,7 @@ async function safeClearCollection(coll, label, data){
 async function clearInventoryData(){ return safeClearCollection('inventory','بيانات المخزون',INVENTORY); }
 async function clearBonusData(){ return safeClearCollection('bonusOffers','عروض البونص',BONUS_OFFERS); }
 function viewInventory(){
+  if(invTab==='analysis' && !isSimpleUser()) return viewInventoryAnalysis();
   const isAdmin = CURRENT_USER.role==='admin';
   const companies = [...new Set(INVENTORY.map(i=>i.company).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const list = inventoryFilteredList();
@@ -5561,8 +5662,11 @@ function viewInventory(){
       <div><h2>المخزون</h2><div class="desc">${INVENTORY.length} صنف · ${bonusCount} صنف عليه بونص حالياً</div></div>
       ${bonusCount ? `<button class="btn btn-primary btn-sm" onclick="shareBonusOffersWhatsApp()">📤 مشاركة عروض البونص</button>` : ''}
     </div>
+    ${invTabsHTML()}
+    ${invAlertsCardHTML()}
     ${isSimpleUser() ? '' : invKpisHTML(bonusCount)}
     ${importSection}
+    ${invView.slow ? `<div class="iAlert amber" style="cursor:default;margin-bottom:10px;"><b>🐢 معروض: الأصناف بطيئة الحركة (من غير بيع ${invSlowDays()} يوم+)</b> <button class="btn btn-ghost btn-sm" onclick="setInvSlow(false)">✖ إلغاء الفلتر</button></div>` : ''}
     <div class="card">
       <div class="filterBar">
         <input id="inventorySearchInput" type="text" placeholder="ابحث باسم الصنف أو الشركة..." value="${escapeHTML(inventoryFilters.q)}" oninput="inventoryFilters.q=this.value; dbnc('updateInventoryResults',updateInventoryResults,120)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" style="min-width:220px;">
@@ -5580,9 +5684,12 @@ function viewInventory(){
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
           <input type="checkbox" ${invView.hot?'checked':''} onchange="setInvHot(this.checked)"> ⚡ بونص ومخزون قرب يخلص
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" ${invView.slow?'checked':''} onchange="setInvSlow(this.checked)"> 🐢 بطيء الحركة
         </label>`}
         <select ${isSimpleUser()?'style="display:none"':''} onchange="setInvSort(this.value)">
-          ${[['name','ترتيب: الاسم'],['qtyDesc','الأكبر مخزوناً'],['qtyAsc','الأقل مخزوناً'],['price','الأعلى سعراً'],['bonus','البونص أولاً']].map(([k,l])=>`<option value="${k}" ${invView.sort===k?'selected':''}>${l}</option>`).join('')}
+          ${[['name','ترتيب: الاسم'],['qtyDesc','الأكبر مخزوناً'],['qtyAsc','الأقل مخزوناً'],['price','الأعلى سعراً'],['bonus','البونص أولاً'],['lastSale','الأقدم بيعاً']].map(([k,l])=>`<option value="${k}" ${invView.sort===k?'selected':''}>${l}</option>`).join('')}
         </select>
       </div>
       ${invViewBarHTML()}
@@ -5600,22 +5707,26 @@ async function handleInventoryExcelImport(file){
       company: String(r[1]??'').trim(),
       publicPrice: parseNum(r[2])||0,
       pharmacyDiscount: parseNum(r[3])||0,
-      quantity: parseNum(r[4])||0
+      quantity: parseNum(r[4])||0,
+      lastPurchase: parseXlDate(r[5]) || INV_DEFAULT_DATE,
+      lastSale: parseXlDate(r[6]) || INV_DEFAULT_DATE
     }));
+    const noDates = rows.filter(r=>r.lastSale===INV_DEFAULT_DATE).length;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    showImportPreview('المخزون', ['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية'],
-      rows.map(r=>[r.itemName,r.company,r.publicPrice,r.pharmacyDiscount,r.quantity]),
+    showImportPreview('المخزون', ['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','آخر شراء','آخر بيع'],
+      rows.map(r=>[r.itemName,r.company,r.publicPrice,r.pharmacyDiscount,r.quantity,invDateTxt(r.lastPurchase),invDateTxt(r.lastSale)]),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
         await replaceCollectionData('inventory', rows);
     autoRefreshTicker();
         logAudit('import','inventory', `استيراد ${rows.length} صنف من ملف ${file.name}`);
         toast('تم تحديث المخزون بنجاح ✔','ok');
+        if(noDates) setTimeout(()=>toast(`${noDates} صنف ملهمش تاريخ بيع، اتحسبوا من أول 2026`,'warn'),1200);
       });
   }catch(e){
     console.error(e);
-    toast('فشل استيراد الملف - تأكد من ترتيب الأعمدة (اسم الصنف، اسم الشركة، سعر الجمهور، خصم الصيدلي، الكمية)','err');
+    toast('فشل استيراد الملف - تأكد من ترتيب الأعمدة (اسم الصنف، اسم الشركة، سعر الجمهور، خصم الصيدلي، الكمية، آخر شراء، آخر بيع)','err');
   }
 }
 async function handleBonusExcelImport(file){
@@ -8724,7 +8835,7 @@ function managerDigestTick(){
   const h = new Date().getHours();
   [['digest-am',10,14],['digest-pm',14,19]].forEach(([key,a,b])=>{ if(h>=a && h<b){ const al = collectAlerts(); if(al.length) pushAlert({key, ic:'🚨', title:`${al.length} تنبيه محتاج متابعة`, body:al.slice(0,2).map(x=>x.t).join(' · '), go:"goTo('dashboard')"}); } });
 }
-function alertTick(){ if(!CURRENT_USER) return; try{ taskTick(); allTasksDoneTick(); repSmartTick(); stockHotTick(); managerDigestTick(); }catch(e){ console.error('alertTick', e); } }
+function alertTick(){ if(!CURRENT_USER) return; try{ taskTick(); allTasksDoneTick(); repSmartTick(); stockHotTick(); stockInsightTick(); managerDigestTick(); }catch(e){ console.error('alertTick', e); } }
 
 function challengeCompeteCardHTML(){
   const today = todayISO(), td = visibleVisits().filter(v=>v.date===today), I = crmIntel(), me = CURRENT_USER.repId;
@@ -10502,7 +10613,7 @@ const IMPORT_CENTER = [
   {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
   {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
   {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
-  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون القديم بالكامل', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
+  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · أعمدة: الصنف، الشركة، السعر، الخصم، الكمية، آخر شراء، آخر بيع', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
   {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
 ];
 function viewImports(){
@@ -11361,14 +11472,14 @@ function impExpBtns(kind){
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
   const d = todayISO();
-  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية'], INVENTORY.map(x=>[x.itemName,x.company,x.publicPrice,x.pharmacyDiscount,x.quantity]));
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','آخر شراء','آخر بيع'], INVENTORY.map(x=>[x.itemName,x.company,x.publicPrice,x.pharmacyDiscount,x.quantity,invLastBuy(x),invLastSell(x)]));
   if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemName,x.company,x.qty,x.bonusQty]));
   if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), visibleClaims().map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
   if(kind==='citysales'){ const dates=[...new Set(visibleCitySales().map(c=>c.date))].sort(), last=dates[dates.length-1]; return xlsxDownload('city-sales-'+(last||d)+'.xlsx','cities',['المدينة','صباحي','عملاء صباحي','مسائي','عملاء مسائي','صافي المبيعات','عملاء نشطين','هدف المبيعات','هدف العملاء'], visibleCitySales().filter(c=>c.date===last).map(c=>[c.city,c.amSales||0,c.amCustomers||0,c.pmSales||0,c.pmCustomers||0,c.netSales||0,c.customersActive||0,c.salesTarget||0,c.customerTarget||0])); }
 }
 function impTemplate(kind){
-  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية'],[['اسم الصنف','اسم الشركة',100,10,50]]);
+  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','آخر شراء','آخر بيع'],[['اسم الصنف','اسم الشركة',100,10,50,'2026-11-20','2026-12-01']]);
   if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'],[['اسم الصنف','اسم الشركة',10,1]]);
   if(kind==='claims') return xlsxDownload('claims-template.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع','14-11 ← 13-12'],[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر',0]]);
   if(kind==='custsales') return xlsxDownload('customer-sales-template.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS),[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر'].concat(MONTH_LABELS.map(()=>0))]);
@@ -12363,7 +12474,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.70): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.71): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
