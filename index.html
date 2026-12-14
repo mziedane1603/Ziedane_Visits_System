@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.75)</title>
+<title>Ziedane CRM (v3.76)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.75';
+const APP_VERSION = '3.76';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -4621,11 +4621,12 @@ function viewRoutePlan(){
   const pct = plan.length ? Math.round(doneCount/plan.length*100) : 0;
   const canManage = canManageRoutePlan(repId);
   const isToday = date===todayISO();
+  const canReg = isRep && date<=todayISO() && date>=visitMinDate();   // اليوم أو لحد 7 أيام فاتت
 
   const rows = plan.length ? plan.map((p,idx)=>{
     const done = isPlanItemDone(p);
     const locationLine = [p.city, p.area].filter(Boolean).join(' - ');
-    const inlineOpen = isRep && isToday && !done && routePlanInlineCode===p.customerCode;
+    const inlineOpen = canReg && !done && routePlanInlineCode===p.customerCode;
     return `
     <div class="planItem" style="${inlineOpen?'flex-wrap:wrap;':''}">
       <div class="planNum">${idx+1}</div>
@@ -4635,7 +4636,7 @@ function viewRoutePlan(){
       </div>
       <div class="planActions">
         ${done ? `<span class="badge badge-teal">✔ تمت</span>`
-          : (isRep && isToday ? `<button class="btn ${inlineOpen?'btn-ghost':'btn-primary'} btn-sm" onclick="${inlineOpen?'cancelInlineRouteVisit()':`startPlannedVisit('${escapeHTML(p.customerCode)}')`}">${inlineOpen?'✕ إغلاق':'🚀 تسجيل'}</button>` : `<span class="badge badge-amber">لم تتم</span>`)}
+          : (canReg ? `<button class="btn ${inlineOpen?'btn-ghost':'btn-primary'} btn-sm" onclick="${inlineOpen?'cancelInlineRouteVisit()':`startPlannedVisit('${escapeHTML(p.customerCode)}')`}">${inlineOpen?'✕ إغلاق':'🚀 تسجيل'}</button>` : `<span class="badge badge-amber">لم تتم</span>`)}
         ${canManage ? `<button class="btn btn-ghost btn-sm" onclick="removeFromPlan('${p.id}')">✕</button>` : ''}
       </div>
       ${inlineOpen ? routePlanInlineFormHTML() : ''}
@@ -4702,7 +4703,7 @@ function startPlannedVisit(code){
   const c = findCustomer(code);
   if(!c){ toast('تعذر العثور على بيانات العميل','err'); return; }
   routePlanInlineCode = code;
-  addVisitState = {customer:c, rating:0, resultId:null};
+  addVisitState = {customer:c, rating:0, resultId:null, date:(routePlanState.date||todayISO())};
   renderView();
 }
 function cancelInlineRouteVisit(){
@@ -4738,6 +4739,7 @@ function routePlanInlineFormHTML(){
           <button type="button" class="btn btn-outline btn-sm micBtn" onclick="startVoiceRating(this)">🎤</button>
         </div>
       </div>
+      ${addVisitState.date && addVisitState.date!==todayISO() ? `<div class="smallMuted" style="margin-bottom:6px;">📅 هتتسجل بتاريخ ${invDateTxt(addVisitState.date)}</div>` : ''}
       <button class="btn btn-primary btn-sm" style="width:100%;" onclick="saveVisit()">💾 حفظ الزيارة</button>
     </div>`;
 }
@@ -12575,7 +12577,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.75): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.76): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
