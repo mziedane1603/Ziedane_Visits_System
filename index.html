@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.78)</title>
+<title>Ziedane CRM (v3.79)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -878,6 +878,13 @@ html,body{overflow-x:clip;}
 .hkMotiv{background:var(--teal-light);color:var(--teal-dark);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-weight:700}
 .hkRow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
 @media(max-width:700px){.hkRow{grid-template-columns:1fr 1fr}}
+.flCard{margin-top:0;border-top:4px solid #2E6FA7}
+.flTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:10px}
+.flT{background:linear-gradient(160deg,color-mix(in srgb,var(--fc) 14%,var(--surface)),var(--surface));border:1px solid color-mix(in srgb,var(--fc) 25%,transparent);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:1px}
+.flT i{font-style:normal;font-size:16px}.flT b{font-size:18px;color:var(--fc)}.flT span{font-size:11px;color:var(--gray-500)}
+.flBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.flA{border-radius:10px;padding:7px 10px;margin-bottom:6px;border-inline-start:4px solid #D68910;background:color-mix(in srgb,#D68910 10%,var(--surface));display:flex;flex-direction:column;font-size:13px}
+.flA.danger{border-color:#C0392B;background:color-mix(in srgb,#C0392B 10%,var(--surface))}.flA.ok{border-color:#0F7A6B;background:color-mix(in srgb,#0F7A6B 10%,var(--surface))}.flA small{color:var(--gray-500)}
 .ceoK{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:0 0 12px}
 .ceoKc{position:relative;overflow:hidden;background:var(--surface);border-radius:16px;padding:12px 14px 8px;box-shadow:0 2px 12px #0001;border-top:4px solid var(--kc,var(--teal));cursor:pointer;display:flex;flex-direction:column;gap:1px}
 .ceoKc span{font-size:12px;color:var(--gray-500)}.ceoKc b{font-size:24px;color:var(--gray-900);line-height:1.3}.ceoKc small{font-size:11px;color:var(--kc,var(--teal-dark));font-weight:700}
@@ -1255,7 +1262,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.78';
+const APP_VERSION = '3.79';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3623,7 +3630,7 @@ function ceoHomeHTML(ctx){
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','لوحة الإدارة — الصورة كاملة في شاشة واحدة',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+fmtDateArabic(todayISO())]);
   const kpis = `<div class="ceoK">
     ${K('#0F7A6B','💰','مبيعات الشهر',fk(cur.net),cur.tgt?salesPct+'% من الهدف':'مفيش هدف',sparkSVG(M.map(x=>x.net),'#0F7A6B'),"homeGo('citysales')")}
-    ${K('#2E6FA7','📝','زيارات الشهر',ctx.visitsMonth,ctx.visitsToday+' النهارده',sparkSVG(vPerDay,'#2E6FA7'),"setHomeTab('perf')")}
+    ${K('#2E6FA7','📝','زيارات الشهر',ctx.visitsMonth,ctx.visitsToday+' النهارده'+(ctx.avgRating!=='-'?' · ⭐ '+ctx.avgRating:''),sparkSVG(vPerDay,'#2E6FA7'),"setHomeTab('perf')")}
     ${K('#12A594','🎯','تغطية العملاء',ctx.coveragePctAll+'%','زيارات الشهر','<div style="height:6px;background:var(--teal-light);border-radius:6px;margin-top:8px;"><div style="height:6px;border-radius:6px;background:#12A594;width:'+Math.min(100,ctx.coveragePctAll)+'%"></div></div>',"homeGo('_zeros')")}
     ${K('#C0392B','💵','مطالبات مستحقة',fk(C.tot),C.cnt+' عميل','',"homeGo('claims')")}
     ${I?K('#D68910','📦','قيمة المخزون',fk(I.totalVal),'🐢 '+I.slow.length+' بطيء · '+fk(I.slowVal),'',"invTab='analysis';goTo('inventory')"):''}
@@ -3631,17 +3638,15 @@ function ceoHomeHTML(ctx){
   </div>`;
   const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',cur.tgt?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
   const cv = (id,t,sm)=>`<div class="card"><h3>${t}</h3><div class="chartBox ${sm?'sm':''}"><canvas id="${id}"></canvas></div></div>`;
-  return hero+kpis+gauges+`
-    <div class="ceoSec">💰 المبيعات</div>
-    <div class="ceoG">${cv('chCeoTrend','📈 المبيعات آخر الشهور (مقابل الهدف)')}${cv('chCeoCities','🏙️ أعلى المدن مبيعاً الشهر ده')}</div>
+  return hero+kpis+fleetCardHTML()+`
+    <div class="ceoSec">💰 المبيعات والعملاء</div>
+    <div class="ceoG">${cv('chCeoSC','🏙️ مبيعات المدن وعدد العملاء النشطين (الشهر ده)')}</div>
     <div class="ceoSec">🧑‍💼 الزيارات والمناديب</div>
     <div class="ceoG">${cv('chCeoDaily','📝 الزيارات آخر 14 يوم')}${cv('chCeoReps','🏆 زيارات المناديب الشهر ده')}${cv('chCeoRes','🎯 نتائج الزيارات',1)}</div>
     ${repsTodayHTML(ctx.list)}
     <div class="ceoSec">💵 المطالبات والمخزون</div>
     <div class="ceoG">${cv('chCeoClaims','💵 المطالبات حسب حالة الدفع',1)}${I?cv('chCeoInv','📦 المخزون حسب الشركة (بسعر الشراء)',1):''}</div>
     ${I?invHomeCardHTML():''}
-    <div class="ceoSec">🚗 السيارات</div>
-    ${fleetCardHTML()}
     <div class="hkShort" style="margin-top:12px;">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details id="ceoMore" class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+al)?`<span class="hkBadge">${pend+al}</span>`:''} <small>اضغط للفتح</small></summary>
@@ -3649,21 +3654,34 @@ function ceoHomeHTML(ctx){
     </details>`;
 }
 function drawCeoCharts(){
-  const PAL = ['#0F7A6B','#2E6FA7','#D68910','#12A594','#C0392B','#7A8A90','#8E6FBF','#E88AAE'], fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+'م' : n>=1e3 ? Math.round(n/1e3)+'ك' : String(n); };
-  const noLeg = {plugins:{legend:{display:false}}}, leg = {plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}};
-  const M = ceoMonthlySales(6);
-  mkChart('chCeoTrend','bar',{labels:M.map(x=>x.m.slice(2)),datasets:[{type:'bar',label:'المبيعات',data:M.map(x=>Math.round(x.net)),backgroundColor:'#0F7A6B',borderRadius:6},{type:'line',label:'الهدف',data:M.map(x=>Math.round(x.tgt)),borderColor:'#D68910',borderDash:[5,4],pointRadius:3,tension:.3}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{y:{ticks:{callback:v=>fk(v)}}}});
+  const PAL = ['#0F7A6B','#2E6FA7','#D68910','#12A594','#C0392B','#7A8A90','#8E6FBF','#E88AAE'], fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+'م' : n>=1e3 ? Math.round(n/1e3)+'ك' : String(Math.round(n)); };
+  // طباعة الأرقام على الرسم نفسه
+  const LBL = {id:'ceoLbl', afterDatasetsDraw(ch){
+    const c = ch.ctx, col = getComputedStyle(ch.canvas).color || '#333', horiz = ch.options.indexAxis==='y';
+    c.save(); c.font = '700 11px sans-serif';
+    ch.data.datasets.forEach((ds,di)=>{ const meta = ch.getDatasetMeta(di); if(meta.hidden) return; const fmt = ds.lbl || (x=>String(x));
+      meta.data.forEach((el,i)=>{ const v = ds.data[i]; if(!v) return; const t = fmt(v), p = el.tooltipPosition ? el.tooltipPosition() : {x:el.x,y:el.y};
+        if(meta.type==='doughnut'){ if((el.endAngle-el.startAngle) < 0.35) return; c.fillStyle='#fff'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(t,p.x,p.y); return; }
+        c.fillStyle = ds.lblColor || col;
+        if(horiz){ c.textAlign='left'; c.textBaseline='middle'; c.fillText(t,p.x+5,p.y); }
+        else { c.textAlign='center'; c.textBaseline='bottom'; c.fillText(t,p.x,p.y-5); } });
+    }); c.restore(); } };
+  const P = [LBL], N = x=>Math.round(x).toLocaleString('en-US');
   const rows = latestCitySalesRows(todayISO().slice(0,7)).slice().sort((a,b)=>(Number(b.netSales)||0)-(Number(a.netSales)||0)).slice(0,8);
-  mkChart('chCeoCities','bar',{labels:rows.map(r=>r.city||r.name||'-'),datasets:[{label:'مبيعات',data:rows.map(r=>Math.round(Number(r.netSales)||0)),backgroundColor:'#2E6FA7',borderRadius:6},{label:'الهدف',data:rows.map(r=>Math.round(Number(r.salesTarget)||0)),backgroundColor:'#D6891066',borderRadius:6}]},{indexAxis:'y',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:{ticks:{callback:v=>fk(v)}}}});
+  mkChart('chCeoSC','bar',{labels:rows.map(r=>r.city||r.name||'-'),datasets:[
+    {type:'bar',label:'المبيعات',data:rows.map(r=>Math.round(Number(r.netSales)||0)),backgroundColor:'#0F7A6B',borderRadius:6,yAxisID:'y',lbl:fk,order:2},
+    {type:'line',label:'العملاء النشطين',data:rows.map(r=>Number(r.customersActive)||0),borderColor:'#D68910',backgroundColor:'#D68910',pointRadius:5,tension:.25,yAxisID:'y1',lbl:x=>x+' 👥',lblColor:'#B7700A',order:1}]},
+    {plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},layout:{padding:{top:18}},scales:{y:{ticks:{callback:v=>fk(v)},grace:'12%'},y1:{position:'right',grid:{drawOnChartArea:false},ticks:{precision:0},grace:'25%'}}},P);
   const days = lastNDays(14), mv = VISITS.filter(v=>(v.date||'').startsWith(todayISO().slice(0,7)));
-  mkChart('chCeoDaily','line',{labels:days.map(d=>d.slice(5)),datasets:[{label:'زيارات',data:days.map(d=>VISITS.filter(v=>v.date===d).length),borderColor:'#2E6FA7',backgroundColor:'rgba(46,111,167,.14)',tension:.35,fill:true,pointRadius:2}]},Object.assign({scales:{y:{ticks:{precision:0}}}},noLeg));
+  mkChart('chCeoDaily','line',{labels:days.map(d=>d.slice(5)),datasets:[{label:'زيارات',data:days.map(d=>VISITS.filter(v=>v.date===d).length),borderColor:'#2E6FA7',backgroundColor:'rgba(46,111,167,.14)',tension:.35,fill:true,pointRadius:3,lbl:x=>String(x)}]},{plugins:{legend:{display:false}},layout:{padding:{top:16}},scales:{y:{ticks:{precision:0},grace:'15%'}}},P);
   const rr = REPS.filter(r=>r.active!==false).map(r=>({n:r.name,c:mv.filter(v=>v.repId===r.id).length})).sort((a,b)=>b.c-a.c).slice(0,10);
-  mkChart('chCeoReps','bar',{labels:rr.map(x=>x.n),datasets:[{label:'زيارات',data:rr.map(x=>x.c),backgroundColor:'#0F7A6B',borderRadius:6}]},Object.assign({indexAxis:'y'},noLeg));
+  mkChart('chCeoReps','bar',{labels:rr.map(x=>x.n),datasets:[{label:'زيارات',data:rr.map(x=>x.c),backgroundColor:'#0F7A6B',borderRadius:6,lbl:x=>String(x)}]},{indexAxis:'y',plugins:{legend:{display:false}},layout:{padding:{right:26}}},P);
   const defs = currentResultDefs();
-  mkChart('chCeoRes','doughnut',{labels:defs.map(d=>d.name),datasets:[{data:defs.map(d=>mv.filter(v=>v.visitResult===d.name).length),backgroundColor:PAL}]},leg);
+  mkChart('chCeoRes','doughnut',{labels:defs.map(d=>d.name),datasets:[{data:defs.map(d=>mv.filter(v=>v.visitResult===d.name).length),backgroundColor:PAL,lbl:x=>String(x)}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P);
   const C = ceoClaimsData(), ck = Object.keys(C.g).sort((a,b)=>C.g[b]-C.g[a]);
-  mkChart('chCeoClaims','doughnut',{labels:ck,datasets:[{data:ck.map(k=>Math.round(C.g[k])),backgroundColor:PAL}]},leg);
-  if(INVENTORY.length){ const G = invGroupRows('company').slice(0,7); mkChart('chCeoInv','doughnut',{labels:G.map(g=>g.k),datasets:[{data:G.map(g=>Math.round(g.val)),backgroundColor:PAL}]},leg); }
+  mkChart('chCeoClaims','doughnut',{labels:ck,datasets:[{data:ck.map(k=>Math.round(C.g[k])),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P);
+  if(INVENTORY.length){ const G = invGroupRows('company').slice(0,7); mkChart('chCeoInv','doughnut',{labels:G.map(g=>g.k),datasets:[{data:G.map(g=>Math.round(g.val)),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P); }
+  if(FLEET.state==='ready' && FLEET.data && FLEET.data.perV.length){ const F = FLEET.data.perV; mkChart('chCeoFleet','bar',{labels:F.map(x=>x.name),datasets:[{label:'كم',data:F.map(x=>Math.round(x.val)),backgroundColor:'#2E6FA7',borderRadius:6,lbl:N}]},{indexAxis:'y',plugins:{legend:{display:false}},layout:{padding:{right:36}}},P); }
 }
 function homeCalmHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
@@ -5121,7 +5139,7 @@ function fleetCompute(vehicles, logs, exps, S){
   });
   alerts.sort((a,b)=>(a.lv==='danger'?0:1)-(b.lv==='danger'?0:1));
   perV.sort((a,b)=>b.val-a.val);
-  return {total:vs.length, todayLogs, monthKm, expTotal:exps.reduce((s,e)=>s+num(e.amount),0), expCount:exps.length, alerts, top:perV.slice(0,3)};
+  return {total:vs.length, todayLogs, monthKm, expTotal:exps.reduce((s,e)=>s+num(e.amount),0), expCount:exps.length, alerts, top:perV.slice(0,3), perV:perV.slice(0,8)};
 }
 async function fleetLogin(){
   const u = (document.getElementById('flUser')||{}).value||'', p = (document.getElementById('flPass')||{}).value||'';
@@ -5147,11 +5165,12 @@ function fleetCardHTML(){
     <div class="grid grid-2"><input id="flUser" placeholder="اسم المستخدم" autocomplete="off"><input id="flPass" type="password" placeholder="كلمة المرور" autocomplete="off"></div>
     <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="fleetLogin()">🔗 ربط</button></div>`;
   if(FLEET.state==='err') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">تعذر تحميل بيانات السيارات (${escapeHTML(FLEET.err)}). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="fleetLoad(true)">إعادة المحاولة</button> <button class="btn btn-ghost btn-sm" onclick="fleetUnlink()">فصل الحساب</button></div>`;
-  const d = FLEET.data;
-  return `<div class="card" style="margin-top:12px;">${head}
-    <div class="qrStats">${qrStat('🚗 السيارات',d.total)}${qrStat('📋 قراءات النهارده',d.todayLogs)}${qrStat('🛣️ كم الشهر',fm(d.monthKm))}${qrStat('💰 مصروفات الشهر',fm(d.expTotal)+' ج')}${qrStat('🔔 تنبيهات',d.alerts.length)}</div>
-    ${d.alerts.length?`<div style="margin-top:8px;">${d.alerts.slice(0,4).map(a=>`<div class="iAlert" style="cursor:default;"><b>${a.lv==='danger'?'⛔':'⚠️'} ${escapeHTML(a.t)}</b><div class="s">${escapeHTML(a.s)}</div></div>`).join('')}${d.alerts.length>4?`<div class="smallMuted">+${d.alerts.length-4} تنبيه تاني في نظام السيارات</div>`:''}</div>`:'<div class="smallMuted" style="margin-top:8px;">مفيش تنبيهات 🎉</div>'}
-    ${d.top.length&&d.monthKm?`<div class="smallMuted" style="margin-top:8px;">🛣️ الأعلى كم: ${d.top.filter(x=>x.val>0).map(x=>escapeHTML(x.name)+' ('+fm(x.val)+')').join(' · ')}</div>`:''}</div>`;
+  const d = FLEET.data, dang = d.alerts.filter(a=>a.lv==='danger').length;
+  const tile = (c,ic,l,v)=>`<div class="flT" style="--fc:${c}"><i>${ic}</i><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="card flCard">${head}
+    <div class="flTiles">${tile('#2E6FA7','🚗','سيارات',d.total)}${tile('#12A594','📋','قراءات النهارده',d.todayLogs)}${tile('#D68910','🛣️','كم الشهر',fm(d.monthKm))}${tile('#C0392B','💰','مصروفات الشهر',fm(d.expTotal)+' ج')}${tile(dang?'#C0392B':'#0F7A6B','🔔','تنبيهات',d.alerts.length)}</div>
+    <div class="flBody"><div class="flChart"><div class="smallMuted" style="margin-bottom:4px;">🛣️ الكيلومترات لكل سيارة (الشهر ده)</div><div class="chartBox sm"><canvas id="chCeoFleet"></canvas></div></div>
+    <div class="flAl">${d.alerts.length?d.alerts.slice(0,5).map(a=>`<div class="flA ${a.lv}"><b>${a.lv==='danger'?'⛔':'⚠️'} ${escapeHTML(a.t)}</b><small>${escapeHTML(a.s)}</small></div>`).join('')+(d.alerts.length>5?`<div class="smallMuted">+${d.alerts.length-5} تنبيه تاني</div>`:''):'<div class="flA ok"><b>✅ مفيش تنبيهات</b><small>كل السيارات تمام</small></div>'}</div></div></div>`;
 }
 function invHomeCardHTML(){
   if(!INVENTORY.length) return '';
@@ -9704,7 +9723,7 @@ function exportRepMatrixCSV(){
 }
 
 function drawDashboardCharts(){
-  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr','chCeoTrend','chCeoCities','chCeoDaily','chCeoReps','chCeoRes','chCeoClaims','chCeoInv']);
+  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr','chCeoSC','chCeoFleet','chCeoDaily','chCeoReps','chCeoRes','chCeoClaims','chCeoInv']);
   if(isAdminLike() && homeTab==='main'){ try{ drawCeoCharts(); }catch(e){ console.warn('ceo charts', e); } }
   if(isAdminLike() && AGREEMENTS.length && document.getElementById('chHomeAgr')){ const S = agrHomeSummary(); mkChart('chHomeAgr','doughnut',{labels:['محقق','لم يحقق','لسه'],datasets:[{data:[S.ok,S.bad,S.none],backgroundColor:['#2e8b6f','#d2563f','#b8c2bd'],borderWidth:2,borderColor:'#fff'}]},{plugins:{legend:{position:'bottom'}}}); }
   if(CURRENT_USER.role==='rep'){
@@ -9751,10 +9770,10 @@ if(window.Chart && !Chart.registry.plugins.get('pctLbl')) Chart.register({id:'pc
   m.data.forEach((a,i)=>{ const p = d[i]/t*100; if(p<4) return; const pos = a.tooltipPosition(); x.fillText(Math.round(p)+'%', pos.x, pos.y); });
   x.restore();
 }});
-function mkChart(id,type,data,extraOpts){
+function mkChart(id,type,data,extraOpts,plugins){
   const el = document.getElementById(id);
   if(!el) return;
-  chartRefs[id] = new Chart(el, {type, data, options:Object.assign({responsive:true,maintainAspectRatio:false},extraOpts||{})});
+  chartRefs[id] = new Chart(el, {type, data, plugins:plugins||[], options:Object.assign({responsive:true,maintainAspectRatio:false},extraOpts||{})});
 }
 function destroyCharts(ids){
   ids.forEach(id=>{ if(chartRefs[id]){ try{chartRefs[id].destroy();}catch(e){} delete chartRefs[id]; } });
@@ -12732,7 +12751,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.78): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.79): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
