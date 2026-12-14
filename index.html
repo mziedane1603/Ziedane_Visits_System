@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.77)</title>
+<title>Ziedane CRM (v3.78)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -878,6 +878,13 @@ html,body{overflow-x:clip;}
 .hkMotiv{background:var(--teal-light);color:var(--teal-dark);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-weight:700}
 .hkRow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
 @media(max-width:700px){.hkRow{grid-template-columns:1fr 1fr}}
+.ceoK{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:0 0 12px}
+.ceoKc{position:relative;overflow:hidden;background:var(--surface);border-radius:16px;padding:12px 14px 8px;box-shadow:0 2px 12px #0001;border-top:4px solid var(--kc,var(--teal));cursor:pointer;display:flex;flex-direction:column;gap:1px}
+.ceoKc span{font-size:12px;color:var(--gray-500)}.ceoKc b{font-size:24px;color:var(--gray-900);line-height:1.3}.ceoKc small{font-size:11px;color:var(--kc,var(--teal-dark));font-weight:700}
+.ceoKc svg.sp{width:100%;height:30px;margin-top:4px}
+.ceoG{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin:0 0 12px}
+.ceoG .card{margin:0}.ceoG h3{font-size:14px;margin:0 0 6px}
+.ceoSec{font-weight:800;font-size:14px;margin:14px 2px 8px;color:var(--teal-dark)}
 .hkCard{background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px #0001;display:flex;flex-direction:column;gap:2px}
 .hkCard span{font-size:12px;color:var(--gray-500)}.hkCard b{font-size:26px;color:var(--teal-dark)}.hkCard small{font-size:11px;color:var(--gray-500)}
 .hkShort{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
@@ -1248,7 +1255,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.77';
+const APP_VERSION = '3.78';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3586,6 +3593,78 @@ function emptyArtHTML(msg){
 function toggleUserMenu(e){ if(e) e.stopPropagation(); document.getElementById('userMenu').classList.toggle('hidden'); }
 function closeUserMenu(){ const m=document.getElementById('userMenu'); if(m) m.classList.add('hidden'); }
 document.addEventListener('click',function(e){ const m=document.getElementById('userMenu'); if(m && !m.classList.contains('hidden') && !m.contains(e.target)) m.classList.add('hidden'); });
+/* ---------- 👔 رئيسية الـ CEO (أدمن/مدير): أرقام + رسوم ---------- */
+function sparkSVG(vals,color){
+  vals = (vals||[]).map(x=>Number(x)||0); if(vals.length<2) return '';
+  const mx = Math.max(...vals), mn = Math.min(...vals), rg = (mx-mn)||1, W=100, H=28;
+  const pts = vals.map((v,i)=>[(i/(vals.length-1))*W, H-3-((v-mn)/rg)*(H-6)]);
+  const d = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  return `<svg class="sp" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="${d} L100 28 L0 28 Z" fill="${color}" opacity=".13"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function ceoMonthlySales(n){
+  const by = {}; visibleCitySales().forEach(c=>{ const m = (c.date||'').slice(0,7); if(!m) return; const g = by[m] = by[m] || {d:'', net:0, tgt:0}; if(c.date>g.d){ g.d=c.date; g.net=0; g.tgt=0; } if(c.date===g.d){ g.net += Number(c.netSales)||0; g.tgt += Number(c.salesTarget)||0; } });
+  return Object.keys(by).sort().slice(-n).map(k=>({m:k, net:by[k].net, tgt:by[k].tgt}));
+}
+function ceoClaimsData(){
+  const g = {}; let tot = 0, cnt = 0;
+  CLAIMS.forEach(c=>{ const n = Number(c.netSales)||0; if(n<=0) return; const k = c.paymentStatus||'غير محدد'; g[k] = (g[k]||0)+n; tot += n; cnt++; });
+  return {g, tot, cnt};
+}
+function ceoHomeHTML(ctx){
+  const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
+  const T = [['addvisit','📝','زيارة جديدة'],['citysales','🏙️','المدن والأهداف'],['_zeros','🎯','عملاء محتاجين شغل'],['salesdeck','🎬','عرض المبيعات'],['claims','💵','المطالبات'],['inventory','📦','المخزون']].filter(t=>t[0].startsWith('_') || allowed.has(t[0]));
+  const month = todayISO().slice(0,7), M = ceoMonthlySales(6), cur = M.find(x=>x.m===month) || M[M.length-1] || {net:0,tgt:0};
+  const salesPct = cur.tgt ? Math.round(cur.net/cur.tgt*100) : null;
+  const days14 = lastNDays(14), vPerDay = days14.map(d=>ctx.list.filter(v=>v.date===d).length);
+  const C = ceoClaimsData(); let I = null; try{ I = INVENTORY.length ? invInsights() : null; }catch(e){}
+  const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, al = (()=>{ try{ return collectAlerts().length; }catch(e){ return 0; } })();
+  const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
+  const K = (col,ic,l,v,sub,sp,go)=>`<div class="ceoKc" style="--kc:${col}" onclick="${go}"><span>${ic} ${l}</span><b>${v}</b><small>${sub||'&nbsp;'}</small>${sp||''}</div>`;
+  const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','لوحة الإدارة — الصورة كاملة في شاشة واحدة',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+fmtDateArabic(todayISO())]);
+  const kpis = `<div class="ceoK">
+    ${K('#0F7A6B','💰','مبيعات الشهر',fk(cur.net),cur.tgt?salesPct+'% من الهدف':'مفيش هدف',sparkSVG(M.map(x=>x.net),'#0F7A6B'),"homeGo('citysales')")}
+    ${K('#2E6FA7','📝','زيارات الشهر',ctx.visitsMonth,ctx.visitsToday+' النهارده',sparkSVG(vPerDay,'#2E6FA7'),"setHomeTab('perf')")}
+    ${K('#12A594','🎯','تغطية العملاء',ctx.coveragePctAll+'%','زيارات الشهر','<div style="height:6px;background:var(--teal-light);border-radius:6px;margin-top:8px;"><div style="height:6px;border-radius:6px;background:#12A594;width:'+Math.min(100,ctx.coveragePctAll)+'%"></div></div>',"homeGo('_zeros')")}
+    ${K('#C0392B','💵','مطالبات مستحقة',fk(C.tot),C.cnt+' عميل','',"homeGo('claims')")}
+    ${I?K('#D68910','📦','قيمة المخزون',fk(I.totalVal),'🐢 '+I.slow.length+' بطيء · '+fk(I.slowVal),'',"invTab='analysis';goTo('inventory')"):''}
+    ${K('#8E6FBF','🔔','تنبيهات وطلبات',al+pend,pend?pend+' طلب مستني رد':'تحتاج مراجعة','',"document.getElementById('ceoMore').open=true;document.getElementById('ceoMore').scrollIntoView()")}
+  </div>`;
+  const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',cur.tgt?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
+  const cv = (id,t,sm)=>`<div class="card"><h3>${t}</h3><div class="chartBox ${sm?'sm':''}"><canvas id="${id}"></canvas></div></div>`;
+  return hero+kpis+gauges+`
+    <div class="ceoSec">💰 المبيعات</div>
+    <div class="ceoG">${cv('chCeoTrend','📈 المبيعات آخر الشهور (مقابل الهدف)')}${cv('chCeoCities','🏙️ أعلى المدن مبيعاً الشهر ده')}</div>
+    <div class="ceoSec">🧑‍💼 الزيارات والمناديب</div>
+    <div class="ceoG">${cv('chCeoDaily','📝 الزيارات آخر 14 يوم')}${cv('chCeoReps','🏆 زيارات المناديب الشهر ده')}${cv('chCeoRes','🎯 نتائج الزيارات',1)}</div>
+    ${repsTodayHTML(ctx.list)}
+    <div class="ceoSec">💵 المطالبات والمخزون</div>
+    <div class="ceoG">${cv('chCeoClaims','💵 المطالبات حسب حالة الدفع',1)}${I?cv('chCeoInv','📦 المخزون حسب الشركة (بسعر الشراء)',1):''}</div>
+    ${I?invHomeCardHTML():''}
+    <div class="ceoSec">🚗 السيارات</div>
+    ${fleetCardHTML()}
+    <div class="hkShort" style="margin-top:12px;">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
+    ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
+    <details id="ceoMore" class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+al)?`<span class="hkBadge">${pend+al}</span>`:''} <small>اضغط للفتح</small></summary>
+      ${repReqCardHTML()}${homeExtrasHTML()}${dashboardAttentionHTML(ctx.list)}${topRepsCardHTML()}
+    </details>`;
+}
+function drawCeoCharts(){
+  const PAL = ['#0F7A6B','#2E6FA7','#D68910','#12A594','#C0392B','#7A8A90','#8E6FBF','#E88AAE'], fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+'م' : n>=1e3 ? Math.round(n/1e3)+'ك' : String(n); };
+  const noLeg = {plugins:{legend:{display:false}}}, leg = {plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}};
+  const M = ceoMonthlySales(6);
+  mkChart('chCeoTrend','bar',{labels:M.map(x=>x.m.slice(2)),datasets:[{type:'bar',label:'المبيعات',data:M.map(x=>Math.round(x.net)),backgroundColor:'#0F7A6B',borderRadius:6},{type:'line',label:'الهدف',data:M.map(x=>Math.round(x.tgt)),borderColor:'#D68910',borderDash:[5,4],pointRadius:3,tension:.3}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{y:{ticks:{callback:v=>fk(v)}}}});
+  const rows = latestCitySalesRows(todayISO().slice(0,7)).slice().sort((a,b)=>(Number(b.netSales)||0)-(Number(a.netSales)||0)).slice(0,8);
+  mkChart('chCeoCities','bar',{labels:rows.map(r=>r.city||r.name||'-'),datasets:[{label:'مبيعات',data:rows.map(r=>Math.round(Number(r.netSales)||0)),backgroundColor:'#2E6FA7',borderRadius:6},{label:'الهدف',data:rows.map(r=>Math.round(Number(r.salesTarget)||0)),backgroundColor:'#D6891066',borderRadius:6}]},{indexAxis:'y',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},scales:{x:{ticks:{callback:v=>fk(v)}}}});
+  const days = lastNDays(14), mv = VISITS.filter(v=>(v.date||'').startsWith(todayISO().slice(0,7)));
+  mkChart('chCeoDaily','line',{labels:days.map(d=>d.slice(5)),datasets:[{label:'زيارات',data:days.map(d=>VISITS.filter(v=>v.date===d).length),borderColor:'#2E6FA7',backgroundColor:'rgba(46,111,167,.14)',tension:.35,fill:true,pointRadius:2}]},Object.assign({scales:{y:{ticks:{precision:0}}}},noLeg));
+  const rr = REPS.filter(r=>r.active!==false).map(r=>({n:r.name,c:mv.filter(v=>v.repId===r.id).length})).sort((a,b)=>b.c-a.c).slice(0,10);
+  mkChart('chCeoReps','bar',{labels:rr.map(x=>x.n),datasets:[{label:'زيارات',data:rr.map(x=>x.c),backgroundColor:'#0F7A6B',borderRadius:6}]},Object.assign({indexAxis:'y'},noLeg));
+  const defs = currentResultDefs();
+  mkChart('chCeoRes','doughnut',{labels:defs.map(d=>d.name),datasets:[{data:defs.map(d=>mv.filter(v=>v.visitResult===d.name).length),backgroundColor:PAL}]},leg);
+  const C = ceoClaimsData(), ck = Object.keys(C.g).sort((a,b)=>C.g[b]-C.g[a]);
+  mkChart('chCeoClaims','doughnut',{labels:ck,datasets:[{data:ck.map(k=>Math.round(C.g[k])),backgroundColor:PAL}]},leg);
+  if(INVENTORY.length){ const G = invGroupRows('company').slice(0,7); mkChart('chCeoInv','doughnut',{labels:G.map(g=>g.k),datasets:[{data:G.map(g=>Math.round(g.val)),backgroundColor:PAL}]},leg); }
+}
 function homeCalmHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
   const T = [['addvisit','📝','زيارة جديدة'],['visits','📋','الزيارات'],['citysales','🏙️','المدن والأهداف'],['_zeros','🎯','عملاء محتاجين شغل'],['salesdeck','🎬','عرض المبيعات'],['claims','💵','المطالبات'],['agreements','📑','عقود الاتفاق'],['suggestedorders','🧾','الطلبيات'],['inventory','📦','المخزون'],['_reports','📊','التقارير']]
@@ -3762,7 +3841,7 @@ function viewDashboard(){
       </div>
     </div>
     ${isAdminLike() ? homeTabsHTML() : ''}
-    ${isAdminLike() && homeTab==='main' ? homeCalmHTML({list, visitsToday, visitsMonth, coveragePctAll, avgRating}) : ''}
+    ${isAdminLike() && homeTab==='main' ? ceoHomeHTML({list, visitsToday, visitsMonth, coveragePctAll, avgRating}) : ''}
     ${CURRENT_USER.role==='rep' ? repCalmHTML({list, visitsToday, visitsMonth}) : ''}
     ${CURRENT_USER.role==='rep' || isAdminLike() ? '' : `<div class="secTitle">📊 نظرة سريعة</div>
     <div class="kpis">${kpiCards}</div>`}
@@ -9625,7 +9704,8 @@ function exportRepMatrixCSV(){
 }
 
 function drawDashboardCharts(){
-  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr']);
+  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr','chCeoTrend','chCeoCities','chCeoDaily','chCeoReps','chCeoRes','chCeoClaims','chCeoInv']);
+  if(isAdminLike() && homeTab==='main'){ try{ drawCeoCharts(); }catch(e){ console.warn('ceo charts', e); } }
   if(isAdminLike() && AGREEMENTS.length && document.getElementById('chHomeAgr')){ const S = agrHomeSummary(); mkChart('chHomeAgr','doughnut',{labels:['محقق','لم يحقق','لسه'],datasets:[{data:[S.ok,S.bad,S.none],backgroundColor:['#2e8b6f','#d2563f','#b8c2bd'],borderWidth:2,borderColor:'#fff'}]},{plugins:{legend:{position:'bottom'}}}); }
   if(CURRENT_USER.role==='rep'){
     const mine = visibleVisits(), days = []; for(let i=13;i>=0;i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push(localISO(d)); }
@@ -12652,7 +12732,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.77): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.78): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
