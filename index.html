@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.76)</title>
+<title>Ziedane CRM (v3.77)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.76';
+const APP_VERSION = '3.77';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1763,6 +1763,7 @@ function doLogout(){
   stopPresenceHeartbeat();
   unsubs.forEach(u=>{ try{u();}catch(e){} });
   unsubs=[];
+  try{ firebase.app('fleet').auth().signOut(); }catch(e){}
   CURRENT_USER=null;
   document.getElementById('app').classList.remove('show');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -3595,7 +3596,7 @@ function homeCalmHTML(ctx){
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
     + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
-  return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}
+  return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}${fleetCardHTML()}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
@@ -4998,6 +4999,80 @@ function viewInventoryAnalysis(){
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع'], topRows)}</div>
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
 `;
+}
+// ===== 🚗 ملخص نظام السيارات (نظام منفصل على مشروع Firebase تاني - قراءة بس، مفيش دمج) =====
+const FLEET_CFG = {apiKey:"AIzaSyAlgja4VrazMhzarfXZ2-XipPK6k5vXc0I", authDomain:"fleetsystem-415e0.firebaseapp.com", projectId:"fleetsystem-415e0", storageBucket:"fleetsystem-415e0.firebasestorage.app", messagingSenderId:"903276791732", appId:"1:903276791732:web:f82755f9dd784ec0a494e1"};
+let FLEET = {state:'idle', data:null, at:0, err:'', busy:false};
+function fleetApp(){ try{ return firebase.app('fleet'); }catch(e){ return firebase.initializeApp(FLEET_CFG,'fleet'); } }
+async function fleetHash(u){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(u).trim().toLowerCase())); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24); }
+function fleetRefresh(){ if(currentView==='dashboard'){ try{ renderView(); }catch(e){} } }
+async function fleetLoad(force){
+  if(FLEET.busy) return;
+  if(!force && FLEET.state==='ready' && Date.now()-FLEET.at < 10*60*1000) return;
+  FLEET.busy = true;
+  try{
+    const app = fleetApp(), auth = app.auth(), fs = app.firestore();
+    const user = auth.currentUser || await new Promise(r=>{ const u = auth.onAuthStateChanged(x=>{ u(); r(x); }); });
+    if(!user){ FLEET.state='need'; FLEET.busy=false; fleetRefresh(); return; }
+    const monthStart = todayISO().slice(0,7)+'-01';
+    const [vs, ls, es, st] = await Promise.all([
+      fs.collection('fleet_vehicles').get(), fs.collection('fleet_dailyLogs').get(),
+      fs.collection('fleet_expenses').where('date','>=',monthStart).get(), fs.collection('fleet_meta').doc('settings').get()
+    ]);
+    FLEET.data = fleetCompute(vs.docs.map(d=>d.data()), ls.docs.map(d=>d.data()), es.docs.map(d=>d.data()), st.exists?st.data():{});
+    FLEET.state='ready'; FLEET.at=Date.now(); FLEET.err='';
+  }catch(e){ console.warn('fleet', e); FLEET.state='err'; FLEET.err = (e&&e.code)||'خطأ'; }
+  FLEET.busy=false; fleetRefresh();
+}
+function fleetCompute(vehicles, logs, exps, S){
+  const num=(v,d=0)=>{ const n=parseFloat(v); return Number.isFinite(n)?n:d; };
+  const t = todayISO(), month = t.slice(0,7), th = num(S.oilChangeThreshold,5000), licDays = num(S.licenseAlertDays,30), missDays = num(S.missingReadingDays,3);
+  const vs = vehicles.filter(v=>!v.archived), alerts = [], perV = [];
+  const dd = (a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
+  let monthKm = 0, todayLogs = logs.filter(l=>l.date===t).length;
+  vs.forEach(v=>{
+    const n = v.name||v.plateNumber||'سيارة';
+    const L = logs.filter(l=>l.vehicleId===v.id).sort((a,b)=>String(a.date).localeCompare(b.date)||String(a.createdAt||'').localeCompare(b.createdAt||'')||String(a.id).localeCompare(String(b.id)));
+    let prev=null, cum=0, mKm=0;
+    L.forEach(l=>{ const o=num(l.odometerToday), d = prev===null?0:Math.max(0,o-prev); prev=o; if(l.oilChanged) cum=0; else cum+=d; if(String(l.date).startsWith(month)) mKm+=d; });
+    monthKm += mKm; perV.push({name:n, val:mKm});
+    if(v.licenseDate){ const diff = dd(t, v.licenseDate); if(diff<0) alerts.push({lv:'danger',t:`رخصة "${n}" منتهية`,s:`من ${-diff} يوم`}); else if(diff===0) alerts.push({lv:'danger',t:`رخصة "${n}" تنتهي النهارده`,s:v.licenseDate}); else if(diff<=licDays) alerts.push({lv:'warn',t:`رخصة "${n}" قربت تخلص`,s:`بعد ${diff} يوم`}); }
+    if(th>0 && L.length){ if(cum>=th) alerts.push({lv:'danger',t:`"${n}" محتاجة تغيير زيت`,s:`قطعت ${Math.round(cum).toLocaleString('en-US')} كم`}); else if(cum>=th*0.8) alerts.push({lv:'warn',t:`"${n}" قربت على تغيير الزيت`,s:`${Math.round(cum).toLocaleString('en-US')} من ${th.toLocaleString('en-US')} كم`}); }
+    if(missDays>0){ if(!L.length) alerts.push({lv:'warn',t:`"${n}" ماسجلتلهاش قراءة`,s:'مفيش قراءات'}); else { const since = dd(L[L.length-1].date,t); if(since>=missDays) alerts.push({lv:since>=missDays*2?'danger':'warn',t:`"${n}" من ${since} يوم من غير قراءة`,s:'آخر قراءة '+L[L.length-1].date}); } }
+  });
+  alerts.sort((a,b)=>(a.lv==='danger'?0:1)-(b.lv==='danger'?0:1));
+  perV.sort((a,b)=>b.val-a.val);
+  return {total:vs.length, todayLogs, monthKm, expTotal:exps.reduce((s,e)=>s+num(e.amount),0), expCount:exps.length, alerts, top:perV.slice(0,3)};
+}
+async function fleetLogin(){
+  const u = (document.getElementById('flUser')||{}).value||'', p = (document.getElementById('flPass')||{}).value||'';
+  if(!u.trim() || !p){ toast('اكتب اسم المستخدم وكلمة المرور بتوع نظام السيارات','warn'); return; }
+  FLEET.busy = true; FLEET.err=''; fleetRefresh();
+  try{
+    const app = fleetApp(), fs = app.firestore();
+    const m = await fs.collection('fleet_usernames').doc(await fleetHash(u)).get();
+    if(!m.exists) throw {code:'bad'};
+    await app.auth().signInWithEmailAndPassword(m.data().email, p);
+    FLEET.busy=false; FLEET.state='idle'; await fleetLoad(true);
+  }catch(e){ FLEET.busy=false; FLEET.state='need'; FLEET.err = 'بيانات الدخول غلط'; fleetRefresh(); }
+}
+async function fleetUnlink(){ try{ await fleetApp().auth().signOut(); }catch(e){} FLEET={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
+function fleetCardHTML(){
+  if(!CURRENT_USER || !['admin','manager'].includes(CURRENT_USER.role)) return '';
+  if(FLEET.state==='idle' && !FLEET.busy) setTimeout(()=>fleetLoad(false),0);
+  const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const head = `<div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">🚗 ملخص السيارات</h3>${FLEET.state==='ready'?`<span><button class="btn btn-outline btn-sm" onclick="fleetLoad(true)">🔄</button> <button class="btn btn-ghost btn-sm" onclick="fleetUnlink()">فصل</button></span>`:''}</div>`;
+  if(FLEET.busy && !FLEET.data) return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">⏳ بحمّل بيانات السيارات...</div></div>`;
+  if(FLEET.state==='need' || FLEET.state==='idle') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted" style="margin-bottom:8px;">اربط حساب نظام السيارات (قراءة بس). بيتحفظ على الجهاز ده بس.</div>
+    ${FLEET.err?`<div class="badge badge-red" style="margin-bottom:6px;">${FLEET.err}</div>`:''}
+    <div class="grid grid-2"><input id="flUser" placeholder="اسم المستخدم" autocomplete="off"><input id="flPass" type="password" placeholder="كلمة المرور" autocomplete="off"></div>
+    <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="fleetLogin()">🔗 ربط</button></div>`;
+  if(FLEET.state==='err') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">تعذر تحميل بيانات السيارات (${escapeHTML(FLEET.err)}). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="fleetLoad(true)">إعادة المحاولة</button> <button class="btn btn-ghost btn-sm" onclick="fleetUnlink()">فصل الحساب</button></div>`;
+  const d = FLEET.data;
+  return `<div class="card" style="margin-top:12px;">${head}
+    <div class="qrStats">${qrStat('🚗 السيارات',d.total)}${qrStat('📋 قراءات النهارده',d.todayLogs)}${qrStat('🛣️ كم الشهر',fm(d.monthKm))}${qrStat('💰 مصروفات الشهر',fm(d.expTotal)+' ج')}${qrStat('🔔 تنبيهات',d.alerts.length)}</div>
+    ${d.alerts.length?`<div style="margin-top:8px;">${d.alerts.slice(0,4).map(a=>`<div class="iAlert" style="cursor:default;"><b>${a.lv==='danger'?'⛔':'⚠️'} ${escapeHTML(a.t)}</b><div class="s">${escapeHTML(a.s)}</div></div>`).join('')}${d.alerts.length>4?`<div class="smallMuted">+${d.alerts.length-4} تنبيه تاني في نظام السيارات</div>`:''}</div>`:'<div class="smallMuted" style="margin-top:8px;">مفيش تنبيهات 🎉</div>'}
+    ${d.top.length&&d.monthKm?`<div class="smallMuted" style="margin-top:8px;">🛣️ الأعلى كم: ${d.top.filter(x=>x.val>0).map(x=>escapeHTML(x.name)+' ('+fm(x.val)+')').join(' · ')}</div>`:''}</div>`;
 }
 function invHomeCardHTML(){
   if(!INVENTORY.length) return '';
@@ -12577,7 +12652,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.76): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.77): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
