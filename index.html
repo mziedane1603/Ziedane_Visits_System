@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.74)</title>
+<title>Ziedane CRM (v3.75)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1248,7 +1248,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.74';
+const APP_VERSION = '3.75';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -2017,9 +2017,9 @@ function dataNeededForView(view){
   const role = CURRENT_USER ? CURRENT_USER.role : '';
   switch(view){
     case 'dashboard':
-      if(role==='rep') return ['citySales','customerSales','claims','complaints'];
+      if(role==='rep') return ['citySales','customerSales','claims','complaints','inventory','bonusOffers'];
       if(role==='telesales') return ['citySales','followups'].concat(reportsTab==='citycompare' ? ['customerSales'] : []);
-      return ['citySales','claims','customerSales','followups','plannedVisits','users','agreements','complaints'].concat(reportsTab==='analytics' ? ['salesAnalytics'] : []);
+      return ['citySales','claims','customerSales','followups','plannedVisits','users','agreements','complaints','inventory','bonusOffers'].concat(reportsTab==='analytics' ? ['salesAnalytics'] : []);
     case 'addvisit': return ['claims'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
@@ -3595,7 +3595,7 @@ function homeCalmHTML(ctx){
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
     + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
-  return hero+`${repsTodayHTML(ctx.list)}
+  return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
@@ -3654,11 +3654,27 @@ function repCalmHTML(ctx){
   const monthPct = tgt ? ctx.visitsMonth/tgt*100 : null, avgN = avg!=='-' ? Number(avg) : null;
   const hero = heroHTML('أهلاً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋',repMotivationLine(ctx.visitsToday),['📝 '+ctx.visitsToday+' النهارده','📌 '+tasks.length+' مهمة'])
     + `<div class="gaugeRow">${donutSVG(monthPct,'هدف الزيارات',tgt?ctx.visitsMonth+' من '+tgt:'مفيش هدف')}${donutSVG(avgN==null?null:avgN/5*100,'متوسط تقييمي',avgN==null?'':avg+' / 5',"var(--amber)")}</div>`;
+  // ماشي إزاي: المطلوب يوميًا لحد آخر الشهر (من غير أيام الجمعة)
+  const now = new Date(), lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  let daysLeft = 0; for(let d=now.getDate(); d<=lastDay; d++){ if(new Date(now.getFullYear(), now.getMonth(), d).getDay()!==5) daysLeft++; }
+  const goal = dailyGoalNow(), remain = tgt ? Math.max(0, tgt - ctx.visitsMonth) : 0, perDay = tgt && daysLeft ? Math.ceil(remain/daysLeft) : 0;
+  const verdict = !tgt ? 'مفيش هدف شهري متسجل ليك.' : remain===0 ? '🏆 كسرت هدف الشهر!' : perDay<=goal ? `✅ ماشي كويس: محتاج ${perDay} زيارة في اليوم بس (${daysLeft} يوم شغل فاضل)` : `⚠️ محتاج ${perDay} زيارة في اليوم لحد آخر الشهر (${daysLeft} يوم شغل فاضل)، وهدفك اليومي ${goal}`;
+  const claimN = (()=>{ try{ return crmIntel().list.filter(x=>x.claim>0).length; }catch(e){ return 0; } })();
+  let slow = []; try{ const I = invInsights(); slow = I.slow.slice().sort((p,q)=>(bonusTiersFor(q.itemName,q.company).length-bonusTiersFor(p.itemName,p.company).length)||(invValue(q)-invValue(p))); }catch(e){}
+  const needs = [
+    tasks.length ? ['📌',`${tasks.length} مهمة مفتوحة النهارده`,"goTo('calendar')"] : null,
+    claimN ? ['💵',`${claimN} عميل عليهم مطالبات - فرصة تحصيل`,"goTo('claims')"] : null,
+    pend ? ['📨',`${pend} طلب لسه مستني رد الإدارة`,"openRepRequests()"] : null
+  ].filter(Boolean);
   return hero+`<div class="hkMotiv" style="display:none">${repMotivationLine(ctx.visitsToday)}</div>
-    <div class="hkRow">${kpi('📝','زيارات النهارده',ctx.visitsToday)}${kpi('🗓️','زيارات الشهر',ctx.visitsMonth,tgt?`من هدفي ${tgt} (${Math.round(ctx.visitsMonth/tgt*100)}%)`:'')}${kpi('📌','مهام مفتوحة',tasks.length)}${kpi('⭐','متوسط تقييمي',avg)}</div>
+    <div class="card" style="margin-top:12px;"><h3 class="hkH">📈 ماشي إزاي؟</h3>
+      <div class="qrStats">${qrStat('📝 النهارده',ctx.visitsToday+' / '+goal)}${qrStat('🗓️ الشهر',ctx.visitsMonth+(tgt?' / '+tgt:''))}${qrStat('⭐ تقييمي',avg)}</div>
+      <div style="margin-top:8px;font-weight:700;">${verdict}</div></div>
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="goTo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}${act.map(t=>`<button class="hkTile" onclick="repHomeAct('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
-    ${top.length ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">🔥 ابدأ بيهم النهارده</h3>${top.map(x=>asstRow(x, escapeHTML((x.reasons||[]).slice(0,2).join(' · ')||'أولوية عادية'))).join('')}</div>` : ''}
-    <div class="card" style="margin-top:12px;"><h3 class="hkH">زياراتي (آخر 14 يوم)</h3><div class="chartBox sm"><canvas id="chRepDaily"></canvas></div></div>
+    ${(top.length||needs.length) ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">🎯 محتاج إيه النهارده؟</h3>${needs.map(n=>`<div class="iAlert" onclick="${n[2]}"><b>${n[0]} ${n[1]}</b></div>`).join('')}${top.length?`<div class="smallMuted" style="margin:8px 0 4px;">🔥 ابدأ بالعملاء دول:</div>`+top.map(x=>asstRow(x, escapeHTML((x.reasons||[]).slice(0,2).join(' · ')||'أولوية عادية'))).join(''):''}</div>` : ''}
+    ${slow.length ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">💡 فكرة: حرّك الرواكد</h3><div class="smallMuted" style="margin-bottom:6px;">أصناف عندنا منها كتير ومتباعتش من ${invSlowDays()} يوم+ - اعرضها في زياراتك النهارده (اللي عليها بونص أحسن)</div>
+      ${slow.slice(0,3).map(i=>{ const t = bonusTiersFor(i.itemName,i.company).slice(0,2).map(x=>`🎁 ${x.qty}+${x.bonusQty}`).join(' '); return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span><div class="s">${Number(i.quantity)||0} متاح · آخر بيع من ${invDaysSince(invLastSell(i))} يوم${t?' · '+t:''}</div></div>`; }).join('')}
+      <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="openInventorySlow()">كل الرواكد (${slow.length}) ‹</button></div>` : ''}
     <details class="card hkDet"><summary>➕ المزيد: نصيحة وتنبيهات وأعلى المناديب <small>اضغط للفتح</small></summary>
       ${repTipHTML()}${welcomeBannerHTML()}${dashboardAttentionHTML(ctx.list)}${repStaleCustomersWidgetHTML()}${topRepsCardHTML()}
     </details>`;
@@ -4183,7 +4199,9 @@ function visitRowHTML(v){
 // تأخير بسيط لمربعات البحث: ينفّذ بعد ما المستخدم يوقف كتابة 200ms بدل كل حرف
 const _dbncTimers = {};
 function dbnc(key, fn, ms){ clearTimeout(_dbncTimers[key]); _dbncTimers[key] = setTimeout(fn, ms||200); }
-let addVisitState = { customer:null, rating:0, resultId:null, payment:null };
+let addVisitState = { customer:null, rating:0, resultId:null, payment:null, date:null };
+// أقدم تاريخ مسموح لتسجيل زيارة: المندوب 7 أيام (زي القواعد)، الأدمن والمدير 60 يوم
+function visitMinDate(){ const d = new Date(); d.setDate(d.getDate() - (CURRENT_USER.role==='rep' ? 7 : 60)); return localISO(d); }
 
 function currentResultDefs(){ return VISIT_RESULT_DEFS.slice().sort((a,b)=>(a.order||0)-(b.order||0)); }
 
@@ -4369,6 +4387,9 @@ function viewAddVisit(){
         </div>
       </div>
 
+      <div class="field"><label>📅 تاريخ الزيارة <span class="smallMuted">(لو نسيت تسجل يوم، ارجع لحد ${CURRENT_USER.role==='rep'?'7 أيام':'60 يوم'})</span></label>
+        <input id="fVDate" type="date" value="${escapeHTML(addVisitState.date||todayISO())}" min="${visitMinDate()}" max="${todayISO()}" onchange="addVisitState.date=this.value"></div>
+
       <div class="field"><label>نتيجة الزيارة</label>
         ${isRepUser && defs.length ? `<div class="resChips">${defs.map(d=>`<button type="button" class="resChip ${curResultId===d.id?'on':''}" onclick="onResultChange('${d.id}')">${escapeHTML(d.name)}</button>`).join('')}</div>` : ''}
         <div style="display:${isRepUser && defs.length?'none':'flex'};gap:6px;">
@@ -4520,9 +4541,11 @@ async function saveVisit(){
   const repId = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : (document.getElementById('fRepSelect')?.value || CURRENT_USER.repId);
   if(!repId){ toast(CURRENT_USER.role==='rep' ? 'لا يوجد مندوب مرتبط بهذا الحساب' : 'برجاء اختيار المندوب','err'); return; }
 
-  const today = todayISO();
+  const today = (document.getElementById('fVDate')?.value) || addVisitState.date || todayISO();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(today) || today>todayISO() || today<visitMinDate()){ toast('تاريخ الزيارة لازم يكون من '+invDateTxt(visitMinDate())+' لحد النهارده','warn'); return; }
+  const backdated = today!==todayISO();
   const dupExists = VISITS.some(v=>v.repId===repId && v.date===today && v.customerCode===addVisitState.customer.code);
-  if(dupExists){ toast('تم تسجيل زيارة لنفس العميل اليوم بالفعل','warn'); return; }
+  if(dupExists){ toast(backdated?'الزيارة دي متسجلة قبل كده في اليوم ده':'تم تسجيل زيارة لنفس العميل اليوم بالفعل','warn'); return; }
 
   const resultDef = VISIT_RESULT_DEFS.find(d=>d.id===addVisitState.resultId);
 
@@ -4540,7 +4563,7 @@ async function saveVisit(){
     createdBy: CURRENT_USER.username
   };
   try{
-    afterVisitAlert(payload);                                   // قبل الإضافة المحلية (بيحسب العدد +1)
+    if(!backdated) afterVisitAlert(payload);                    // قبل الإضافة المحلية (بيحسب العدد +1)
     // id ثابت (مندوب_تاريخ_كود عميل): السيرفر يرفض زيارة مكررة لنفس العميل في نفس اليوم حتى لو اتسجلت من جهازين
     const _code = String(payload.customerCode||'');
     const ref = /[\/]/.test(_code) || /[\/]/.test(String(repId)) ? db.collection('visits').doc() : db.collection('visits').doc(`${repId}_${today}_${_code}`);
@@ -4548,8 +4571,8 @@ async function saveVisit(){
     renderNav();
     const p = ref.set(payload);
     trackWrite(p);
-    toast(navigator.onLine ? 'تم حفظ الزيارة بنجاح ✔' : 'تم الحفظ محلياً 📡 - سيتم الرفع تلقائياً عند توفر الاتصال', navigator.onLine?'ok':'warn');
-    addVisitState = {customer:null, rating:0, resultId:null};
+    toast(backdated ? '✔ اتسجلت الزيارة بتاريخ '+invDateTxt(today) : navigator.onLine ? 'تم حفظ الزيارة بنجاح ✔' : 'تم الحفظ محلياً 📡 - سيتم الرفع تلقائياً عند توفر الاتصال', navigator.onLine?'ok':'warn');
+    addVisitState = {customer:null, rating:0, resultId:null, date:null};
     if(routePlanInlineCode){
       // الزيارة دي اتسجلت من جوه خطة الزيارات نفسها - نقفل الفورم الصغير ونفضل في نفس الصفحة بدل ما نتنقل بعيد
       routePlanInlineCode = null;
@@ -4973,6 +4996,14 @@ function viewInventoryAnalysis(){
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع'], topRows)}</div>
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
 `;
+}
+function invHomeCardHTML(){
+  if(!INVENTORY.length) return '';
+  const I = invInsights(), fm = n=>Math.round(Number(n)).toLocaleString('en-US');
+  const row = (arr,kind)=>arr.slice(0,3).map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px;"><span><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span></span><span class="smallMuted" style="white-space:nowrap;">${kind==='slow'?fm(invValue(i))+' ج · '+invDaysSince(invLastSell(i))+' يوم':fm(i.quantity)}</span></div>`).join('') || '<div class="smallMuted">-</div>';
+  return `<div class="card" style="margin-top:12px;"><div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">📦 ملخص المخزون</h3><button class="btn btn-outline btn-sm" onclick="invTab='analysis'; goTo('inventory')">التحليل الكامل ‹</button></div>
+    <div class="qrStats">${qrStat('💰 قيمة المخزون',fm(I.totalVal))}${qrStat('🐢 بطيء ('+I.n+' يوم+)',I.slow.length+' · '+fm(I.slowVal))}${qrStat('⚡ بونص وقرب يخلص',I.hot.length)}</div>
+    <div class="grid grid-2" style="margin-top:8px;"><div><div class="smallMuted" style="margin-bottom:2px;">🐢 أكبر الرواكد قيمة</div>${row(I.slow,'slow')}</div><div><div class="smallMuted" style="margin-bottom:2px;">📦 الأكتر مخزوناً</div>${row(I.top,'top')}</div></div></div>`;
 }
 function invGroupRows(by){
   const n = invSlowDays(), st = invStockStats(), pool = INVENTORY.filter(i=>(Number(i.quantity)||0)>0), G = {};
@@ -12544,7 +12575,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.74): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.75): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
