@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.80)</title>
+<title>Ziedane CRM (v3.81)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1262,7 +1262,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.80';
+const APP_VERSION = '3.81';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -5155,7 +5155,7 @@ async function fleetLogin(){
     if(!m.exists) throw {code:'bad'};
     await app.auth().signInWithEmailAndPassword(m.data().email, p);
     FLEET.busy=false; FLEET.state='idle'; await fleetLoad(true);
-  }catch(e){ FLEET.busy=false; FLEET.state='need'; FLEET.err = 'بيانات الدخول غلط'; fleetRefresh(); }
+  }catch(e){ console.warn('fleet login', e); FLEET.busy=false; FLEET.state='need'; const c=(e&&e.code)||''; FLEET.err = (c==='bad'||c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials') ? 'بيانات الدخول غلط' : 'تعذّر الدخول ('+(c||e.message||'خطأ')+')'; fleetRefresh(); }
 }
 async function fleetUnlink(){ try{ await fleetApp().auth().signOut(); }catch(e){} FLEET={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
 // ===== 🧾 تقارير الفواتير (تطبيق "سجلّ" - مشروع Firebase تاني، قراءة بس) =====
@@ -5198,7 +5198,7 @@ async function salesLogin(){
     if(!m.exists) throw {code:'bad'};
     await app.auth().signInWithEmailAndPassword(m.data().email, p);
     SINV.busy=false; SINV.state='idle'; await salesLoad(true);
-  }catch(e){ SINV.busy=false; SINV.state='need'; SINV.err='بيانات الدخول غلط'; fleetRefresh(); }
+  }catch(e){ console.warn('sales login', e); SINV.busy=false; SINV.state='need'; const c=(e&&e.code)||''; SINV.err = (c==='bad'||c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials') ? 'بيانات الدخول غلط' : 'تعذّر الدخول ('+(c||e.message||'خطأ')+')'; fleetRefresh(); }
 }
 async function salesUnlink(){ try{ await salesApp().auth().signOut(); }catch(e){} SINV={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
 function salesCardHTML(){
@@ -12812,7 +12812,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.80): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.81): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
