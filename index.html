@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.79)</title>
+<title>Ziedane CRM (v3.80)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1262,7 +1262,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.79';
+const APP_VERSION = '3.80';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1778,6 +1778,7 @@ function doLogout(){
   unsubs.forEach(u=>{ try{u();}catch(e){} });
   unsubs=[];
   try{ firebase.app('fleet').auth().signOut(); }catch(e){}
+  try{ firebase.app('sales').auth().signOut(); }catch(e){}
   CURRENT_USER=null;
   document.getElementById('app').classList.remove('show');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -3638,7 +3639,7 @@ function ceoHomeHTML(ctx){
   </div>`;
   const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',cur.tgt?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
   const cv = (id,t,sm)=>`<div class="card"><h3>${t}</h3><div class="chartBox ${sm?'sm':''}"><canvas id="${id}"></canvas></div></div>`;
-  return hero+kpis+fleetCardHTML()+`
+  return hero+kpis+fleetCardHTML()+salesCardHTML()+`
     <div class="ceoSec">💰 المبيعات والعملاء</div>
     <div class="ceoG">${cv('chCeoSC','🏙️ مبيعات المدن وعدد العملاء النشطين (الشهر ده)')}</div>
     <div class="ceoSec">🧑‍💼 الزيارات والمناديب</div>
@@ -3681,6 +3682,9 @@ function drawCeoCharts(){
   const C = ceoClaimsData(), ck = Object.keys(C.g).sort((a,b)=>C.g[b]-C.g[a]);
   mkChart('chCeoClaims','doughnut',{labels:ck,datasets:[{data:ck.map(k=>Math.round(C.g[k])),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P);
   if(INVENTORY.length){ const G = invGroupRows('company').slice(0,7); mkChart('chCeoInv','doughnut',{labels:G.map(g=>g.k),datasets:[{data:G.map(g=>Math.round(g.val)),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P); }
+  if(SINV.state==='ready' && SINV.data){ const D = SINV.data;
+    mkChart('chCeoInvD','bar',{labels:D.dist.map(x=>x[0]),datasets:[{label:'مبيعات',data:D.dist.map(x=>Math.round(x[1])),backgroundColor:'#0F7A6B',borderRadius:6,lbl:fk}]},{indexAxis:'y',plugins:{legend:{display:false}},layout:{padding:{right:36}}},P);
+    mkChart('chCeoInvP','doughnut',{labels:D.pay.map(x=>x[0]),datasets:[{data:D.pay.map(x=>Math.round(x[1])),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P); }
   if(FLEET.state==='ready' && FLEET.data && FLEET.data.perV.length){ const F = FLEET.data.perV; mkChart('chCeoFleet','bar',{labels:F.map(x=>x.name),datasets:[{label:'كم',data:F.map(x=>Math.round(x.val)),backgroundColor:'#2E6FA7',borderRadius:6,lbl:N}]},{indexAxis:'y',plugins:{legend:{display:false}},layout:{padding:{right:36}}},P); }
 }
 function homeCalmHTML(ctx){
@@ -5154,6 +5158,63 @@ async function fleetLogin(){
   }catch(e){ FLEET.busy=false; FLEET.state='need'; FLEET.err = 'بيانات الدخول غلط'; fleetRefresh(); }
 }
 async function fleetUnlink(){ try{ await fleetApp().auth().signOut(); }catch(e){} FLEET={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
+// ===== 🧾 تقارير الفواتير (تطبيق "سجلّ" - مشروع Firebase تاني، قراءة بس) =====
+const SALES_CFG = {apiKey:"AIzaSyCNL2YgbFeueqQDgcLornLIY5ipVj8AJ6E", authDomain:"salesinvoices-49e7f.firebaseapp.com", projectId:"salesinvoices-49e7f", storageBucket:"salesinvoices-49e7f.firebasestorage.app", messagingSenderId:"1097222700865", appId:"1:1097222700865:web:f4946f863b4ce3f2a1ebc0"};
+let SINV = {state:'idle', data:null, at:0, err:'', busy:false};
+function salesApp(){ try{ return firebase.app('sales'); }catch(e){ return firebase.initializeApp(SALES_CFG,'sales'); } }
+async function salesLoad(force){
+  if(SINV.busy) return;
+  if(!force && SINV.state==='ready' && Date.now()-SINV.at < 10*60*1000) return;
+  SINV.busy = true;
+  try{
+    const app = salesApp(), auth = app.auth(), fs = app.firestore();
+    const user = auth.currentUser || await new Promise(r=>{ const u = auth.onAuthStateChanged(x=>{ u(); r(x); }); });
+    if(!user){ SINV.state='need'; SINV.busy=false; fleetRefresh(); return; }
+    const d = new Date(); d.setMonth(d.getMonth()-5); d.setDate(1); const from = localISO(d);
+    const [iv, rt] = await Promise.all([ fs.collection('invoices').where('date','>=',from).get(), fs.collection('returns').where('date','>=',from).get() ]);
+    SINV.data = salesCompute(iv.docs.map(x=>x.data()), rt.docs.map(x=>x.data()));
+    SINV.state='ready'; SINV.at=Date.now(); SINV.err='';
+  }catch(e){ console.warn('sales', e); SINV.state='err'; SINV.err=(e&&e.code)||'خطأ'; }
+  SINV.busy=false; fleetRefresh();
+}
+function salesCompute(inv, ret){
+  const mo = todayISO().slice(0,7), n = x=>Number(x)||0, months = [];
+  for(let i=5;i>=0;i--){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); months.push(localISO(d).slice(0,7)); }
+  const sum = (a,m)=>a.filter(r=>String(r.date||'').startsWith(m)).reduce((s,r)=>s+n(r.total),0);
+  const mi = inv.filter(r=>String(r.date||'').startsWith(mo)), mr = ret.filter(r=>String(r.date||'').startsWith(mo));
+  const grp = (arr,k)=>{ const g={}; arr.forEach(r=>{ const key = r[k]||'غير محدد'; g[key]=(g[key]||0)+n(r.total); }); return Object.entries(g).sort((a,b)=>b[1]-a[1]); };
+  const total = mi.reduce((s,r)=>s+n(r.total),0), rtotal = mr.reduce((s,r)=>s+n(r.total),0), closed = mi.filter(r=>Number(r.closed)===1).length;
+  return {total, count:mi.length, rtotal, rcount:mr.length, rpct: total ? rtotal/total*100 : 0, avg: mi.length ? total/mi.length : 0, closed, open: mi.length-closed,
+    trend: months.map(m=>sum(inv,m)), months, dist: grp(mi,'distributor').slice(0,6), pay: grp(mi,'payStatus').slice(0,6)};
+}
+async function salesLogin(){
+  const u = (document.getElementById('slUser')||{}).value||'', p = (document.getElementById('slPass')||{}).value||'';
+  if(!u.trim() || !p){ toast('اكتب اسم المستخدم وكلمة المرور بتوع تطبيق الفواتير','warn'); return; }
+  SINV.busy = true; SINV.err=''; fleetRefresh();
+  try{
+    const app = salesApp(), b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.trim().toLowerCase()));
+    const k = [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
+    const m = await app.firestore().collection('usernames').doc(k).get();
+    if(!m.exists) throw {code:'bad'};
+    await app.auth().signInWithEmailAndPassword(m.data().email, p);
+    SINV.busy=false; SINV.state='idle'; await salesLoad(true);
+  }catch(e){ SINV.busy=false; SINV.state='need'; SINV.err='بيانات الدخول غلط'; fleetRefresh(); }
+}
+async function salesUnlink(){ try{ await salesApp().auth().signOut(); }catch(e){} SINV={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
+function salesCardHTML(){
+  if(!CURRENT_USER || !['admin','manager'].includes(CURRENT_USER.role)) return '';
+  if(SINV.state==='idle' && !SINV.busy) setTimeout(()=>salesLoad(false),0);
+  const fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
+  const head = `<div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">🧾 الفواتير والمردودات</h3>${SINV.state==='ready'?`<span><button class="btn btn-outline btn-sm" onclick="salesLoad(true)">🔄</button> <button class="btn btn-ghost btn-sm" onclick="salesUnlink()">فصل</button></span>`:''}</div>`;
+  if(SINV.busy && !SINV.data) return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">⏳ بحمّل الفواتير...</div></div>`;
+  if(SINV.state==='need' || SINV.state==='idle') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted" style="margin-bottom:8px;">اربط حساب تطبيق الفواتير (قراءة بس). بيتحفظ على الجهاز ده بس.</div>${SINV.err?`<div class="badge badge-red" style="margin-bottom:6px;">${SINV.err}</div>`:''}<div class="grid grid-2"><input id="slUser" placeholder="اسم المستخدم" autocomplete="off"><input id="slPass" type="password" placeholder="كلمة المرور" autocomplete="off"></div><button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="salesLogin()">🔗 ربط</button></div>`;
+  if(SINV.state==='err') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">تعذّر تحميل الفواتير (${escapeHTML(SINV.err)}). ممكن الحساب مالوش صلاحية.</div><button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="salesLoad(true)">إعادة المحاولة</button> <button class="btn btn-ghost btn-sm" onclick="salesUnlink()">فصل الحساب</button></div>`;
+  const d = SINV.data, tile = (c,ic,l,v,s)=>`<div class="flT" style="--fc:${c}"><i>${ic}</i><b>${v}</b><span>${l}${s?' · '+s:''}</span></div>`;
+  return `<div class="card flCard" style="border-top-color:#0F7A6B;">${head}
+    <div class="flTiles">${tile('#0F7A6B','🧾','فواتير الشهر',fk(d.total),d.count+' فاتورة')}${tile('#C0392B','↩️','مردودات',fk(d.rtotal),d.rpct.toFixed(1)+'%')}${tile('#2E6FA7','📊','متوسط الفاتورة',fk(d.avg))}${tile('#12A594','✅','مقفولة',d.closed,'مفتوحة '+d.open)}</div>
+    <div class="flBody"><div><div class="smallMuted" style="margin-bottom:4px;">🚚 المبيعات حسب الموزع</div><div class="chartBox sm"><canvas id="chCeoInvD"></canvas></div></div>
+    <div><div class="smallMuted" style="margin-bottom:4px;">💳 حسب حالة الدفع</div><div class="chartBox sm"><canvas id="chCeoInvP"></canvas></div></div></div></div>`;
+}
 function fleetCardHTML(){
   if(!CURRENT_USER || !['admin','manager'].includes(CURRENT_USER.role)) return '';
   if(FLEET.state==='idle' && !FLEET.busy) setTimeout(()=>fleetLoad(false),0);
@@ -9723,7 +9784,7 @@ function exportRepMatrixCSV(){
 }
 
 function drawDashboardCharts(){
-  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr','chCeoSC','chCeoFleet','chCeoDaily','chCeoReps','chCeoRes','chCeoClaims','chCeoInv']);
+  destroyCharts(['chRepsMonth','chTypesPie','chDaily','chRepDaily','chHomeAgr','chCeoSC','chCeoFleet','chCeoInvD','chCeoInvP','chCeoDaily','chCeoReps','chCeoRes','chCeoClaims','chCeoInv']);
   if(isAdminLike() && homeTab==='main'){ try{ drawCeoCharts(); }catch(e){ console.warn('ceo charts', e); } }
   if(isAdminLike() && AGREEMENTS.length && document.getElementById('chHomeAgr')){ const S = agrHomeSummary(); mkChart('chHomeAgr','doughnut',{labels:['محقق','لم يحقق','لسه'],datasets:[{data:[S.ok,S.bad,S.none],backgroundColor:['#2e8b6f','#d2563f','#b8c2bd'],borderWidth:2,borderColor:'#fff'}]},{plugins:{legend:{position:'bottom'}}}); }
   if(CURRENT_USER.role==='rep'){
@@ -12751,7 +12812,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.79): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.80): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
