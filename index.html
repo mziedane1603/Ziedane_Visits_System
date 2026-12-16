@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.82)</title>
+<title>Ziedane CRM (v3.83)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -530,6 +530,18 @@ button.alertChip{cursor:pointer;} button.alertChip:active{transform:scale(.97);}
 .rbActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;}
 .rbBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;}
 .rbBar input[type=month]{padding:6px 10px;border:1.5px solid var(--line);border-radius:9px;}
+.rbBar select{padding:6px 10px;border:1.5px solid var(--line);border-radius:9px;font:inherit;max-width:100%;}
+.rbExRep{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:8px;}
+.rbExRep>summary{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none;}
+.rbExRep>summary .nm{font-weight:800;font-size:14px;flex:1;} .rbExRep>summary .amt{font-weight:900;color:var(--teal-dark);}
+.rbExBody{padding:4px 12px 12px;}
+.rbEx{border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin:8px 0;background:#fff;}
+.rbExHd{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13.5px;} .rbExHd b{color:var(--teal-dark);} .rbExHd small{font-weight:600;color:var(--gray-500);}
+.rbExRule{font-size:12px;color:var(--gray-500);line-height:1.7;margin:4px 0;}
+.rbExList{margin:4px 0;padding-inline-start:20px;font-size:12.5px;line-height:1.8;}
+.rbExCalc{margin-top:6px;padding:7px 10px;border-radius:9px;background:#F2F7F6;font-weight:800;font-size:12.5px;direction:rtl;}
+.rbExDays{margin:6px 0;} .rbExDays>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--teal-dark);}
+.rbExTotal{margin-top:8px;padding:9px 12px;border-radius:10px;background:var(--teal-dark,#0b6e5c);color:#fff;font-size:14px;} 
 .rbReps{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;}
 .rbRep{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--surface);}
 .rbRepTop{display:flex;justify-content:space-between;align-items:center;}
@@ -1262,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.82';
+const APP_VERSION = '3.83';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -7099,13 +7111,43 @@ function rbMetric(m, c, vs, ctx){
   }
   return 0;
 }
-function rbGroupBy(vs, period, weeks){
+function rbGroupBy(vs, period, weeks){ return rbGroupEntries(vs, period, weeks).map(e=>e[1]); }
+// ---- شرح الحساب: دوال مساعدة (نص عربي بسيط، نفس منطق الحساب بالظبط) ----
+const rbFm = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US');
+function rbFmtVal(metric, v){
+  const m = RB_METRICS[metric] || {}; v = Number(v)||0;
+  return m.unit==='%' ? v.toFixed(0)+'%' : (m.dec ? v.toFixed(1) : String(Math.round(v)));
+}
+function rbDayLabel(d){
+  const p = String(d).split('-'); if(p.length<3) return String(d);
+  const wd = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'][new Date(Number(p[0]), Number(p[1])-1, Number(p[2])).getDay()];
+  return `${wd} ${p[2]}/${p[1]}`;
+}
+function rbRuleText(it, workDays){
+  const ct = (it.conds||[]).map(rbCondText).join(' و ') || '—', rs = (it.results||[]).join('، ') || '—';
+  switch(it.type){
+    case 'goal': return it.period==='day' ? `كل يوم يحقق (${ct}) ← المبلغ ÷ أيام العمل (${workDays}) عن كل يوم يحقق الشروط`
+      : it.period==='week' ? `كل أسبوع (7 أيام من أول الشهر) يحقق (${ct}) ← المبلغ ÷ ${it.weeks} عن كل أسبوع يحقق الشروط`
+      : (it.payout==='ratio' ? `لو الشهر حقق (${ct}) ← المبلغ × أقل نسبة تحقيق بين الشروط (بحد أقصى 100%)` : `لو الشهر حقق (${ct}) كلها ← المبلغ كامل، وغير كده صفر`);
+    case 'positive': return `المبلغ × (إجمالي الزيارات − الزيارات السلبية [${rs}]) ÷ إجمالي الزيارات${it.minPct>0?` (ولو النسبة أقل من ${it.minPct}% يبقى صفر)`:''}`;
+    case 'days': return `المبلغ ÷ أيام العمل × عدد الأيام اللي سجّل فيها ${it.threshold} زيارة فأكتر (${it.results.length?'من نتايج: '+rs:'من أي نتيجة'})`;
+    case 'target': return `المبلغ × (زيارات الشهر ÷ هدف المندوب) بحد أقصى ${it.cap}%`;
+    case 'rating': return `المبلغ × (متوسط التقييم ÷ ${rbRatingMax(it)})${it.min>0?` (ولو المتوسط أقل من ${it.min} يبقى صفر)`:''}${it.unvisitedOn?` — والعميل اللي ما اتزارش بيتحسب بتقييم ${it.unvisitedValue}`:''}`;
+    case 'count': return `المبلغ × (عدد زيارات [${rs}] ÷ ${it.goal}) بحد أقصى 100%`;
+    case 'coverage': return `المبلغ × (نسبة عملاء مدنه اللي اتزاروا ÷ ${it.targetPct}%) بحد أقصى 100%`;
+    case 'citySales': return `المبلغ × (نسبة مبيعات مدنه من هدفها ÷ ${it.targetPct}%) بحد أقصى ${it.cap}%`;
+    case 'cityCust': return `المبلغ × (نسبة العملاء المتعاملين في مدنه من الهدف ÷ ${it.targetPct}%) بحد أقصى ${it.cap}%`;
+  }
+  return '';
+}
+function rbGroupEntries(vs, period, weeks){
   const m = new Map();
   vs.forEach(v=>{ const d = v.date||''; let k = d;
-    if(period==='week'){ const day = Number(d.slice(8,10))||1; k = Math.min(weeks-1, Math.floor((day-1)/7)); }   // الأسبوع = 7 أيام من أول الشهر (والأخير بياخد الباقي)
+    if(period==='week'){ const day = Number(d.slice(8,10))||1; k = Math.min(weeks-1, Math.floor((day-1)/7)); }
     if(!m.has(k)) m.set(k, []); m.get(k).push(v); });
-  return [...m.values()];
+  return [...m.entries()];
 }
+
 function repBonusRowsForMonth(month, rulesArg){
   const rules = rulesArg || REP_BONUS_RULES, items = rules.items, workDays = workDaysInMonth(month, rules);
   const monthAll = VISITS.filter(v=>(v.date||'').startsWith(month));
@@ -7133,12 +7175,13 @@ function repBonusRowsForMonth(month, rulesArg){
       cityPct: (tk, ak)=>{ const t = repCityRows.reduce((a,c)=>a+(Number(c[tk])||0),0), a = repCityRows.reduce((s,c)=>s+(Number(c[ak])||0),0); return t>0 ? a/t*100 : 0; }
     };
     const parts = items.map(it=>{
-      const amt = it.amount||0, base = {id:it.id, label:it.label, type:it.type, ic:RB_TYPES[it.type].ic};
-      if(!it.enabled) return {...base, enabled:false, amount:0, info:''};
-      let amount = 0, info = '';
+      const amt = it.amount||0, base = {id:it.id, label:it.label, type:it.type, ic:RB_TYPES[it.type].ic, max:amt};
+      if(!it.enabled) return {...base, enabled:false, amount:0, info:'', rule:'', lines:[], calc:'', groups:null};
+      let amount = 0, info = '', lines = [], calc = '', groups = null;
+      const rule = rbRuleText(it, workDays);
       if(it.type==='goal'){
         base.ic = {day:'📅', week:'🗓️', month:'📆'}[it.period];
-        if(!it.conds.length){ info = 'بدون شروط'; }
+        if(!it.conds.length){ info = 'بدون شروط'; lines.push('القاعدة بدون شروط'); }
         else if(it.period==='month'){
           const vals = it.conds.map(c=>rbMetric(c.metric, c, monthVisits, ctx));
           const oks = it.conds.map((c,i)=>rbOp(c.op, vals[i], c.value));
@@ -7147,23 +7190,45 @@ function repBonusRowsForMonth(month, rulesArg){
             ratio = Math.min(...it.conds.map((c,i)=> (c.op==='>=' || c.op==='>') ? (c.value>0 ? Math.min(1, vals[i]/c.value) : 1) : (oks[i]?1:0)));
           }
           amount = amt*ratio; info = it.payout==='ratio' ? (ratio*100).toFixed(0)+'%' : (ratio ? '✓' : '✗');
+          it.conds.forEach((c,i)=>{ lines.push(`${rbCondText(c)} ← عند المندوب: ${rbFmtVal(c.metric, vals[i])} ${oks[i]?'✓ متحقق':'✗ غير متحقق'}`); });
+          calc = it.payout==='ratio' ? `${rbFm(amt)} × ${(ratio*100).toFixed(0)}% (أقل نسبة تحقيق بين الشروط) = ${rbFm(amount)} ج` : (ratio ? `كل الشروط متحققة ← المبلغ كامل = ${rbFm(amount)} ج` : `شرط واحد على الأقل مش متحقق ← 0 ج`);
         }else{
           const N = it.period==='day' ? workDays : it.weeks;
-          const q = rbGroupBy(monthVisits, it.period, it.weeks).filter(g=>it.conds.every(c=>rbOp(c.op, rbMetric(c.metric, c, g, ctx), c.value))).length;
+          const ent = rbGroupEntries(monthVisits, it.period, it.weeks);
+          const entMap = new Map(ent);
+          const keys = it.period==='week' ? Array.from({length:it.weeks},(_,k)=>k) : ent.map(e=>e[0]).sort();
+          groups = keys.map(k=>{
+            const g = entMap.get(k) || [];
+            const vals = it.conds.map(c=>rbMetric(c.metric, c, g, ctx)), ok = it.conds.every((c,i)=>rbOp(c.op, vals[i], c.value));
+            return {label: it.period==='week' ? `الأسبوع ${k+1}` : rbDayLabel(k), vals: vals.map((v,i)=>rbFmtVal(it.conds[i].metric, v)), ok};
+          });
+          const q = groups.filter(g=>g.ok).length;
           amount = amt*Math.min(q, N)/N; info = it.period==='day' ? `${q} يوم` : `${q}/${N} أسبوع`;
+          groups.cols = it.conds.map(c=>rbCondText(c));
+          lines.push(it.period==='day' ? `أيام العمل في الشهر: ${workDays} يوم` : `عدد الأسابيع المحسوبة: ${it.weeks} (الأسبوع = 7 أيام من أول الشهر)`);
+          lines.push(it.period==='day' ? `الأيام اللي حقق فيها كل الشروط: ${q} يوم` : `الأسابيع اللي حقق فيها كل الشروط: ${q} من ${it.weeks}`);
+          calc = `${rbFm(amt)} ÷ ${N} × ${Math.min(q,N)} = ${rbFm(amount)} ج`;
         }
       }else if(it.type==='positive'){
         const set = new Set(it.results), n = monthVisits.length, neg = monthVisits.filter(v=>set.has(v.visitResult)).length;
         const ratio = n ? (n-neg)/n : 0;
         amount = (ratio*100 >= it.minPct) ? amt*ratio : 0; info = (ratio*100).toFixed(0)+'%';
+        lines.push(`إجمالي زيارات الشهر: ${n}`, `الزيارات السلبية (${it.results.join('، ')||'—'}): ${neg}`, `الزيارات غير السلبية: ${n-neg}`, `نسبة غير السلبية: ${(ratio*100).toFixed(1)}%`);
+        if(it.minPct>0) lines.push(`أقل نسبة للاستحقاق: ${it.minPct}% ${ratio*100>=it.minPct?'✓ متحققة':'✗ غير متحققة'}`);
+        calc = (ratio*100 >= it.minPct) ? `${rbFm(amt)} × ${(ratio*100).toFixed(1)}% = ${rbFm(amount)} ج` : `النسبة أقل من الحد الأدنى ← 0 ج`;
       }else if(it.type==='days'){
         const set = it.results.length ? new Set(it.results) : null, by = {};
         monthVisits.forEach(v=>{ if(!set || set.has(v.visitResult)) by[v.date] = (by[v.date]||0)+1; });
         const days = Object.values(by).filter(n=>n>=it.threshold).length;
         amount = (amt/workDays)*days; info = `${days} يوم`;
+        groups = Object.keys(by).sort().map(d=>({label:rbDayLabel(d), vals:[String(by[d])], ok:by[d]>=it.threshold})); groups.cols = [`عدد الزيارات (لا يقل عن ${it.threshold})`];
+        lines.push(`الحد الأدنى في اليوم: ${it.threshold} زيارة (${it.results.length ? 'من نتايج: '+it.results.join('، ') : 'من أي نتيجة'})`, `أيام العمل في الشهر: ${workDays} يوم`, `الأيام اللي حقق فيها الحد: ${days} يوم`);
+        calc = `${rbFm(amt)} ÷ ${workDays} × ${days} = ${rbFm(amount)} ج`;
       }else if(it.type==='target'){
-        const ratio = Math.min(visitTarget>0 ? visitCount/visitTarget : 0, it.cap/100);
+        const raw = visitTarget>0 ? visitCount/visitTarget : 0, ratio = Math.min(raw, it.cap/100);
         amount = amt*ratio; info = visitTarget ? (ratio*100).toFixed(0)+'%' : 'لا هدف';
+        lines.push(`هدف الزيارات الشهري للمندوب: ${visitTarget||'غير محدد'}`, `زيارات الشهر الفعلية: ${visitCount}`, `نسبة التحقيق: ${(raw*100).toFixed(1)}% (الحد الأقصى ${it.cap}%)`);
+        calc = visitTarget ? `${rbFm(amt)} × ${(ratio*100).toFixed(1)}% = ${rbFm(amount)} ج` : 'مفيش هدف متسجل للمندوب ← 0 ج';
       }else if(it.type==='rating'){
         let adj = 0;
         if(it.unvisitedOn){ const cs = myCusts.filter(c=>!visitedCodes.has(c.code)); adj = cs.length; }
@@ -7172,21 +7237,32 @@ function repBonusRowsForMonth(month, rulesArg){
         const mx = rbRatingMax(it);
         const factor = (avg >= it.min && mx>0) ? Math.max(0, Math.min(1, avg/mx)) : 0;
         amount = amt*factor; info = avg.toFixed(1); avgRating = avg; unvisitedCount = adj;
+        lines.push(`عدد الزيارات: ${visitCount} · مجموع التقييمات: ${ratingSum}`);
+        if(it.unvisitedOn) lines.push(`عملاء في مدنه ما اتزاروش: ${adj} (كل واحد بيتحسب بتقييم ${it.unvisitedValue}) ← مجموع التقييمات بعد التعديل: ${ratingSum + adj*it.unvisitedValue} على ${denom}`);
+        lines.push(`متوسط التقييم: ${avg.toFixed(2)} من ${mx}`);
+        if(it.min>0) lines.push(`أقل متوسط للاستحقاق: ${it.min} ${avg>=it.min?'✓ متحقق':'✗ غير متحقق'}`);
+        calc = factor>0 ? `${rbFm(amt)} × (${avg.toFixed(2)} ÷ ${mx}) = ${rbFm(amount)} ج` : `المتوسط أقل من الحد الأدنى ← 0 ج`;
       }else if(it.type==='count'){
         const set = new Set(it.results);
         const n = monthVisits.filter(v=>set.has(v.visitResult)).length;
         amount = amt*Math.min(1, n/it.goal); info = `${n}/${it.goal}`;
+        lines.push(`زيارات (${it.results.join('، ')||'—'}) في الشهر: ${n}`, `المستهدف: ${it.goal}`);
+        calc = `${rbFm(amt)} × min(100%, ${n} ÷ ${it.goal}) = ${rbFm(amount)} ج`;
       }else if(it.type==='citySales' || it.type==='cityCust'){
         const pct = rbMetric(it.type==='citySales' ? 'citySalesPct' : 'cityCustPct', it, monthVisits, ctx)/100;
         const has = repCityRows.length>0;
         amount = amt*Math.min(pct/(it.targetPct/100), it.cap/100); info = has ? (pct*100).toFixed(0)+'%' : 'لا بيانات';
+        lines.push(has ? `${it.type==='citySales'?'نسبة مبيعات مدنه من هدفها':'نسبة العملاء المتعاملين من الهدف'}: ${(pct*100).toFixed(1)}%` : 'مفيش بيانات مبيعات مدن مستوردة للشهر ده', `النسبة المطلوبة لكامل المبلغ: ${it.targetPct}% · أقصى صرف: ${it.cap}%`);
+        calc = `${rbFm(amt)} × min(${(pct*100).toFixed(1)}% ÷ ${it.targetPct}%, ${it.cap}%) = ${rbFm(amount)} ج`;
       }else if(it.type==='coverage'){
         const codes = new Set(myCusts.map(c=>c.code));
         let covered = 0; myCodes.forEach(cd=>{ if(codes.has(cd)) covered++; });
         const cov = codes.size ? covered/codes.size : 0;
         amount = amt*Math.min(1, cov/(it.targetPct/100)); info = (cov*100).toFixed(0)+'%';
+        lines.push(`عدد عملاء مدنه: ${codes.size}`, `اللي اتزاروا هذا الشهر: ${covered}`, `نسبة التغطية: ${(cov*100).toFixed(1)}% (المطلوب ${it.targetPct}%)`);
+        calc = `${rbFm(amt)} × min(100%, ${(cov*100).toFixed(1)}% ÷ ${it.targetPct}%) = ${rbFm(amount)} ج`;
       }
-      return {...base, enabled:true, amount, info};
+      return {...base, enabled:true, amount, info, rule, lines, calc, groups};
     });
     const bonus = parts.reduce((a,x)=>a+x.amount,0);
     return {repId:r.id, name:r.name, visitCount, avgRating, rawAvgRating, unvisitedCount, visitTarget, parts, bonus};
@@ -7194,9 +7270,61 @@ function repBonusRowsForMonth(month, rulesArg){
 }
 
 function rbCondText(c){
-  const m = RB_METRICS[c.metric] || RB_METRICS.visits, op = {'>=':'≥','>':'>','<=':'≤','<':'<'}[c.op] || '≥';
+  const m = RB_METRICS[c.metric] || RB_METRICS.visits, op = {'>=':'لا يقل عن','>':'أكثر من','<=':'لا يزيد عن','<':'أقل من'}[c.op] || 'لا يقل عن';   // كلمات بدل الرموز: ≥ بتتعكس في الاتجاه من اليمين لليسار وبتتقري غلط
   let lbl = m.label; if(m.results) lbl += ` (${(c.results||[]).join('، ') || '—'})`;
   return `${lbl} ${op} ${c.value}${m.unit||''}`;
+}
+// ---- فلتر المندوب + الشرح التفصيلي لحساب الحافز ----
+let rbRepSel = 'all';
+function rbSetRep(v){ rbRepSel = v; renderView(); }
+function rbRowFor(repId){ return repBonusRowsForMonth(repBonusMonth, rbNormalize(rbCurrent())).find(r=>r.repId===repId); }
+function rbExplainText(r, month, workDays){
+  const money = n => rbFm(n), out = [];
+  out.push(`🧾 حافز ${r.name} — شهر ${month}`, `أيام العمل: ${workDays} · زيارات الشهر: ${r.visitCount}`, '');
+  let i = 0;
+  r.parts.filter(p=>p.enabled).forEach(p=>{
+    i++;
+    out.push(`${i}) ${p.label} — ${money(p.amount)} ج (من أقصى ${money(p.max)} ج)`, `القاعدة: ${p.rule}`);
+    p.lines.forEach(l=>out.push(`• ${l}`));
+    if(p.groups && p.groups.length){
+      out.push('التفاصيل:');
+      p.groups.forEach(g=>out.push(`  ${g.ok?'✓':'✗'} ${g.label}: ${g.vals.join(' | ')}`));
+    }
+    out.push(`🧮 ${p.calc}`, '');
+  });
+  out.push(`💰 إجمالي الحافز: ${money(r.bonus)} ج.م`);
+  return out.join('\n');
+}
+function rbCopyExplain(repId){
+  const r = rbRowFor(repId); if(!r) return;
+  const txt = rbExplainText(r, repBonusMonth, workDaysInMonth(repBonusMonth, rbNormalize(rbCurrent())));
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>toast('تم نسخ الشرح ✔','ok')).catch(()=>{ prompt('انسخ الشرح:', txt); });
+}
+function rbWaExplain(repId){
+  const r = rbRowFor(repId); if(!r) return;
+  const txt = rbExplainText(r, repBonusMonth, workDaysInMonth(repBonusMonth, rbNormalize(rbCurrent())));
+  window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank');
+}
+function rbExplainHTML(r, month, workDays, open){
+  const money = n => rbFm(n);
+  const blocks = r.parts.filter(p=>p.enabled).map((p,i)=>`
+    <div class="rbEx">
+      <div class="rbExHd"><span>${p.ic} ${i+1}) ${escapeHTML(p.label)}</span><b>${money(p.amount)} ج <small>(من ${money(p.max)} ج)</small></b></div>
+      <div class="rbExRule"><b>القاعدة:</b> ${escapeHTML(p.rule)}</div>
+      ${p.lines.length?`<ul class="rbExList">${p.lines.map(l=>`<li>${escapeHTML(l)}</li>`).join('')}</ul>`:''}
+      ${p.groups && p.groups.length ? `<details class="rbExDays"><summary>📋 تفاصيل ${p.type==='goal' && p.groups[0] && /^الأسبوع/.test(p.groups[0].label) ? 'الأسابيع' : 'الأيام'} (${p.groups.filter(g=>g.ok).length} ✓ من ${p.groups.length})</summary>
+        <div class="tableWrap"><table><thead><tr><th>${/^الأسبوع/.test(p.groups[0].label)?'الأسبوع':'اليوم'}</th>${(p.groups.cols||[]).map(c=>`<th>${escapeHTML(c)}</th>`).join('')}<th>النتيجة</th></tr></thead>
+        <tbody>${p.groups.map(g=>`<tr><td>${escapeHTML(g.label)}</td>${g.vals.map(v=>`<td>${escapeHTML(v)}</td>`).join('')}<td>${g.ok?'<span class="badge badge-teal">✓ حقق</span>':'<span class="badge badge-red">✗ لم يحقق</span>'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      <div class="rbExCalc">🧮 ${escapeHTML(p.calc)}</div>
+    </div>`).join('') || '<div class="smallMuted">مفيش قواعد مفعّلة</div>';
+  return `<details class="rbExRep" ${open?'open':''}>
+    <summary><span class="nm">${escapeHTML(r.name)}</span><span class="smallMuted">📋 ${r.visitCount} زيارة</span><span class="amt">${money(r.bonus)} ج.م</span></summary>
+    <div class="rbExBody">
+      <div class="rbExTop smallMuted">شهر ${month} · أيام العمل ${workDays} · ${r.parts.filter(p=>p.enabled).length} قاعدة مفعّلة</div>
+      ${blocks}
+      <div class="rbExTotal">💰 إجمالي حافز ${escapeHTML(r.name)}: <b>${money(r.bonus)} ج.م</b></div>
+      <div class="rbActions"><button class="btn btn-ghost btn-sm" onclick="rbCopyExplain('${r.repId}')">📋 نسخ الشرح</button><button class="btn btn-ghost btn-sm" onclick="rbWaExplain('${r.repId}')">📲 إرسال واتساب</button></div>
+    </div></details>`;
 }
 function viewRepBonus(){
   const month = repBonusMonth;
@@ -7204,6 +7332,8 @@ function viewRepBonus(){
   const dirty = !!rbDraft && JSON.stringify(rbNormalize(rbDraft)) !== JSON.stringify(REP_BONUS_RULES);
   const rows = repBonusRowsForMonth(month, rules);
   const totalBonus = rows.reduce((s,r)=>s+r.bonus,0);
+  if(rbRepSel!=='all' && !rows.some(r=>r.repId===rbRepSel)) rbRepSel = 'all';
+  const shown = rbRepSel==='all' ? rows : rows.filter(r=>r.repId===rbRepSel);
   const resultNames = currentResultDefs().map(d=>d.name);
   const workDays = workDaysInMonth(month, rules);
   const extraHolidays = Number((rules.holidayOverrides||{})[month])||0;
@@ -7294,7 +7424,7 @@ function viewRepBonus(){
       <button type="button" class="rbAddOpt" onclick="rbAddRule('${o.k}')"><span class="ic">${o.ic}</span><div><b>${o.name}</b><small>${o.desc}</small></div></button>`).join('')}</div>` : '';
   const dayChips = DAYS.map(([v,l])=>`<label class="rbChip ${rules.offDays.includes(Number(v))?'on':''}"><input type="checkbox" ${rules.offDays.includes(Number(v))?'checked':''} onchange="rbToggleDay(${v}, this.checked)">${l}</label>`).join('');
   const SP = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫'];
-  const repCards = rows.length ? rows.map(r=>`
+  const repCards = shown.length ? shown.map(r=>`
     <div class="rbRep">
       <div class="rbRepTop"><span class="nm">${escapeHTML(r.name)}</span><span class="amt">${money(r.bonus)} ج.م</span></div>
       <div class="rbRepChips"><span title="زيارات الشهر">📋 ${r.visitCount}</span>
@@ -7333,10 +7463,17 @@ function viewRepBonus(){
     <div class="card">
       <div class="rbBar">
         <input type="month" value="${month}" onchange="repBonusMonth=this.value; renderView();">
-        <span class="badge badge-teal" style="padding:7px 12px;">إجمالي حوافز الشهر: ${money(totalBonus)} ج.م</span>
+        <select onchange="rbSetRep(this.value)" title="اختار مندوب"><option value="all" ${rbRepSel==='all'?'selected':''}>👥 كل المناديب (${rows.length})</option>${rows.map(r=>`<option value="${r.repId}" ${rbRepSel===r.repId?'selected':''}>${escapeHTML(r.name)}</option>`).join('')}</select>
+        <span class="badge badge-teal" style="padding:7px 12px;">${rbRepSel==='all'?'إجمالي حوافز الشهر':'حافز '+escapeHTML(shown[0].name)}: ${money(shown.reduce((a,r)=>a+r.bonus,0))} ج.م</span>
         ${dirty?'<span class="rbDirty">معاينة بتعديلات لم تُحفظ</span>':''}
       </div>
       <div class="rbReps">${repCards}</div>
+    </div>
+
+    <div class="card">
+      <div class="panelTitle" style="font-weight:800;margin-bottom:4px;">📖 شرح حساب الحافز بالتفصيل</div>
+      <div class="smallMuted" style="margin-bottom:10px;">لكل قاعدة: المعادلة، أرقام المندوب الفعلية، والحساب النهائي — ${rbRepSel==='all'?'افتح اسم المندوب لعرض شرحه، أو اختار مندوب من الفلتر فوق':'تقدر تنسخ الشرح أو تبعته واتساب للمندوب'}.${dirty?' <b style="color:var(--red)">(الشرح بالقواعد المعدّلة غير المحفوظة)</b>':''}</div>
+      ${shown.length ? shown.map(r=>rbExplainHTML(r, month, workDays, rbRepSel!=='all')).join('') : '<div class="chatEmpty">لا يوجد مناديب نشطين</div>'}
     </div>
   `;
 }
@@ -12812,7 +12949,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.82): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.83): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
