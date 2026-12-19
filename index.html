@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.86)</title>
+<title>Ziedane CRM (v3.87)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.86';
+const APP_VERSION = '3.87';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -2128,10 +2128,12 @@ lazyListen('complaints', ()=>{
   if(document.getElementById('ccOverlay')) ccRender();
   if(currentView==='dashboard' && reportsTab==='complaints' && !document.activeElement?.closest?.('input,textarea,select')) renderView();
 });
-lazyScoped('claims', 'claims', l=>{ CLAIMS = l; });
+const _trimDoc = d=>{ for(const k in d){ if(k!=='id' && typeof d[k]==='string') d[k] = d[k].replace(/\s+/g,' ').trim(); } return d; };   // مسافات زيادة في الأسماء/المدن/حالات الدفع
+const _trimList = l=>l.map(_trimDoc);
+lazyScoped('claims', 'claims', l=>{ CLAIMS = _trimList(l); });
 lazyScoped('agreements', 'agreements', l=>{ AGREEMENTS = l; });
-lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = l; });
-lazyScoped('citySales', 'citySales', l=>{ CITY_SALES_RAW = l; rebuildCitySales(); });
+lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = _trimList(l); });
+lazyScoped('citySales', 'citySales', l=>{ CITY_SALES_RAW = _trimList(l); rebuildCitySales(); });
 lazyListen('salesAnalytics', ()=>db.collection('salesAnalytics'), snap=>{ SALES_ANALYTICS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('salesAnalytics'); });
 lazyListen('plannedVisits', ()=>(CURRENT_USER && CURRENT_USER.role==='rep' && CURRENT_USER.repId) ? db.collection('plannedVisits').where('repId','==',CURRENT_USER.repId) : db.collection('plannedVisits'), snap=>{ PLANNED_VISITS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('plannedVisits'); });
 lazyListen('usage', ()=>db.collection('usage').where('date','>=',localISO(new Date(Date.now()-60*86400000))), snap=>{ USAGE = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('usage'); });
@@ -2353,6 +2355,7 @@ function attachListeners(){
   }, err=>console.error('announcements listener', err)));
 
   scopedListen('customers', list=>{
+    list.forEach(_trimDoc);
     CUSTOMERS = list.sort((a,b)=>String(a.code||'')<String(b.code||'') ? -1 : String(a.code||'')>String(b.code||'') ? 1 : 0);
     softRender();
   });
@@ -2424,11 +2427,15 @@ function repCities(){
 function scopeByCity(list){ const cities = repCities(); return cities ? list.filter(c=>cities.includes(c.city)) : list; }
 function visibleCustomers(){ return scopeByCity(CUSTOMERS); }
 function claimsPeriod(){ const ks = claimPeriodKeys(); if(!ks.length) return ''; const p = claimsFilters.period; return (p==='*' || ks.includes(p)) ? p : ks[ks.length-1]; }
-function visibleClaims(){
-  const base = scopeByCity(CLAIMS), p = claimsPeriod();
+function claimsInPeriod(base){
+  const p = claimsPeriod();
   if(!p || p==='*') return base;   // '*' = آخر رقم لكل عميل (الشكل القديم)
   return base.filter(c=>!c.periods || (c.periods[p]!=null && c.periods[p]!=='')).map(c=>c.periods ? {...c, netSales:Number(c.periods[p])||0} : c);
 }
+const claimsP = ()=>claimsInPeriod(CLAIMS);   // كل المطالبات (من غير نطاق المدن) على الفترة المختارة - للتقارير
+function visibleClaims(){ return claimsInPeriod(scopeByCity(CLAIMS)); }
+function claimsPeriodSelect(){ const ks = claimPeriodKeys(); if(!ks.length) return ''; const cur = claimsPeriod();
+  return `<select onchange="claimsFilters.period=this.value; claimsFilters.all=false; renderView(); if(reportsTab==='claims') setTimeout(drawClaimsChart,30);" title="الفترة">${ks.slice().reverse().map(k=>`<option value="${k}" ${cur===k?'selected':''}>${periodLabel(k)}</option>`).join('')}<option value="*" ${cur==='*'?'selected':''}>كل الفترات (آخر رقم لكل عميل)</option></select>`; }
 function visibleCustomerSales(){ return scopeByCity(CUSTOMER_SALES); }
 function visibleCitySales(){ return scopeByCity(CITY_SALES); }
 function visibleSalesAnalytics(){ return scopeByCity(SALES_ANALYTICS); }
@@ -3632,7 +3639,7 @@ function ceoMonthlySales(n){
 }
 function ceoClaimsData(){
   const g = {}; let tot = 0, cnt = 0;
-  CLAIMS.forEach(c=>{ const n = Number(c.netSales)||0; if(n<=0) return; const k = c.paymentStatus||'غير محدد'; g[k] = (g[k]||0)+n; tot += n; cnt++; });
+  claimsP().forEach(c=>{ const n = Number(c.netSales)||0; if(n<=0) return; const k = c.paymentStatus||'غير محدد'; g[k] = (g[k]||0)+n; tot += n; cnt++; });
   return {g, tot, cnt};
 }
 function ceoHomeHTML(ctx){
@@ -5624,6 +5631,56 @@ async function publishPortalAccounts(){
     const ops = [];
     seen.forEach((data,k)=>ops.push({ref:col.doc(k), data}));
     existing.docs.forEach(d=>{ if(!seen.has(d.id) && d.data().active!==false) ops.push({ref:d.ref, data:{active:false}, merge:true}); });
+    await commitOps(ops.map(o=>bt=>o.merge ? bt.set(o.ref,o.data,{merge:true}) : bt.set(o.ref,o.data)), 'حسابات البوابة');
+    await db.collection('appConfig').doc('portal').set({notifyUid: uid||'', notifyName: u ? (u.name||u.username||'') : ''}, {merge:true});
+    toast(uid ? `هيوصل الإشعار لـ ${u ? (u.name||u.username) : ''} ✔` : 'تم إلغاء المستلم','ok');
+  }catch(e){ console.error(e); toast('فشل الحفظ','err'); }
+}
+// نشر كتالوج العملاء: الأصناف المتاحة بس (كمية > 0) بأسعارها وخصومها وبونصها - من غير الكميات
+async function publishPortalCatalog(){
+  if(CURRENT_USER.role!=='admin'){ toast('النشر للأدمن فقط','err'); return; }
+  const items = INVENTORY.filter(i=>i.itemName && Number(i.quantity)>0).map(i=>({
+    n: String(i.itemName), c: String(i.company||''),
+    p: Number(i.publicPrice)||0, d: Number(i.pharmacyDiscount)||0,
+    // ملحوظة: Firestore مبيقبلش مصفوفة جوه مصفوفة، فشرائح البونص بتتخزن {q: الكمية, g: الهدية}
+    b: bonusTiersFor(i.itemName, i.company).map(t=>({q: Number(t.qty)||0, g: Number(t.bonusQty)||0})).filter(t=>t.q>0 && t.g>0)
+  })).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
+  if(!items.length){ toast('مفيش أصناف كميتها أكبر من صفر في المخزون','err'); return; }
+  if(!confirm(`هيتم نشر ${items.length} صنف متاح للعملاء بأسعارها وخصوماتها والبونص (بدون الكميات).\nمتابعة؟`)) return;
+  toast('جاري النشر...','warn');
+  try{
+    const CH = 350, chunks = [];
+    for(let i=0;i<items.length;i+=CH) chunks.push(items.slice(i,i+CH));
+    const batch = db.batch(), col = db.collection('catalog');
+    chunks.forEach((arr,ix)=>batch.set(col.doc('chunk_'+String(ix).padStart(3,'0')), {items:arr}));
+    const old = await col.get();
+    old.docs.forEach(d=>{ if(d.id.startsWith('chunk_') && parseInt(d.id.slice(6),10)>=chunks.length) batch.delete(d.ref); });
+    batch.set(col.doc('meta'), {version: Date.now(), chunks: chunks.length, count: items.length, publishedAt: firebase.firestore.FieldValue.serverTimestamp(), publishedBy: CURRENT_USER.name||CURRENT_USER.username||''});
+    batch.set(db.collection('appConfig').doc('portal'), {catalogPublishedAt: firebase.firestore.FieldValue.serverTimestamp(), catalogCount: items.length}, {merge:true});
+    await batch.commit();
+    if(typeof logAudit==='function') logAudit('edit','catalog',`نشر كتالوج العملاء (${items.length} صنف)`);
+    toast(`تم نشر ${items.length} صنف للعملاء ✔`,'ok');
+  }catch(e){ console.error(e); toast('فشل النشر: ' + (e.code==='permission-denied' ? 'الصلاحيات (راجع قواعد Firestore)' : (e.message||e.code||'خطأ غير معروف')),'err'); }
+}
+// تفعيل العملاء: بيكتب قايمة الأكواد المسموح لها تدخل البوابة (portalAccounts) - وبيوقف اللي اتشالوا
+async function publishPortalAccounts(){
+  if(CURRENT_USER.role!=='admin'){ toast('التفعيل للأدمن فقط','err'); return; }
+  const seen = new Map(); let skipped = 0, dup = 0;
+  CUSTOMERS.forEach(c=>{
+    const k = portalKey(c.code);
+    if(!k){ skipped++; return; }
+    if(seen.has(k)){ dup++; return; }
+    seen.set(k, {code:String(c.code), name:c.name||'', city:c.city||'', active:true});
+  });
+  if(!seen.size){ toast('مفيش عملاء أكوادهم صالحة','err'); return; }
+  if(!confirm(`هيتم تفعيل ${seen.size} عميل للدخول على البوابة${skipped?`\n(${skipped} عميل كودهم غير مدعوم - لازم حروف إنجليزي/أرقام)`:''}${dup?`\n(${dup} كود مكرر)`:''}\nمتابعة؟`)) return;
+  toast('جاري التفعيل...','warn');
+  try{
+    const col = db.collection('portalAccounts');
+    const existing = await col.get();
+    const ops = [];
+    seen.forEach((data,k)=>ops.push({ref:col.doc(k), data}));
+    existing.docs.forEach(d=>{ if(!seen.has(d.id) && d.data().active!==false) ops.push({ref:d.ref, data:{active:false}, merge:true}); });
     for(let i=0;i<ops.length;i+=400){
       const b = db.batch();
       ops.slice(i,i+400).forEach(o=>o.merge ? b.set(o.ref,o.data,{merge:true}) : b.set(o.ref,o.data));
@@ -6755,6 +6812,7 @@ function _rowSig(o){
   return JSON.stringify(keys.map(k=>[k, o[k]]));
 }
 /* ---------- كتابة على دفعات صغيرة مع مهلة وإعادة محاولة وعرض التقدم (عشان الرفع ماييجيش يعلّق من غير رسالة) ---------- */
+function withTimeout(p, label, ms){ return Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||'العملية')+' اتأخرت أكتر من اللازم - راجع النت وحاول تاني')), ms||60000))]); }
 function impProgress(txt){ ['importConfirmBtn','custImpGo'].forEach(id=>{ const b = document.getElementById(id); if(b) b.textContent = '⏳ '+txt; }); }
 async function commitOps(ops, label, size){
   size = size || 200; const total = ops.length;
@@ -6778,7 +6836,8 @@ async function commitOps(ops, label, size){
 async function replaceCollectionData(collName, rows){
   // مزامنة ذكية بدل "امسح الكل واكتب الكل": بنقارن محتوى كل صف بالمستندات الموجودة، فنكتب الجديد والمتغيّر بس ونمسح اللي اختفى.
   // ده بيقلل القراءات والكتابات (وتكلفة Firebase) بشكل كبير، لأن كل جهاز متصل كان بيستلم كل المستندات من جديد مع كل استيراد.
-  const existing = await db.collection(collName).get();
+  rows = rows.map(r=>_trimDoc({...r}));
+  const existing = await withTimeout(db.collection(collName).get(), 'قراءة '+collName);
   const pool = new Map();                                   // توقيع المحتوى -> مستندات موجودة لسه ماتطابقتش
   existing.docs.forEach(d=>{ const sg = _rowSig(d.data()); (pool.get(sg) || pool.set(sg, []).get(sg)).push(d.id); });
   const toAdd = [];
@@ -8753,7 +8812,7 @@ function crmIntel(){
     if(!lastV[cd] || v.date>lastV[cd]) lastV[cd] = v.date;
     if(v.date>=d90){ cnt90[cd] = (cnt90[cd]||0)+1; rsum[cd] = (rsum[cd]||0)+(Number(v.rating)||0); }
   });
-  const claimBy = {}; CLAIMS.forEach(c=>{ const n = Number(c.netSales)||0; if(c.code && n>0) claimBy[c.code] = (claimBy[c.code]||0)+n; });
+  const claimBy = {}; claimsP().forEach(c=>{ const n = Number(c.netSales)||0; if(c.code && n>0) claimBy[c.code] = (claimBy[c.code]||0)+n; });
   const avg = (s,a,b)=>{ let t=0,n=0; for(let i=a;i<=b;i++){ if(i>=0&&i<24){ t+=s[i]; n++; } } return n ? t/n : 0; };
   const list = scopeByCity(CUSTOMERS).map(c=>{
     const s = series[c.code] || Array(24).fill(0), total12 = s.slice(cur-11, cur+1).reduce((a,b)=>a+b,0);
@@ -9750,7 +9809,7 @@ function viewClaimsReport(){
     return `<div class="card"><div class="emptyState"><div class="ic">💵</div><div class="t">لا توجد بيانات مطالبات بعد</div><div class="smallMuted">استوردي البيانات من صفحة "المطالبات" أولاً</div></div></div>`;
   }
   const groups = {};
-  CLAIMS.forEach(c=>{
+  claimsP().forEach(c=>{
     const k = c.paymentStatus || 'غير محدد';
     if(!groups[k]) groups[k] = {count:0, sum:0};
     if(claimCounts(c)) groups[k].count++;
@@ -9785,6 +9844,7 @@ function viewClaimsReport(){
     <div class="card">
       <div class="pageHead" style="margin-bottom:8px;">
         <h2 style="font-size:15px;">توزيع المطالبات حسب حالة الدفع</h2>
+        ${claimsPeriodSelect()}
         <button class="btn btn-outline btn-sm" onclick="shareClaimsReportWhatsApp()">📤 واتساب</button>
       </div>
       <div class="chartBox" style="height:170px;max-width:520px;margin:0 auto;"><canvas id="chClaimsBar"></canvas></div>
@@ -9799,7 +9859,7 @@ function drawClaimsChart(){
   destroyCharts(['chClaimsBar']);
   if(reportsTab!=='claims' || !CLAIMS.length) return;
   const groups = {};
-  CLAIMS.forEach(c=>{
+  claimsP().forEach(c=>{
     const k = c.paymentStatus || 'غير محدد';
     groups[k] = (groups[k]||0) + (Number(c.netSales)||0);
   });
@@ -10402,7 +10462,7 @@ function updateCustomerSalesResults(){
 // هدف المبيعات للعميل: متوسط المبيعات الفعلي = 70% من الهدف (مقرب لأقرب 1000)
 const CUST_TARGET_PCT = 70, CUST_TARGET_ROUND = 1000;
 function custSalesTarget(c){ const a = calcActualAverage(c); return a>0 ? Math.round(a/(CUST_TARGET_PCT/100)/CUST_TARGET_ROUND)*CUST_TARGET_ROUND : 0; }
-function custClaimNet(code){ const x = CLAIMS.find(k=>String(k.code)===String(code)); return x ? (Number(x.netSales)||0) : null; }
+function custClaimNet(code){ const x = claimsP().find(k=>String(k.code)===String(code)); return x ? (Number(x.netSales)||0) : null; }
 function customerSalesCSV(){
   const list = filteredCustomerSales(), q = v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const rows = [['الكود','الاسم','المدينة','حالة الدفع','سنة '+customerSalesFilters.year,'متوسط فعلي','هدف','المطالبة الحالية']].concat(list.map(c=>{ const cn = custClaimNet(c.code); return [c.code,c.name,c.city,c.paymentStatus||'',Number(c.total)||0,Math.round(calcActualAverage(c)),custSalesTarget(c)||'',cn==null?'':cn]; }));
@@ -10489,11 +10549,7 @@ async function addMissingCustomersFromSales(rows){
     const have = new Set(CUSTOMERS.map(c=>String(c.code).trim())), seen = new Set(), fresh = [];
     rows.forEach(r=>{ const k = String(r.code||'').trim(); if(k && !have.has(k) && !seen.has(k)){ seen.add(k); fresh.push(r); } });
     if(!fresh.length) return;
-    for(let i=0;i<fresh.length;i+=400){
-      const b = db.batch();
-      fresh.slice(i,i+400).forEach(r=>b.set(db.collection('customers').doc(), {code:String(r.code).trim(), name:r.name||'', gov:'', city:r.city||'', area:r.area||'', address:'', phone:'', payment:r.paymentStatus||'', taxId:'', license:'', spatial:'', source:'salesImport', createdAt: firebase.firestore.FieldValue.serverTimestamp()}));
-      await b.commit();
-    }
+    await commitOps(fresh.map(r=>{ const ref = db.collection('customers').doc(); return bt=>bt.set(ref, {code:String(r.code).trim(), name:r.name||'', gov:'', city:r.city||'', area:r.area||'', address:'', phone:'', payment:r.paymentStatus||'', taxId:'', license:'', spatial:'', source:'salesImport', createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'إضافة عملاء جدد');
     logAudit('import','customers', `إضافة ${fresh.length} عميل جديد من شيت مبيعات العملاء (محتاجين استكمال بيانات)`);
     toast(`⚠️ اتضاف ${fresh.length} عميل جديد لقاعدة العملاء - كمّل بياناتهم`,'warn');
     if(confirm(`اتضاف ${fresh.length} عميل جديد لقاعدة العملاء من شيت المبيعات (الكود والاسم والمدينة والمنطقة بس).\nتفتح قاعدة العملاء على الجداد دلوقتي عشان تكمّل بياناتهم؟`)){
@@ -10503,7 +10559,8 @@ async function addMissingCustomersFromSales(rows){
   }catch(e){ console.error(e); toast('تم استيراد المبيعات لكن تعذّرت إضافة العملاء الجدد تلقائيًا - راجع قاعدة العملاء','warn'); }
 }
 async function replaceCollectionDataByYear(collName, rows, year){
-  const existing = await db.collection(collName).where('year','==',year).get();
+  rows = rows.map(r=>_trimDoc({...r}));
+  const existing = await withTimeout(db.collection(collName).where('year','==',year).get(), 'قراءة القديم');
   await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
   await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, year, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
 }
@@ -11035,7 +11092,8 @@ async function handleCitySalesExcelImport(file){
 }
 
 async function replaceCollectionDataByDate(collName, rows, dateStr){
-  const existing = await db.collection(collName).where('date','==',dateStr).get();
+  rows = rows.map(r=>_trimDoc({...r}));
+  const existing = await withTimeout(db.collection(collName).where('date','==',dateStr).get(), 'قراءة القديم');
   // الأول نكتب الجديد وبعدين نمسح القديم (مش العكس) عشان فشل الشبكة في النص مايضيّعش بيانات اليوم
   await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
   await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
@@ -12108,7 +12166,7 @@ function printRepsSummary(){
 function shareClaimsReportWhatsApp(){
   if(!CLAIMS.length){ toast('لا توجد بيانات لمشاركتها','warn'); return; }
   const groups = {};
-  CLAIMS.forEach(c=>{
+  claimsP().forEach(c=>{
     const k = c.paymentStatus || 'غير محدد';
     if(!groups[k]) groups[k] = {count:0, sum:0};
     if(claimCounts(c)) groups[k].count++;
@@ -13004,7 +13062,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.86): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.87): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
