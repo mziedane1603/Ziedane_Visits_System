@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.87)</title>
+<title>Ziedane CRM (v3.88)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.87';
+const APP_VERSION = '3.88';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -6815,13 +6815,13 @@ function _rowSig(o){
 function withTimeout(p, label, ms){ return Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||'العملية')+' اتأخرت أكتر من اللازم - راجع النت وحاول تاني')), ms||60000))]); }
 function impProgress(txt){ ['importConfirmBtn','custImpGo'].forEach(id=>{ const b = document.getElementById(id); if(b) b.textContent = '⏳ '+txt; }); }
 async function commitOps(ops, label, size){
-  size = size || 200; const total = ops.length;
+  size = size || 100; const total = ops.length;
   for(let i=0;i<total;i+=size){
     const chunk = ops.slice(i,i+size);
     for(let at=1;;at++){
       try{
         const b = db.batch(); chunk.forEach(f=>f(b));
-        await Promise.race([b.commit(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),40000))]);
+        await Promise.race([b.commit(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),60000))]);
         break;
       }catch(e){
         console.error('batch fail', label, i, at, e);
@@ -6848,8 +6848,10 @@ async function replaceCollectionData(collName, rows){
   const toDelete = []; pool.forEach(arr=>arr.forEach(id=>toDelete.push(id)));
   // الأول نكتب الجديد وبعدين نمسح القديم: لو الاتصال قطع في النص، القديم لسه موجود (وإعادة الاستيراد بتنضّف التكرار)
   const addOps = toAdd.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); });
-  await commitOps(addOps, 'كتابة الجديد');
-  await commitOps(toDelete.map(id=>{ const ref = db.collection(collName).doc(id); return bt=>bt.delete(ref); }), 'مسح القديم');
+  try{
+    await commitOps(addOps, 'كتابة الجديد');
+    await commitOps(toDelete.map(id=>{ const ref = db.collection(collName).doc(id); return bt=>bt.delete(ref); }), 'مسح القديم');
+  }catch(e){ logAudit('edit', collName, 'فشل استيراد (أعد الرفع، مش هيتكرر): '+((e&&e.message)||'')); throw e; }
   return {kept: rows.length - toAdd.length, added: toAdd.length, deleted: toDelete.length};
 }
 
@@ -10558,11 +10560,24 @@ async function addMissingCustomersFromSales(rows){
     }
   }catch(e){ console.error(e); toast('تم استيراد المبيعات لكن تعذّرت إضافة العملاء الجدد تلقائيًا - راجع قاعدة العملاء','warn'); }
 }
+// كتابة آمنة: الجديد يتكتب بالكامل الأول، ولو فشل بنمسح اللي اتكتب منه (القديم ما اتلمسش)، وبعدها بس بنمسح القديم
+async function safeReplace(collName, newDocs, oldRefs){
+  const newRefs = newDocs.map(()=>db.collection(collName).doc());
+  try{
+    await commitOps(newDocs.map((d,i)=>bt=>bt.set(newRefs[i], {...d, createdAt: firebase.firestore.FieldValue.serverTimestamp()})), 'كتابة الجديد');
+  }catch(e){
+    impProgress('فشل - جاري التراجع...');
+    try{ await commitOps(newRefs.map(r=>bt=>bt.delete(r)), 'تراجع', 100); }catch(e2){ console.error('rollback failed', e2); }
+    logAudit('edit', collName, 'فشل استيراد (القديم لم يُمس): '+((e&&e.message)||''));
+    throw new Error('الرفع فشل والبيانات القديمة سليمة (لم يتم مسح أي شيء). '+((e&&e.message)||''));
+  }
+  try{ await commitOps(oldRefs.map(r=>bt=>bt.delete(r)), 'مسح القديم'); }
+  catch(e){ logAudit('edit', collName, 'الجديد اتكتب بس مسح القديم وقف: '+((e&&e.message)||'')); throw new Error('الجديد اتكتب كامل لكن مسح القديم وقف - أعد الرفع نفس الملف عشان يتنضف التكرار. '+((e&&e.message)||'')); }
+}
 async function replaceCollectionDataByYear(collName, rows, year){
-  rows = rows.map(r=>_trimDoc({...r}));
+  rows = rows.map(r=>_trimDoc({...r, year}));
   const existing = await withTimeout(db.collection(collName).where('year','==',year).get(), 'قراءة القديم');
-  await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
-  await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, year, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
+  await safeReplace(collName, rows, existing.docs.map(d=>d.ref));
 }
 
 /* ==========================================================================
@@ -11092,11 +11107,9 @@ async function handleCitySalesExcelImport(file){
 }
 
 async function replaceCollectionDataByDate(collName, rows, dateStr){
-  rows = rows.map(r=>_trimDoc({...r}));
+  rows = rows.map(r=>_trimDoc({...r, date:dateStr}));
   const existing = await withTimeout(db.collection(collName).where('date','==',dateStr).get(), 'قراءة القديم');
-  // الأول نكتب الجديد وبعدين نمسح القديم (مش العكس) عشان فشل الشبكة في النص مايضيّعش بيانات اليوم
-  await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
-  await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
+  await safeReplace(collName, rows, existing.docs.map(d=>d.ref));
 }
 
 /* ==========================================================================
@@ -13062,7 +13075,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.87): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.88): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
