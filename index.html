@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.84)</title>
+<title>Ziedane CRM (v3.85)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.84';
+const APP_VERSION = '3.85';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3787,7 +3787,7 @@ function repCalmHTML(ctx){
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="goTo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}${act.map(t=>`<button class="hkTile" onclick="repHomeAct('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${(top.length||needs.length) ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">🎯 محتاج إيه النهارده؟</h3>${needs.map(n=>`<div class="iAlert" onclick="${n[2]}"><b>${n[0]} ${n[1]}</b></div>`).join('')}${top.length?`<div class="smallMuted" style="margin:8px 0 4px;">🔥 ابدأ بالعملاء دول:</div>`+top.map(x=>asstRow(x, escapeHTML((x.reasons||[]).slice(0,2).join(' · ')||'أولوية عادية'))).join(''):''}</div>` : ''}
     ${slow.length ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">💡 فكرة: حرّك الرواكد</h3><div class="smallMuted" style="margin-bottom:6px;">أصناف عندنا منها كتير ومتباعتش من ${invSlowDays()} يوم+ - اعرضها في زياراتك النهارده (اللي عليها بونص أحسن)</div>
-      ${slow.slice(0,3).map(i=>{ const t = bonusTiersFor(i.itemName,i.company).slice(0,2).map(x=>`🎁 ${x.qty}+${x.bonusQty}`).join(' '); return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span><div class="s">${Number(i.quantity)||0} متاح · آخر بيع من ${invDaysSince(invLastSell(i))} يوم${t?' · '+t:''}</div></div>`; }).join('')}
+      ${slow.slice(0,3).map(i=>{ const t = bonusTiersFor(i.itemName,i.company).slice(0,2).map(x=>`🎁 ${x.qty}+${x.bonusQty}`).join(' '); return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span><div class="s">${Number(i.quantity)||0} متاح · آخر بيع ${invAgoTxt(i)}${t?' · '+t:''}</div></div>`; }).join('')}
       <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="openInventorySlow()">كل الرواكد (${slow.length}) ‹</button></div>` : ''}
     <details class="card hkDet"><summary>➕ المزيد: نصيحة وتنبيهات وأعلى المناديب <small>اضغط للفتح</small></summary>
       ${repTipHTML()}${welcomeBannerHTML()}${dashboardAttentionHTML(ctx.list)}${repStaleCustomersWidgetHTML()}${topRepsCardHTML()}
@@ -5042,9 +5042,10 @@ const invLastSell = i=>i.lastSale || INV_DEFAULT_DATE;
 const invEstBuy = i=>!i.lastPurchase || i.lastPurchase===INV_DEFAULT_DATE;
 const invEstSell = i=>!i.lastSale || i.lastSale===INV_DEFAULT_DATE;
 function invDaysSince(iso){ const d = new Date(iso+'T00:00:00'); return isNaN(d) ? 0 : Math.max(0, Math.floor((Date.now()-d.getTime())/864e5)); }
+const invAgoTxt = i=> invEstSell(i) ? 'متباعش' : 'من '+invDaysSince(invLastSell(i))+' يوم';
 function invDateTxt(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'/'+m[2]+'/'+m[1] : '-'; }
 function invDateCell(i,f){ const est = f==='sale' ? invEstSell(i) : invEstBuy(i), iso = f==='sale' ? invLastSell(i) : invLastBuy(i);
-  return `<span ${est?'class="smallMuted" title="مفيش تاريخ مسجل: محسوب من أول 2026"':''}>${invDateTxt(iso)}${est?' *':''}</span>`; }
+  return est ? `<span class="smallMuted" title="مفيش تاريخ مسجل في الملف">${f==='sale'?'متباعش':'-'}</span>` : `<span>${invDateTxt(iso)}</span>`; }
 let invTab = 'list', invAn = {hideEst:false, company:'', pay:'', by:'company'};
 function invSlowDays(){ let n = 60; try{ n = Number(localStorage.getItem('crmSlowDays'))||60; }catch(e){} return n; }
 function setInvSlowDays(n){ try{ localStorage.setItem('crmSlowDays', String(n)); }catch(e){} renderView(); }
@@ -5076,7 +5077,7 @@ function invMiniRows(arr, kind, max){
   return arr.slice(0,max).map(i=>{ const q = Number(i.quantity)||0, tiers = bonusTiersFor(i.itemName,i.company).slice(0,2).map(t=>`🎁 ${t.qty}+${t.bonusQty}`).join(' ');
     const sd = invDaysSince(invLastSell(i));
     return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span>
-      <div class="s">${fm(q)} متاح${kind==='slow'?` · آخر بيع من ${sd} يوم${invEstSell(i)?' (تقديري)':''}`:''}${kind==='hot'&&tiers?' · '+tiers:''}${kind==='top'&&sd>=invSlowDays()?` · ⚠️ آخر بيع من ${sd} يوم`:''}</div></div>`; }).join('');
+      <div class="s">${fm(q)} متاح${kind==='slow'?` · آخر بيع ${invAgoTxt(i)}`:''}${kind==='hot'&&tiers?' · '+tiers:''}${kind==='top'&&sd>=invSlowDays()?` · ⚠️ آخر بيع ${invAgoTxt(i)}`:''}</div></div>`; }).join('');
 }
 // تنبيهات المندوب: 3 قوايم مختصرة فوق صفحة المخزون
 function invAlertsCardHTML(){
@@ -5095,7 +5096,7 @@ function viewInventoryAnalysis(){
   const nm = i=>`<td><b>${escapeHTML(i.itemName||'')}</b></td><td>${escapeHTML(i.company||'')}${i.paymentStatus?` <span class="badge badge-gray">${escapeHTML(i.paymentStatus)}</span>`:''}</td>`;
   const hotRows = I.hot.slice(0,30).map(i=>`<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${tiers(i)}</td><td>${invDateCell(i,'sale')}</td></tr>`).join('');
   const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${costTxt(i)}</td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
-  const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${costTxt(i)}</td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')} <span class="smallMuted">(${sd} يوم)</span></td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
+  const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${costTxt(i)}</td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${invEstSell(i)?'':` <span class="smallMuted">(${sd} يوم)</span>`}</td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
   return `<div class="pageHead"><div><h2>تحليل المخزون</h2><div class="desc">الأصناف الأكتر مخزوناً، والبونص اللي قرب يخلص، وبطيئة الحركة</div></div>
       ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">⬇ تصدير البطيء إكسيل</button>` : ''}</div>
     ${invTabsHTML()}
@@ -5106,7 +5107,7 @@ function viewInventoryAnalysis(){
       <select onchange="invAn.company=this.value; renderView();"><option value="">كل الشركات</option>${companies.map(c=>`<option value="${escapeHTML(c)}" ${invAn.company===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
       <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (بسعر الشراء)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
-      ${I.est ? `<div class="smallMuted" style="margin-top:8px;">* ${I.est} صنف ملهمش تاريخ بيع مسجل في الملف، فبيتحسبوا من ${invDateTxt(INV_DEFAULT_DATE)}. ارفع شيت المخزون بعمود آخر بيع عشان الأرقام تبقى دقيقة.</div>` : ''}</div>
+      ${I.est ? `<div class="smallMuted" style="margin-top:8px;">${I.est} صنف متباعوش (مفيش تاريخ بيع في الملف)، وبيتحسبوا ضمن الأصناف الراكدة. لو عاوز تستبعدهم من الحساب فعّل خيار الاستبعاد.</div>` : ''}</div>
     ${invGroupCardHTML()}
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع'], topRows)}</div>
@@ -5248,7 +5249,7 @@ function fleetCardHTML(){
 function invHomeCardHTML(){
   if(!INVENTORY.length) return '';
   const I = invInsights(), fm = n=>Math.round(Number(n)).toLocaleString('en-US');
-  const row = (arr,kind)=>arr.slice(0,3).map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px;"><span><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span></span><span class="smallMuted" style="white-space:nowrap;">${kind==='slow'?fm(invValue(i))+' ج · '+invDaysSince(invLastSell(i))+' يوم':fm(i.quantity)}</span></div>`).join('') || '<div class="smallMuted">-</div>';
+  const row = (arr,kind)=>arr.slice(0,3).map(i=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px;"><span><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span></span><span class="smallMuted" style="white-space:nowrap;">${kind==='slow'?fm(invValue(i))+' ج · '+(invEstSell(i)?'متباعش':invDaysSince(invLastSell(i))+' يوم'):fm(i.quantity)}</span></div>`).join('') || '<div class="smallMuted">-</div>';
   return `<div class="card" style="margin-top:12px;"><div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">📦 ملخص المخزون</h3><button class="btn btn-outline btn-sm" onclick="invTab='analysis'; goTo('inventory')">التحليل الكامل ‹</button></div>
     <div class="qrStats">${qrStat('💰 قيمة المخزون',fm(I.totalVal))}${qrStat('🐢 بطيء ('+I.n+' يوم+)',I.slow.length+' · '+fm(I.slowVal))}${qrStat('⚡ بونص وقرب يخلص',I.hot.length)}</div>
     <div class="grid grid-2" style="margin-top:8px;"><div><div class="smallMuted" style="margin-bottom:2px;">🐢 أكبر الرواكد قيمة</div>${row(I.slow,'slow')}</div><div><div class="smallMuted" style="margin-bottom:2px;">📦 الأكتر مخزوناً</div>${row(I.top,'top')}</div></div></div>`;
@@ -5298,7 +5299,7 @@ function exportInvGroup(){
 function exportSlowInventory(){
   if(CURRENT_USER.role!=='admin') return;
   const I = invInsights();
-  xlsxDownload('slow-inventory-'+todayISO()+'.xlsx','slow',['الصنف','الشركة','الكمية','سعر الجمهور','القيمة','آخر شراء','آخر بيع','أيام من غير بيع'], I.slow.map(i=>[i.itemName,i.company,i.quantity,i.publicPrice,invValue(i),invLastBuy(i),invLastSell(i),invDaysSince(invLastSell(i))]));
+  xlsxDownload('slow-inventory-'+todayISO()+'.xlsx','slow',['الصنف','الشركة','الكمية','سعر الجمهور','القيمة','آخر شراء','آخر بيع','أيام من غير بيع'], I.slow.map(i=>[i.itemName,i.company,i.quantity,i.publicPrice,invValue(i),invEstBuy(i)?'':invLastBuy(i),invEstSell(i)?'متباعش':invLastSell(i),invEstSell(i)?'':invDaysSince(invLastSell(i))]));
 }
 // تنبيهات يومية للمندوب: بطيء الحركة + الأكتر مخزوناً
 function stockInsightTick(){
@@ -6045,21 +6046,21 @@ async function handleInventoryExcelImport(file){
       quantity: parseNum(g(r,'qty'))||0,
       ...(ci.val>=0 && parseNum(g(r,'val'))>0 ? {value: parseNum(g(r,'val'))} : {}),
       ...(ci.cost>=0 && parseNum(g(r,'cost'))>0 ? {avgCost: parseNum(g(r,'cost'))} : {}),
-      lastPurchase: parseXlDate(g(r,'buy')) || INV_DEFAULT_DATE,
-      lastSale: parseXlDate(g(r,'sell')) || INV_DEFAULT_DATE
+      lastPurchase: parseXlDate(g(r,'buy')) || '',
+      lastSale: parseXlDate(g(r,'sell')) || ''
     }));
-    const noDates = rows.filter(r=>r.lastSale===INV_DEFAULT_DATE).length;
+    const noDates = rows.filter(r=>!r.lastSale).length;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
     showImportPreview('المخزون', ['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر بيع','آخر شراء'],
-      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',invDateTxt(r.lastSale),invDateTxt(r.lastPurchase)]),
+      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',r.lastSale?invDateTxt(r.lastSale):'متباعش',r.lastPurchase?invDateTxt(r.lastPurchase):'']),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
         await replaceCollectionData('inventory', rows);
     autoRefreshTicker();
         logAudit('import','inventory', `استيراد ${rows.length} صنف من ملف ${file.name}`);
         toast('تم تحديث المخزون بنجاح ✔','ok');
-        if(noDates) setTimeout(()=>toast(`${noDates} صنف ملهمش تاريخ بيع، اتحسبوا من أول 2026`,'warn'),1200);
+        if(noDates) setTimeout(()=>toast(`${noDates} صنف متباعوش (التاريخ فاضي)`,'warn'),1200);
       });
   }catch(e){
     console.error(e);
@@ -6443,7 +6444,7 @@ function custParseRows(aoa){
 }
 /* ===== استيراد بنظام "دمج": القاعدة هي الأساس ومبتتمسحش، والملف بيكمّل الناقص ويحدّث اللي تختاره ===== */
 let custImp = null;   // {rows, mapped, fileName, policy:{key:bool}}
-const CUST_POLICY_DEFAULT = {phone:true, name:false, gov:false, city:false, area:false, address:false, payment:false, taxId:false, license:false, spatial:false};
+const CUST_POLICY_DEFAULT = {phone:true, name:true, gov:true, city:true, area:true, address:true, payment:true, taxId:true, license:true, spatial:true};
 function custPlanMerge(rows, mapped, policy, existingList){
   const byCode = new Map(); existingList.forEach(c=>{ const k = String(c.code||'').trim(); if(k && !byCode.has(k)) byCode.set(k, c); });
   const norm = (k,v)=> k==='phone' ? custNormPhone(v) : String(v==null?'':v).trim();
@@ -11078,7 +11079,7 @@ function viewAuditLog(){
   `;
 }
 
-const IMPORT_KINDS = [['customers','👥 قاعدة العملاء'],['customerSales','📈 مبيعات العملاء'],['salesAnalytics','🔬 شيت المبيعات (تحليل)'],['citySales','🏙️ مبيعات المدن'],['claims','💵 المطالبات'],['inventory','📦 المخزون'],['bonusOffers','🎁 البونص']];
+const IMPORT_KINDS = [['customers','👥 قاعدة العملاء'],['customerSales','📈 مبيعات العملاء'],['salesAnalytics','🔬 شيت المبيعات (تحليل)'],['citySales','🏙️ مبيعات المدن'],['claims','💵 المطالبات'],['inventory','📦 المخزون'],['bonusOffers','🎁 البونص'],['plannedVisits','🗺️ خطة الزيارات']];
 async function loadImportSummary(){
   const w = document.getElementById('importSummaryWrap'); if(!w) return;
   try{
@@ -11097,8 +11098,59 @@ const IMPORT_CENTER = [
   {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
   {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
   {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · بيقرا الأعمدة بأسمائها (كود الصنف أول عمود، حالة الدفع، الإجمالي، متوسط الشراء، آخر بيع، آخر شراء)', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
-  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة · الأعمدة: كود الصنف، اسم الصنف، الشركة، الكمية، البونص', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
+  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة · الأعمدة: كود الصنف، اسم الصنف، الشركة، الكمية، البونص', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"},
+  {k:'plannedVisits', ic:'🗺️', t:'خطة الزيارات', d:'التاريخ، المندوب، كود العميل، (ترتيب) · بيستبدل خطة نفس المندوب والتاريخ بس', h:'handlePlanExcelImport', exp:'planExport()', tpl:'planTemplate()'}
 ];
+/* ---------- رفع خطة الزيارات من إكسيل: التاريخ، المندوب، كود العميل، (ترتيب) ---------- */
+async function handlePlanExcelImport(file){
+  if(!file) return;
+  try{
+    toast('جاري قراءة ملف الخطة...','warn');
+    const sh = await parseExcelSheet(file), H = sh.head;
+    const iDate = colIdx(H,['تاريخ','يوم'],0), iRep = colIdx(H,['مندوب'],1), iCode = colIdx(H,['كود العميل','كود'],2), iOrd = colIdx(H,['ترتيب','تسلسل'],-1);
+    const nr = x=>normHead(x).toLowerCase();
+    const yr = new Date().getFullYear();
+    const parseD = v=>{ let d = parseXlDate(v); if(d) return d; const m = String(v==null?'':v).trim().match(/^(\d{1,2})[-\/.](\d{1,2})$/); return m ? yr+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : ''; };
+    const repOf = v=>{ const k = nr(v); if(!k) return null; return REPS.find(r=>r.id===String(v).trim() || nr(r.name)===k || nr(r.username||'')===k || (r.code!=null && nr(r.code)===k)) || REPS.find(r=>nr(r.name).includes(k)); };
+    const good = [], bad = {date:0, rep:0, cust:0, dup:0}, seen = new Set(), ordCount = {};
+    sh.rows.forEach(r=>{
+      if(!r || (r[iDate]==='' && r[iRep]==='' && r[iCode]==='')) return;
+      const date = parseD(r[iDate]); if(!date){ bad.date++; return; }
+      const rp = repOf(r[iRep]); if(!rp){ bad.rep++; return; }
+      const code = String(r[iCode]??'').trim(), c = code && findCustomer(code); if(!c){ bad.cust++; return; }
+      const key = rp.id+'|'+date+'|'+c.code; if(seen.has(key)){ bad.dup++; return; } seen.add(key);
+      const gk = rp.id+'|'+date; ordCount[gk] = (ordCount[gk]||0)+1;
+      const ord = iOrd>=0 ? (parseNum(r[iOrd])||ordCount[gk]) : ordCount[gk];
+      good.push({repId:rp.id, repName:rp.name, date, order:ord, customerCode:c.code, customerName:c.name, city:c.city, area:c.area||''});
+    });
+    if(!good.length){ toast(`مفيش صفوف صالحة (تاريخ غلط ${bad.date}، مندوب مش معروف ${bad.rep}، عميل مش موجود ${bad.cust})`,'err'); return; }
+    const days = new Set(good.map(x=>x.repId+'|'+x.date)).size;
+    const note = `<div class="smallMuted" style="margin-bottom:8px;line-height:1.8;">هيتحدّث <b>${days}</b> يوم/مندوب: الخطة القديمة لنفس المندوب والتاريخ بتتستبدل، وباقي الأيام مبتتمسش.${(bad.date||bad.rep||bad.cust||bad.dup)?`<br>⏭ صفوف متجاهلة: تاريخ غلط ${bad.date} · مندوب مش معروف ${bad.rep} · عميل مش موجود ${bad.cust} · مكرر ${bad.dup}`:''}</div>`;
+    showImportPreview('خطة الزيارات', ['التاريخ','المندوب','كود العميل','العميل','الترتيب'], good.map(x=>[invDateTxt(x.date),x.repName,x.customerCode,x.customerName,x.order]),
+      async ()=>{
+        toast(`جاري رفع الخطة (${good.length} زيارة)...`,'warn');
+        try{
+          const ops = [], groups = new Map();
+          good.forEach(x=>{ const k = x.repId+'|'+x.date; if(!groups.has(k)) groups.set(k,[x.repId,x.date]); });
+          for(const [rid,d] of groups.values()){
+            const old = await db.collection('plannedVisits').where('repId','==',rid).where('date','==',d).get();
+            old.docs.forEach(o=>ops.push(b=>b.delete(o.ref)));
+          }
+          good.forEach(x=>ops.push(b=>b.set(db.collection('plannedVisits').doc(), {repId:x.repId, date:x.date, order:x.order, customerCode:x.customerCode, customerName:x.customerName, city:x.city, area:x.area, createdBy:CURRENT_USER.username, createdAt:firebase.firestore.FieldValue.serverTimestamp()})));
+          for(let i=0;i<ops.length;i+=400){ const b = db.batch(); ops.slice(i,i+400).forEach(f=>f(b)); await b.commit(); }
+          logAudit('import','plannedVisits', `رفع خطة زيارات: ${good.length} زيارة في ${days} يوم من ملف ${file.name}`);
+          toast('تم رفع خطة الزيارات ✔','ok');
+        }catch(e){ console.error(e); toast('⚠️ فشل رفع الخطة - راجع الاتصال وحاول تاني','err'); }
+      }, note);
+  }catch(e){ console.error(e); toast('فشل قراءة الملف - الأعمدة: التاريخ، المندوب، كود العميل، (ترتيب)','err'); }
+}
+function planTemplate(){ return xlsxDownload('plan-template.xlsx','plan',['التاريخ','المندوب','كود العميل','ترتيب'],[['2026-12-20',(REPS[0]&&REPS[0].name)||'اسم المندوب','1001',1]]); }
+async function planExport(){
+  const snap = await db.collection('plannedVisits').get();
+  const nm = id=>(REPS.find(r=>r.id===id)||{}).name||id;
+  const rows = snap.docs.map(d=>d.data()).sort((a,b)=>String(a.date).localeCompare(String(b.date))||nm(a.repId).localeCompare(nm(b.repId),'ar')||(a.order||0)-(b.order||0));
+  return xlsxDownload('plan-'+todayISO()+'.xlsx','plan',['التاريخ','المندوب','كود العميل','ترتيب','العميل'], rows.map(x=>[x.date,nm(x.repId),x.customerCode,x.order||'',x.customerName||'']));
+}
 function viewImports(){
   if(CURRENT_USER.role!=='admin') return '<div class="card smallMuted">الصفحة دي للأدمن بس</div>';
   return `<div class="pageHead"><div><h2>📥 مركز الرفع</h2><div class="desc">كل شيتات الاستيراد في مكان واحد، ومعاها آخر مرة اتحدّثت</div></div><button class="btn btn-outline btn-sm" onclick="loadImportCenter()">⟳ تحديث</button></div>
@@ -12957,7 +13009,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.84): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.85): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
