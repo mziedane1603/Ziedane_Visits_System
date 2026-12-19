@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.83)</title>
+<title>Ziedane CRM (v3.84)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.83';
+const APP_VERSION = '3.84';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -6026,12 +6026,17 @@ async function handleInventoryExcelImport(file){
   try{
     toast('جاري قراءة ملف المخزون...','warn');
     const sh = await parseExcelSheet(file), hd = sh.head;
-    const ci = {name:colIdx(hd,['الصنف','اسم الصنف'],0), co:colIdx(hd,['الشركه'],1), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['سعر الجمهور','الجمهور'],2),
-      disc:colIdx(hd,['خصم'],3), val:colIdx(hd,['الاجمالي','القيمه'],-1), cost:colIdx(hd,['متوسط الشراء','سعر الشراء'],-1), qty:colIdx(hd,['الكميه','كميه'],4),
-      buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6)};
+    const codeI = hd.findIndex(x=>/^(كود|رقم)\s*(ال)?صنف|^كود$/.test(normHead(x)));
+    const o = codeI>=0 ? 1 : 0; // لو فيه عمود كود بنزق الترتيب الاحتياطي عمود
+    const nm = hd.findIndex(x=>{const h=normHead(x); return h.includes('اسم الصنف');});
+    const nm2 = hd.findIndex((x,i)=>i!==codeI && normHead(x).includes('الصنف'));
+    const ci = {code:codeI, name:nm>=0?nm:(nm2>=0?nm2:0+o), co:colIdx(hd,['الشركه'],1+o), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['سعر الجمهور','الجمهور'],2+o),
+      disc:colIdx(hd,['خصم'],3+o), val:colIdx(hd,['الاجمالي','القيمه'],-1), cost:colIdx(hd,['متوسط الشراء','سعر الشراء'],-1), qty:colIdx(hd,['الكميه','كميه'],4+o),
+      buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5+o), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6+o)};
     const hasHeads = hd.some(x=>normHead(x).includes('الصنف'));
     const g = (r,k)=>ci[k]>=0 ? r[ci[k]] : '';
     const rows = sh.rows.filter(r=>r && r[ci.name] && !isTotalRowLabel(r[ci.name])).map(r=>({
+      ...(ci.code>=0 && String(g(r,'code')??'').trim() ? {itemCode: String(g(r,'code')).trim()} : {}),
       itemName: String(g(r,'name')??'').trim(),
       company: String(g(r,'co')??'').trim(),
       ...(hasHeads && ci.pay>=0 && String(g(r,'pay')).trim() ? {paymentStatus: String(g(r,'pay')).trim()} : {}),
@@ -6046,8 +6051,8 @@ async function handleInventoryExcelImport(file){
     const noDates = rows.filter(r=>r.lastSale===INV_DEFAULT_DATE).length;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    showImportPreview('المخزون', ['اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر بيع','آخر شراء'],
-      rows.map(r=>[r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',invDateTxt(r.lastSale),invDateTxt(r.lastPurchase)]),
+    showImportPreview('المخزون', ['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر بيع','آخر شراء'],
+      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',invDateTxt(r.lastSale),invDateTxt(r.lastPurchase)]),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
         await replaceCollectionData('inventory', rows);
@@ -6058,24 +6063,27 @@ async function handleInventoryExcelImport(file){
       });
   }catch(e){
     console.error(e);
-    toast('فشل استيراد الملف - تأكد من عناوين الأعمدة (اسم الصنف، اسم الشركة، حالة الدفع، سعر الجمهور، خصم الصيدلي، الكمية، الإجمالي، متوسط الشراء، آخر تاريخ بيع، تاريخ آخر شراء)','err');
+    toast('فشل استيراد الملف - تأكد من عناوين الأعمدة (كود الصنف، اسم الصنف، اسم الشركة، حالة الدفع، سعر الجمهور، خصم الصيدلي، الكمية، الإجمالي، متوسط الشراء، آخر تاريخ بيع، تاريخ آخر شراء)','err');
   }
 }
 async function handleBonusExcelImport(file){
   if(!file) return;
   try{
     toast('جاري قراءة ملف البونص...','warn');
-    const rawRows = await parseExcelRows(file);
-    const rows = rawRows.filter(r=>r && r[0] && !isTotalRowLabel(r[0])).map(r=>({
-      itemName: String(r[0]??'').trim(),
-      company: String(r[1]??'').trim(),
-      qty: parseNum(r[2])||0,
-      bonusQty: parseNum(r[3])||0
+    const sh = await parseExcelSheet(file), rawRows = sh.rows;
+    const hasCode = /^(كود|رقم)/.test(normHead(sh.head[0]));
+    const o = hasCode ? 1 : 0;
+    const rows = rawRows.filter(r=>r && r[o] && !isTotalRowLabel(r[o])).map(r=>({
+      ...(hasCode && String(r[0]??'').trim() ? {itemCode: String(r[0]).trim()} : {}),
+      itemName: String(r[o]??'').trim(),
+      company: String(r[1+o]??'').trim(),
+      qty: parseNum(r[2+o])||0,
+      bonusQty: parseNum(r[3+o])||0
     }));
     { const z = rows.filter(r=>!r.qty || !r.bonusQty).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} كميتهم أو البونص صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    showImportPreview('عروض البونص', ['اسم الصنف','اسم الشركة','الكمية','البونص'],
-      rows.map(r=>[r.itemName,r.company,r.qty,r.bonusQty]),
+    showImportPreview('عروض البونص', ['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'],
+      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.qty,r.bonusQty]),
       async ()=>{
         toast(`جاري استبدال بيانات البونص (${rows.length} عرض)...`,'warn');
         await replaceCollectionData('bonusOffers', rows);
@@ -6085,7 +6093,7 @@ async function handleBonusExcelImport(file){
       });
   }catch(e){
     console.error(e);
-    toast('فشل استيراد الملف - تأكد من أسماء الأعمدة (اسم الصنف، اسم الشركة، الكمية، البونص)','err');
+    toast('فشل استيراد الملف - تأكد من أسماء الأعمدة (كود الصنف، اسم الصنف، اسم الشركة، الكمية، البونص)','err');
   }
 }
 
@@ -11088,8 +11096,8 @@ const IMPORT_CENTER = [
   {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
   {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
   {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
-  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · بيقرا الأعمدة بأسمائها (حالة الدفع، الإجمالي، متوسط الشراء، آخر بيع، آخر شراء)', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
-  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
+  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · بيقرا الأعمدة بأسمائها (كود الصنف أول عمود، حالة الدفع، الإجمالي، متوسط الشراء، آخر بيع، آخر شراء)', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
+  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة · الأعمدة: كود الصنف، اسم الصنف، الشركة، الكمية، البونص', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
 ];
 function viewImports(){
   if(CURRENT_USER.role!=='admin') return '<div class="card smallMuted">الصفحة دي للأدمن بس</div>';
@@ -11947,15 +11955,15 @@ function impExpBtns(kind){
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
   const d = todayISO();
-  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'], INVENTORY.map(x=>[x.itemName,x.company,x.paymentStatus||'',x.publicPrice,x.pharmacyDiscount,x.quantity,x.value||'',x.avgCost||'',invLastSell(x),invLastBuy(x)]));
-  if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemName,x.company,x.qty,x.bonusQty]));
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'], INVENTORY.map(x=>[x.itemCode||'',x.itemName,x.company,x.paymentStatus||'',x.publicPrice,x.pharmacyDiscount,x.quantity,x.value||'',x.avgCost||'',invLastSell(x),invLastBuy(x)]));
+  if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemCode||'',x.itemName,x.company,x.qty,x.bonusQty]));
   if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), visibleClaims().map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
   if(kind==='citysales'){ const dates=[...new Set(visibleCitySales().map(c=>c.date))].sort(), last=dates[dates.length-1]; return xlsxDownload('city-sales-'+(last||d)+'.xlsx','cities',['المدينة','صباحي','عملاء صباحي','مسائي','عملاء مسائي','صافي المبيعات','عملاء نشطين','هدف المبيعات','هدف العملاء'], visibleCitySales().filter(c=>c.date===last).map(c=>[c.city,c.amSales||0,c.amCustomers||0,c.pmSales||0,c.pmCustomers||0,c.netSales||0,c.customersActive||0,c.salesTarget||0,c.customerTarget||0])); }
 }
 function impTemplate(kind){
-  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'],[['اسم الصنف','اسم الشركة','أجل',100,20,50,3000,60,'2026-12-01','2026-11-20']]);
-  if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'],[['اسم الصنف','اسم الشركة',10,1]]);
+  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'],[['1001','اسم الصنف','اسم الشركة','أجل',100,20,50,3000,60,'2026-12-01','2026-11-20']]);
+  if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'],[['1001','اسم الصنف','اسم الشركة',10,1]]);
   if(kind==='claims') return xlsxDownload('claims-template.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع','14-11 ← 13-12'],[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر',0]]);
   if(kind==='custsales') return xlsxDownload('customer-sales-template.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS),[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر'].concat(MONTH_LABELS.map(()=>0))]);
 }
@@ -12949,7 +12957,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.83): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.84): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
