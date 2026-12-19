@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.85)</title>
+<title>Ziedane CRM (v3.86)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.85';
+const APP_VERSION = '3.86';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -2423,7 +2423,12 @@ function repCities(){
 // فلترة أي مجموعة بيانات على مدن المندوب/التلي سيلز (null = كل المدن) - بدل 5 دوال متطابقة
 function scopeByCity(list){ const cities = repCities(); return cities ? list.filter(c=>cities.includes(c.city)) : list; }
 function visibleCustomers(){ return scopeByCity(CUSTOMERS); }
-function visibleClaims(){ return scopeByCity(CLAIMS); }
+function claimsPeriod(){ const ks = claimPeriodKeys(); if(!ks.length) return ''; const p = claimsFilters.period; return (p==='*' || ks.includes(p)) ? p : ks[ks.length-1]; }
+function visibleClaims(){
+  const base = scopeByCity(CLAIMS), p = claimsPeriod();
+  if(!p || p==='*') return base;   // '*' = آخر رقم لكل عميل (الشكل القديم)
+  return base.filter(c=>!c.periods || (c.periods[p]!=null && c.periods[p]!=='')).map(c=>c.periods ? {...c, netSales:Number(c.periods[p])||0} : c);
+}
 function visibleCustomerSales(){ return scopeByCity(CUSTOMER_SALES); }
 function visibleCitySales(){ return scopeByCity(CITY_SALES); }
 function visibleSalesAnalytics(){ return scopeByCity(SALES_ANALYTICS); }
@@ -6526,9 +6531,9 @@ async function custImpApply(){
   const btn = document.getElementById('custImpGo'); btn.disabled = true; btn.textContent = '⏳ جاري الحفظ... متقفلش الصفحة';
   try{
     const ops = [];
-    p.adds.forEach(r=>ops.push(b=>b.set(db.collection('customers').doc(), {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()})));
+    p.adds.forEach(r=>{ const ref = db.collection('customers').doc(); ops.push(b=>b.set(ref, {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()})); });
     p.updates.forEach(u=>ops.push(b=>b.update(db.collection('customers').doc(u.id), u.fields)));
-    for(let i=0;i<ops.length;i+=400){ const b = db.batch(); ops.slice(i,i+400).forEach(f=>f(b)); await b.commit(); }
+    await commitOps(ops, 'حفظ العملاء');
     logAudit('import','customers', `دمج ${custImp.fileName}: جديد ${p.adds.length}، تعديل/تكملة ${p.updates.length}`);
     toast(`تم ✔ (جديد ${p.adds.length}، اتحدّث ${p.updates.length})`,'ok');
     document.getElementById('custImpModal')?.remove(); custImp = null;
@@ -6749,6 +6754,27 @@ function _rowSig(o){
   const keys = Object.keys(o).filter(k=>k!=='createdAt' && k!=='id' && o[k]!==undefined).sort();
   return JSON.stringify(keys.map(k=>[k, o[k]]));
 }
+/* ---------- كتابة على دفعات صغيرة مع مهلة وإعادة محاولة وعرض التقدم (عشان الرفع ماييجيش يعلّق من غير رسالة) ---------- */
+function impProgress(txt){ ['importConfirmBtn','custImpGo'].forEach(id=>{ const b = document.getElementById(id); if(b) b.textContent = '⏳ '+txt; }); }
+async function commitOps(ops, label, size){
+  size = size || 200; const total = ops.length;
+  for(let i=0;i<total;i+=size){
+    const chunk = ops.slice(i,i+size);
+    for(let at=1;;at++){
+      try{
+        const b = db.batch(); chunk.forEach(f=>f(b));
+        await Promise.race([b.commit(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),40000))]);
+        break;
+      }catch(e){
+        console.error('batch fail', label, i, at, e);
+        if(at>=3) throw new Error((label||'الكتابة')+' وقفت عند '+i+' من '+total+' ('+((e&&e.code)||(e&&e.message)||'خطأ')+')');
+        impProgress('مشكلة مؤقتة، إعادة المحاولة ('+at+'/3)...');
+        await new Promise(r=>setTimeout(r,1500*at));
+      }
+    }
+    impProgress((label||'جاري الحفظ')+' '+Math.min(i+size,total)+' / '+total);
+  }
+}
 async function replaceCollectionData(collName, rows){
   // مزامنة ذكية بدل "امسح الكل واكتب الكل": بنقارن محتوى كل صف بالمستندات الموجودة، فنكتب الجديد والمتغيّر بس ونمسح اللي اختفى.
   // ده بيقلل القراءات والكتابات (وتكلفة Firebase) بشكل كبير، لأن كل جهاز متصل كان بيستلم كل المستندات من جديد مع كل استيراد.
@@ -6762,18 +6788,9 @@ async function replaceCollectionData(collName, rows){
   });
   const toDelete = []; pool.forEach(arr=>arr.forEach(id=>toDelete.push(id)));
   // الأول نكتب الجديد وبعدين نمسح القديم: لو الاتصال قطع في النص، القديم لسه موجود (وإعادة الاستيراد بتنضّف التكرار)
-  for(let i=0;i<toAdd.length;i+=400){
-    const batch = db.batch();
-    toAdd.slice(i,i+400).forEach(r=>{
-      batch.set(db.collection(collName).doc(), {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    await batch.commit();
-  }
-  for(let i=0;i<toDelete.length;i+=400){
-    const batch = db.batch();
-    toDelete.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  const addOps = toAdd.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); });
+  await commitOps(addOps, 'كتابة الجديد');
+  await commitOps(toDelete.map(id=>{ const ref = db.collection(collName).doc(id); return bt=>bt.delete(ref); }), 'مسح القديم');
   return {kept: rows.length - toAdd.length, added: toAdd.length, deleted: toDelete.length};
 }
 
@@ -8358,7 +8375,7 @@ async function deleteChatMessage(id){
 /* ==========================================================================
    CLAIMS (المطالبات)
    ========================================================================== */
-let claimsFilters = {q:'', city:'', payment:''};
+let claimsFilters = {q:'', city:'', payment:'', period:'', all:false};
 
 // عميل بيتحسب في "عدد العملاء" لو مطالباته 1 جنيه أو أكتر (الصفر والسالب مش بيتعدّوا، والمبلغ الإجمالي زي ما هو)
 const CLAIM_COUNT_MIN = 1;
@@ -8392,6 +8409,7 @@ function viewClaims(){
     </div>
     <div class="card">
       <div class="filterBar">
+        ${claimPeriodKeys().length ? `<select onchange="claimsFilters.period=this.value; claimsFilters.all=false; renderView();" title="الفترة"><option disabled>الفترة</option>${claimPeriodKeys().slice().reverse().map(k=>`<option value="${k}" ${claimsPeriod()===k?'selected':''}>${periodLabel(k)}</option>`).join('')}<option value="*" ${claimsPeriod()==='*'?'selected':''}>كل الفترات (آخر رقم لكل عميل)</option></select>` : ''}
         <div class="searchBox" style="flex:1;min-width:200px;">
           <span class="sIcon">🔍</span>
           <input id="claimsSearchInput" type="text" placeholder="بحث بالاسم أو الكود..." value="${escapeHTML(claimsFilters.q)}" oninput="claimsFilters.q=this.value; dbnc('updateClaimsResults',updateClaimsResults)">
@@ -8468,7 +8486,8 @@ function printLowClaimsReport(){
 
 function claimsHeaderText(list){
   const totalSum = list.reduce((s,c)=>s+(Number(c.netSales)||0),0);
-  return `${list.length} سجل - إجمالي المعروض ${fmtMoney(totalSum)}`;
+  const p = claimsPeriod();
+  return `${list.length} سجل - إجمالي المعروض ${fmtMoney(totalSum)}${p && p!=='*' ? ' · فترة '+periodLabel(p) : (p==='*' ? ' · (مخلوط: آخر رقم لكل عميل)' : '')}`;
 }
 
 function updateClaimsResults(){
@@ -8500,7 +8519,7 @@ function claimsCardsHTML(list){
 
 function claimsTableHTML(list){
   const canEdit = CURRENT_USER.role==='admin';
-  const rows = list.slice(0,400).map(c=>`
+  const rows = list.slice(0, claimsFilters.all ? 5000 : 400).map(c=>`
     <tr>
       <td>${escapeHTML(c.code)}</td>
       <td style="white-space:normal;min-width:160px;">${escapeHTML(c.name)}</td>
@@ -8512,7 +8531,7 @@ function claimsTableHTML(list){
   return `<table><thead><tr>
       <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>صافي المبيعات</th><th></th>
     </tr></thead><tbody>${rows}</tbody></table>
-    ${list.length>400?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 400 نتيجة - استخدم البحث لتضييق النتائج</div>`:''}`;
+    ${list.length>400 && !claimsFilters.all ?`<div class="smallMuted" style="text-align:center;margin-top:8px;">معروض أول 400 من ${list.length} - <a href="#" onclick="claimsFilters.all=true;updateClaimsResults();return false;">عرض الكل</a> أو استخدم البحث</div>`:''}`;
 }
 
 
@@ -10485,20 +10504,8 @@ async function addMissingCustomersFromSales(rows){
 }
 async function replaceCollectionDataByYear(collName, rows, year){
   const existing = await db.collection(collName).where('year','==',year).get();
-  const existingIds = existing.docs.map(d=>d.id);
-  for(let i=0;i<existingIds.length;i+=400){
-    const batch = db.batch();
-    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
-  for(let i=0;i<rows.length;i+=400){
-    const batch = db.batch();
-    rows.slice(i,i+400).forEach(r=>{
-      const ref = db.collection(collName).doc();
-      batch.set(ref, {...r, year, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    await batch.commit();
-  }
+  await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
+  await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, year, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
 }
 
 /* ==========================================================================
@@ -11029,21 +11036,9 @@ async function handleCitySalesExcelImport(file){
 
 async function replaceCollectionDataByDate(collName, rows, dateStr){
   const existing = await db.collection(collName).where('date','==',dateStr).get();
-  const existingIds = existing.docs.map(d=>d.id);
   // الأول نكتب الجديد وبعدين نمسح القديم (مش العكس) عشان فشل الشبكة في النص مايضيّعش بيانات اليوم
-  for(let i=0;i<rows.length;i+=400){
-    const batch = db.batch();
-    rows.slice(i,i+400).forEach(r=>{
-      const ref = db.collection(collName).doc();
-      batch.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    await batch.commit();
-  }
-  for(let i=0;i<existingIds.length;i+=400){
-    const batch = db.batch();
-    existingIds.slice(i,i+400).forEach(id=>batch.delete(db.collection(collName).doc(id)));
-    await batch.commit();
-  }
+  await commitOps(rows.map(r=>{ const ref = db.collection(collName).doc(); return bt=>bt.set(ref, {...r, date:dateStr, createdAt: firebase.firestore.FieldValue.serverTimestamp()}); }), 'كتابة الجديد');
+  await commitOps(existing.docs.map(d=>bt=>bt.delete(d.ref)), 'مسح القديم');
 }
 
 /* ==========================================================================
@@ -11136,8 +11131,8 @@ async function handlePlanExcelImport(file){
             const old = await db.collection('plannedVisits').where('repId','==',rid).where('date','==',d).get();
             old.docs.forEach(o=>ops.push(b=>b.delete(o.ref)));
           }
-          good.forEach(x=>ops.push(b=>b.set(db.collection('plannedVisits').doc(), {repId:x.repId, date:x.date, order:x.order, customerCode:x.customerCode, customerName:x.customerName, city:x.city, area:x.area, createdBy:CURRENT_USER.username, createdAt:firebase.firestore.FieldValue.serverTimestamp()})));
-          for(let i=0;i<ops.length;i+=400){ const b = db.batch(); ops.slice(i,i+400).forEach(f=>f(b)); await b.commit(); }
+          good.forEach(x=>{ const ref = db.collection('plannedVisits').doc(); ops.push(b=>b.set(ref, {repId:x.repId, date:x.date, order:x.order, customerCode:x.customerCode, customerName:x.customerName, city:x.city, area:x.area, createdBy:CURRENT_USER.username, createdAt:firebase.firestore.FieldValue.serverTimestamp()})); });
+          await commitOps(ops, 'رفع الخطة');
           logAudit('import','plannedVisits', `رفع خطة زيارات: ${good.length} زيارة في ${days} يوم من ملف ${file.name}`);
           toast('تم رفع خطة الزيارات ✔','ok');
         }catch(e){ console.error(e); toast('⚠️ فشل رفع الخطة - راجع الاتصال وحاول تاني','err'); }
@@ -11246,7 +11241,7 @@ function showImportPreview(title, columnLabels, rows, onConfirm, noteHTML){
       // لو العملية فشلت (نت اتقطع، صلاحيات، إلخ) بعد ما بدأت تحذف/تكتب، المجموعة ممكن تبقى فاضية أو ناقصة.
       // لازم نوضح ده صراحة بدل ما نسيب الأدمن يفتكر إن الاستيراد نجح أو إن الشاشة معلّقة بس
       console.error(e);
-      toast('⚠️ فشل الاستيراد أثناء الحفظ فعلياً - افتح "نسخ احتياطي" في صفحة المستخدمين لاستعادة آخر نسخة لو البيانات اتأثرت','err');
+      toast('⚠️ '+((e&&e.message)||'')+' — فشل الاستيراد أثناء الحفظ فعلياً. اعمل الاستيراد تاني (اللي اتكتب مش هيتكرر) أو افتح "نسخ احتياطي" في صفحة المستخدمين لاستعادة آخر نسخة لو البيانات اتأثرت','err');
       modal.remove();
     }
   };
@@ -12009,7 +12004,7 @@ function impExport(kind){
   const d = todayISO();
   if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'], INVENTORY.map(x=>[x.itemCode||'',x.itemName,x.company,x.paymentStatus||'',x.publicPrice,x.pharmacyDiscount,x.quantity,x.value||'',x.avgCost||'',invLastSell(x),invLastBuy(x)]));
   if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemCode||'',x.itemName,x.company,x.qty,x.bonusQty]));
-  if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), visibleClaims().map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
+  if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), scopeByCity(CLAIMS).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
   if(kind==='citysales'){ const dates=[...new Set(visibleCitySales().map(c=>c.date))].sort(), last=dates[dates.length-1]; return xlsxDownload('city-sales-'+(last||d)+'.xlsx','cities',['المدينة','صباحي','عملاء صباحي','مسائي','عملاء مسائي','صافي المبيعات','عملاء نشطين','هدف المبيعات','هدف العملاء'], visibleCitySales().filter(c=>c.date===last).map(c=>[c.city,c.amSales||0,c.amCustomers||0,c.pmSales||0,c.pmCustomers||0,c.netSales||0,c.customersActive||0,c.salesTarget||0,c.customerTarget||0])); }
 }
@@ -13009,7 +13004,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.85): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.86): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
