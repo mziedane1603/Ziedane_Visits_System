@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.93)</title>
+<title>Ziedane CRM (v3.94)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.93';
+const APP_VERSION = '3.94';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -2123,7 +2123,6 @@ lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = _trimList(l);
 lazyScoped('citySales', 'citySales', l=>{ CITY_SALES_RAW = _trimList(l); rebuildCitySales(); });
 lazyListen('salesAnalytics', ()=>db.collection('salesAnalytics'), snap=>{ SALES_ANALYTICS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('salesAnalytics'); });
 lazyListen('plannedVisits', ()=>(CURRENT_USER && CURRENT_USER.role==='rep' && CURRENT_USER.repId) ? db.collection('plannedVisits').where('repId','==',CURRENT_USER.repId) : db.collection('plannedVisits'), snap=>{ PLANNED_VISITS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('plannedVisits'); });
-lazyListen('usage', ()=>db.collection('usage').where('date','>=',localISO(new Date(Date.now()-60*86400000))), snap=>{ USAGE = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('usage'); });
 lazyListen('inventory', ()=>db.collection('inventory'), snap=>{ INVENTORY = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('inventory'); });
 lazyListen('bonusOffers', ()=>db.collection('bonusOffers'), snap=>{ BONUS_OFFERS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('bonusOffers'); });
 lazyListen('orderTemplates', ()=>db.collection('orderTemplates'), snap=>{ ORDER_TEMPLATES = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('orderTemplates'); });
@@ -3310,7 +3309,7 @@ function agrReportPrint(){
    ========================================================================== */
 let USAGE = [], usageDays = 14;
 const _uBuf = {}; let _uLast = '', _uTimer = null;
-function usageTrack(){
+function usageTrack(){ return; /* v3.94: شاشة الاستخدام اتشالت فمفيش داعي نكتب في Firestore */
   try{
     if(!CURRENT_USER || !currentView || currentView===_uLast) return;
     _uLast = currentView; _uBuf[currentView] = (_uBuf[currentView]||0) + 1;
@@ -3334,21 +3333,7 @@ function usageRows(){
   docs.forEach(d=>Object.entries(d.counts||{}).forEach(([k,n])=>{ const p = by[k]; if(p){ p.views += Number(n)||0; p.users.add(d.username); p.days.add(d.date); } }));
   return {pages, docs, from};
 }
-function viewUsage(){
-  const {pages, docs} = usageRows(), allUsers = new Set(docs.map(d=>d.username));
-  const sorted = pages.slice().sort((a,b)=>a.views-b.views || String(a.label).localeCompare(String(b.label),'ar'));
-  const unused = sorted.filter(p=>!p.views), max = Math.max(1, ...pages.map(p=>p.views));
-  const rows = sorted.map(p=>`<tr><td>${p.ic||''} <b>${escapeHTML(p.label)}</b></td><td>${p.views}</td><td>${p.users.size}</td><td>${p.days.size}</td>
-    <td style="min-width:120px;"><div style="background:var(--gray-100);height:8px;border-radius:6px;"><i style="display:block;height:8px;border-radius:6px;width:${Math.round(p.views/max*100)}%;background:${p.views?'var(--teal)':'var(--red)'}"></i></div></td>
-    <td>${!p.views?'<span class="badge badge-gray">❌ ما اتفتحتش</span>':p.users.size===1?'<span class="badge badge-gray">⚠️ مستخدم واحد</span>':'<span class="badge badge-teal">مستخدمة</span>'}</td></tr>`).join('');
-  const perUser = {}; docs.forEach(d=>{ const u = perUser[d.username]||(perUser[d.username]={role:d.role, n:0, days:new Set()}); u.n += Object.values(d.counts||{}).reduce((s,x)=>s+(Number(x)||0),0); u.days.add(d.date); });
-  const urows = Object.entries(perUser).sort((a,b)=>b[1].n-a[1].n).map(([k,u])=>`<tr><td>${escapeHTML(k)}</td><td>${escapeHTML(u.role||'')}</td><td>${u.n}</td><td>${u.days.size}</td></tr>`).join('');
-  return `<div class="pageHead"><div><h2>📈 استخدام الصفحات</h2><div class="desc">بيتسجّل من بداية الإصدار ده · لازم أسبوعين على الأقل علشان الأرقام تتعمم عليها</div></div>
-    <select onchange="usageDays=Number(this.value);renderView()">${[7,14,30,60].map(d=>`<option value="${d}" ${usageDays===d?'selected':''}>آخر ${d} يوم</option>`).join('')}</select></div>
-    <div class="qrStats">${qrStat('مستخدمين نشطين',allUsers.size)}${qrStat('صفحات',pages.length)}${qrStat('❌ ما اتفتحتش',unused.length)}</div>
-    <div class="card"><div class="tableWrap"><table><thead><tr><th>الصفحة</th><th>مرات الفتح</th><th>مستخدمين</th><th>أيام</th><th></th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-    <div class="card"><h3 style="font-size:14px;margin:0 0 8px;">نشاط المستخدمين</h3><div class="tableWrap"><table><thead><tr><th>المستخدم</th><th>الدور</th><th>مرات الفتح</th><th>أيام النشاط</th></tr></thead><tbody>${urows||'<tr><td colspan="4" class="smallMuted">لسه مفيش بيانات</td></tr>'}</tbody></table></div></div>`;
-}
+
 
 var repMoreOpen = false;
 function toggleRepMore(){ repMoreOpen = !repMoreOpen; renderView(); }
@@ -5422,173 +5407,9 @@ function companyCardHTML(){
     </div>`;
 }
 
-function viewPortalOrders(){
-  const isAdmin = CURRENT_USER.role==='admin';
-  const map = new Map(); CUSTOMERS.forEach(c=>{ const k=portalKey(c.code); if(k && !map.has(k)) map.set(k,c); });
-  const ST = {new:['جديد','#E7F0F8','#1F5F99'], progress:['قيد التنفيذ','#FBEEDB','#8a5a06'], done:['تم التنفيذ','var(--teal-light)','var(--teal-dark)'], cancelled:['ملغية','#FBE5E2','#C0392B']};
-  const counts = {new:0, progress:0, done:0, cancelled:0};
-  PORTAL_ORDERS.forEach(o=>{ const st = ST[o.status] ? o.status : 'new'; counts[st]++; });
-  const list = PORTAL_ORDERS.filter(o=>portalFilter==='all' || (ST[o.status]?o.status:'new')===portalFilter);
-  const chip = (id,label,n)=>`<button class="btn ${portalFilter===id?'btn-primary':'btn-ghost'} btn-sm" onclick="portalFilter='${id}';portalShown=30;renderView();">${label}${n!=null?` (${n})`:''}</button>`;
-  const availCount = INVENTORY.filter(i=>Number(i.quantity)>0).length;
-  const notifyOpts = ['<option value="">— بدون مستلم —</option>'].concat(USERS.filter(u=>u.active!==false).map(u=>`<option value="${escapeHTML(u.id)}" ${PORTAL_CFG.notifyUid===u.id?'selected':''}>${escapeHTML(u.name||u.username||'')} (${escapeHTML(u.role||'')})</option>`)).join('');
-  const adminPanel = isAdmin ? `
-    <details class="card" style="margin-bottom:10px;">
-      <summary>⚙️ إعدادات البوابة (المستلم، نشر الأصناف، تفعيل العملاء)</summary>
-      <div class="field"><label>👤 المستخدم اللي بيوصله إشعار كل طلبية جديدة</label>
-        <select onchange="savePortalNotifyUser(this.value)">${notifyOpts}</select></div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-        <button class="btn btn-primary btn-sm" onclick="publishPortalCatalog()">📦 نشر الأصناف للعملاء (${availCount} متاح)</button>
-        <button class="btn btn-ghost btn-sm" onclick="publishPortalAccounts()">👥 تفعيل العملاء (${CUSTOMERS.length})</button>
-        <button class="btn btn-ghost btn-sm" onclick="copyPortalLink()">🔗 نسخ رابط البوابة</button>
-      </div>
-      <div class="smallMuted">آخر نشر للأصناف: ${portalFmtTs(PORTAL_CFG.catalogPublishedAt)}${PORTAL_CFG.catalogCount?` (${PORTAL_CFG.catalogCount} صنف)`:''} · آخر تفعيل للعملاء: ${portalFmtTs(PORTAL_CFG.accountsPublishedAt)}${PORTAL_CFG.accountsCount?` (${PORTAL_CFG.accountsCount} عميل)`:''}<br>
-      انشر الأصناف بعد كل استيراد مخزون أو بونص جديد. العملاء بيشوفوا الأسعار والخصومات والبونص بس، من غير الكميات.</div>
-    </details>` : '';
-  const notifyBox = isPortalNotifyUser() && ('Notification' in window) && Notification.permission==='default'
-    ? `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:13px;">🔔 فعّل إشعارات الجهاز عشان توصلك الطلبيات الجديدة</span><button class="btn btn-primary btn-sm" onclick="requestPortalNotif()">تفعيل</button></div>` : '';
-  const rows = list.slice(0, portalShown).map(o=>{
-    const c = portalCustomerOf(o, map), st = ST[o.status] || ST.new, sk = ST[o.status] ? o.status : 'new';
-    return `<div class="card" style="margin-bottom:10px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div><b>${escapeHTML(o.orderNo||'')}</b> · ${escapeHTML(c.name)}</div>
-        <span style="background:${st[1]};color:${st[2]};padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;">${st[0]}</span>
-      </div>
-      <div class="smallMuted" style="margin:3px 0;">كود ${escapeHTML(c.code)}${c.city?' · '+escapeHTML(c.city):''} · ${portalFmtTs(o.createdAt||o.createdAtClient)} · ${Number(o.itemsCount)||(o.items||[]).length} صنف · <b>${fmtMoney(Number(o.total)||0)}</b>${portalTotalWarn(o)}</div>
-      <details style="margin:6px 0;"><summary style="cursor:pointer;color:var(--teal-dark);font-weight:700;font-size:13px;">تفاصيل الأصناف</summary>
-        <div class="tableWrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الصافي</th><th>بونص</th></tr></thead><tbody>
-        ${(o.items||[]).map(it=>`<tr><td style="white-space:normal;min-width:160px;">${escapeHTML(it.n)}<div class="smallMuted">${escapeHTML(it.c||'')}</div></td><td>${Number(it.q)||0}</td><td>${fmtMoney(Number(it.p)||0)}</td><td>${Number(it.d)?(Number(it.d)+'%'):'-'}</td><td>${fmtMoney((it.net||0)*(it.q||0))}</td><td>${it.b?'🎁 '+escapeHTML(it.b):'-'}</td></tr>`).join('')}
-        </tbody></table></div>
-        ${o.note?`<div class="smallMuted">📝 ${escapeHTML(o.note)}</div>`:''}
-      </details>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        ${sk!=='progress'?`<button class="btn btn-ghost btn-sm" onclick="setPortalOrderStatus('${o.id}','progress')">⏳ قيد التنفيذ</button>`:''}
-        ${sk!=='done'?`<button class="btn btn-primary btn-sm" onclick="setPortalOrderStatus('${o.id}','done')">✅ تم</button>`:''}
-        ${sk!=='cancelled'?`<button class="btn btn-ghost btn-sm" onclick="if(confirm('إلغاء الطلبية؟'))setPortalOrderStatus('${o.id}','cancelled')">✕ إلغاء</button>`:''}
-        <button class="btn btn-ghost btn-sm" onclick="copyPortalOrder('${o.id}')">📋 نسخ</button>
-      </div></div>`;
-  }).join('');
-  return `
-    <div class="pageHead"><h2>🛒 طلبيات بوابة العملاء</h2></div>
-    ${notifyBox}${adminPanel}
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-      ${chip('new','🆕 جديدة',counts.new)}${chip('progress','⏳ قيد التنفيذ',counts.progress)}${chip('done','✅ تمت',counts.done)}${chip('cancelled','✕ ملغية',counts.cancelled)}${chip('all','الكل',PORTAL_ORDERS.length)}
-    </div>
-    ${rows || '<div class="emptyState">مفيش طلبيات في القسم ده</div>'}
-    ${list.length>portalShown?`<div style="text-align:center;"><button class="btn btn-ghost" onclick="portalShown+=30;renderView();">عرض المزيد (${list.length-portalShown})</button></div>`:''}
-  `;
-}
 
-function viewSuggestedOrders(){
-  const isAdmin = isAdminLike();
-  const myOrders = SUGGESTED_ORDERS.filter(o=>o.repUsername===CURRENT_USER.username);
-  const listToShow = isAdmin ? SUGGESTED_ORDERS : myOrders;
-  const pendingCount = SUGGESTED_ORDERS.filter(o=>o.status!=='reviewed').length;
 
-  const formHTML = `
-    <div class="card" style="margin-bottom:16px;">
-      <h2 style="font-size:14px;margin:0 0 10px;">🧾 اقتراح طلبية جديدة</h2>
-      ${suggOrderState.customer ? `
-        <div class="selCustCard">
-          <div><div class="nm">${escapeHTML(suggOrderState.customer.name)}</div><div class="meta">كود ${escapeHTML(suggOrderState.customer.code)} · ${escapeHTML(suggOrderState.customer.city)}</div></div>
-          <button class="btn btn-ghost btn-sm" onclick="suggOrderState.customer=null; renderView();">تغيير ✕</button>
-        </div>` : `
-        <div class="searchBox" style="margin-bottom:12px;">
-          <span class="sIcon">🔍</span>
-          <input id="suggCustSearchInput" type="text" placeholder="ابحث عن العميل بالاسم أو الكود..." oninput="dbnc('onSuggOrderCustSearch',()=>onSuggOrderCustSearch(this.value))" autocomplete="off">
-          <div id="suggCustResultsBox"></div>
-        </div>`}
 
-      ${ORDER_TEMPLATES.length ? `
-      <div class="field"><label>⚡ تعبئة سريعة من نموذج جاهز (اختياري)</label>
-        <select onchange="applyOrderTemplate(this.value); this.value='';">
-          <option value="">اختر نموذج...</option>
-          ${ORDER_TEMPLATES.map(t=>`<option value="${t.id}">${escapeHTML(t.name)} (${(t.items||[]).length} صنف)</option>`).join('')}
-        </select>
-      </div>` : ''}
-
-      <div class="field"><label>إضافة أصناف</label>
-        <div class="searchBox">
-          <span class="sIcon">🔍</span>
-          <input id="suggItemSearchInput" type="text" placeholder="ابحث عن صنف من المخزون..." oninput="dbnc('onSuggOrderItemSearch',()=>onSuggOrderItemSearch(this.value))" autocomplete="off">
-          <div id="suggItemResultsBox"></div>
-        </div>
-      </div>
-
-      ${suggOrderState.items.length ? `
-        <div class="planList" style="margin:10px 0;">
-          ${suggOrderState.items.map((it,idx)=>`
-            <div class="planItem">
-              <div class="planInfo">
-                <div class="nm">${escapeHTML(it.itemName)}</div>
-                <div class="meta">${escapeHTML(it.company||'')}</div>
-              </div>
-              <div class="planActions">
-                <input type="number" min="1" value="${it.qty}" style="width:60px;" onchange="updateSuggOrderItemQty(${idx}, this.value)">
-                <button class="btn btn-ghost btn-sm" onclick="removeSuggOrderItem(${idx})">✕</button>
-              </div>
-            </div>`).join('')}
-        </div>` : `<div class="smallMuted" style="margin:8px 0;">لسه مفيش أصناف مضافة</div>`}
-
-      <div class="field"><label>ملاحظة (اختياري)</label><textarea id="suggOrderNote" rows="2" placeholder="أي تفاصيل إضافية...">${escapeHTML(suggOrderState.note||'')}</textarea></div>
-      <button class="btn btn-primary" onclick="submitSuggestedOrder()">📤 إرسال الطلبية المقترحة</button>
-    </div>`;
-
-  const templatesSection = isAdmin ? `
-    <div class="card" style="margin-bottom:16px;">
-      <h2 style="font-size:14px;margin:0 0 10px;">📋 نماذج طلبات جاهزة (تظهر للمناديب عند اقتراح طلبية)</h2>
-      ${ORDER_TEMPLATES.length ? `
-        <div class="planList" style="margin-bottom:12px;">
-          ${ORDER_TEMPLATES.map(t=>`
-            <div class="planItem">
-              <div class="planInfo">
-                <div class="nm">${escapeHTML(t.name)}</div>
-                <div class="meta">${(t.items||[]).map(it=>escapeHTML(it.itemName)+' ×'+it.qty).join('، ')}</div>
-              </div>
-              <button class="btn btn-ghost btn-sm" onclick="deleteOrderTemplate('${t.id}')">🗑</button>
-            </div>`).join('')}
-        </div>` : `<div class="smallMuted" style="margin-bottom:10px;">لا توجد نماذج جاهزة بعد</div>`}
-
-      <div class="field"><label>اسم النموذج الجديد</label><input id="tplName" type="text" placeholder="مثلاً: طلبية رمضان" value="${escapeHTML(newTemplateState.name)}" oninput="newTemplateState.name=this.value;"></div>
-      <div class="field"><label>إضافة أصناف للنموذج</label>
-        <div class="searchBox">
-          <span class="sIcon">🔍</span>
-          <input id="tplItemSearchInput" type="text" placeholder="ابحث عن صنف من المخزون..." oninput="dbnc('onTemplateItemSearch',()=>onTemplateItemSearch(this.value))" autocomplete="off">
-          <div id="tplItemResultsBox"></div>
-        </div>
-      </div>
-      ${newTemplateState.items.length ? `
-        <div class="planList" style="margin:10px 0;">
-          ${newTemplateState.items.map((it,idx)=>`
-            <div class="planItem">
-              <div class="planInfo"><div class="nm">${escapeHTML(it.itemName)}</div><div class="meta">${escapeHTML(it.company||'')}</div></div>
-              <div class="planActions">
-                <input type="number" min="1" value="${it.qty}" style="width:60px;" onchange="updateTemplateItemQty(${idx}, this.value)">
-                <button class="btn btn-ghost btn-sm" onclick="removeTemplateItem(${idx})">✕</button>
-              </div>
-            </div>`).join('')}
-        </div>` : `<div class="smallMuted" style="margin:8px 0;">لسه مفيش أصناف مضافة للنموذج</div>`}
-      <button class="btn btn-primary btn-sm" onclick="saveOrderTemplate()">💾 حفظ النموذج</button>
-    </div>` : '';
-
-  const listHTML = `
-    <div class="card">
-      <div class="pageHead" style="margin-bottom:8px;">
-        <h2 style="font-size:14px;">${isAdmin?'كل الطلبيات المقترحة':'طلبياتي المقترحة'}</h2>
-        ${isAdmin && pendingCount ? `<span class="badge badge-amber">${pendingCount} بانتظار المراجعة</span>` : ''}
-      </div>
-      <div class="planList">
-        ${listToShow.length ? listToShow.map(o=>suggestedOrderCardHTML(o, isAdmin)).join('') : `<div class="chatEmpty">لا توجد طلبيات مقترحة بعد</div>`}
-      </div>
-    </div>`;
-
-  return `
-    <div class="pageHead"><div><h2>الطلبيات المقترحة</h2><div class="desc">اقترح طلبية لعميل وتوصل إشعار فوري للإدارة</div></div></div>
-    ${templatesSection}
-    ${formHTML}
-    ${listHTML}
-  `;
-}
 let newTemplateState = {name:'', items:[]};
 function onTemplateItemSearch(q){
   const box = document.getElementById('tplItemResultsBox');
