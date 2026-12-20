@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.92)</title>
+<title>Ziedane CRM (v3.93)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.92';
+const APP_VERSION = '3.93';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3408,8 +3408,23 @@ function sparkSVG(vals,color){
   return `<svg class="sp" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="${d} L100 28 L0 28 Z" fill="${color}" opacity=".13"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function ceoMonthlySales(n){
-  const by = {}; visibleCitySales().forEach(c=>{ const m = (c.date||'').slice(0,7); if(!m) return; const g = by[m] = by[m] || {d:'', net:0, tgt:0}; if(c.date>g.d){ g.d=c.date; g.net=0; g.tgt=0; } if(c.date===g.d){ g.net += Number(c.netSales)||0; g.tgt += Number(c.salesTarget)||0; } });
-  return Object.keys(by).sort().slice(-n).map(k=>({m:k, net:by[k].net, tgt:by[k].tgt}));
+  // v3.93: تجميع صريح — لكل شهر نحتفظ بمجموع كل تاريخ على حدة، وبعدين ناخد آخر تاريخ صحيح بس.
+  // كده ترتيب الصفوف ميفرقش، وأي صف بدون تاريخ صحيح بيتجاهل بدل ما يتحسب في شهر غلط.
+  const by = {};
+  visibleCitySales().forEach(c=>{
+    const d = String(c.date||'').slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const m = d.slice(0,7);
+    if(!by[m]) by[m] = {};
+    const g = by[m][d] = by[m][d] || {net:0, tgt:0};
+    g.net += Number(c.netSales)||0;
+    g.tgt += Number(c.salesTarget)||0;
+  });
+  return Object.keys(by).sort().slice(-n).map(k=>{
+    const dates = Object.keys(by[k]).sort();
+    const last = dates.length ? dates[dates.length-1] : '';
+    return {m:k, d:last, net: last ? by[k][last].net : 0, tgt: last ? by[k][last].tgt : 0};
+  });
 }
 function ceoClaimsData(){
   const g = {}; let tot = 0, cnt = 0;
@@ -9188,13 +9203,18 @@ async function mergeCityDuplicatesInDB(){
   if(!confirm(`هيتم دمج ${gs.length} مدينة/يوم مكررة (${gs.reduce((a,g)=>a+g.length-1,0)} سجل زيادة هيتمسح).\n${summed?summed+' منهم أرقامهم مختلفة فهتتجمع، والباقي نسخ متطابقة.':'كلهم نسخ متطابقة.'}\nمتأكد؟`)) return;
   try{
     const ops = [];
+    // v3.93: الباقي هو الصف الأحدث نفسه (مش أول صف في المجموعة)، والتاريخ بيتحفظ دايمًا، ومفيش جمع
+    const _t = r=>{ const p=[r.createdAt, r.updatedAt].find(v=>v && (typeof v.toMillis==='function' || typeof v.seconds==='number')); if(!p) return null; return typeof p.toMillis==='function' ? p.toMillis() : (Number(p.seconds)||0)*1000 + Math.floor((Number(p.nanoseconds)||0)/1e6); };
+    const _survivor = g=>{ let best=null, bt=-Infinity; g.forEach(r=>{ const t=_t(r); if(t!=null && t>bt){ bt=t; best=r; } }); return best || g[g.length-1]; };
     gs.forEach(g=>{
-      const m = mergeCityGroup(g), keep = g[0]; const upd = {}; CITY_SUM_FIELDS.forEach(f=>{ if(m[f]!=null) upd[f]=m[f]; }); upd.city = String(keep.city||'').replace(/\s+/g,' ').trim();
+      const m = mergeCityGroup(g), keep = _survivor(g); const upd = {}; CITY_SUM_FIELDS.forEach(f=>{ if(m[f]!=null) upd[f]=m[f]; });
+      upd.city = String(keep.city||'').replace(/\s+/g,' ').trim();
+      upd.date = String(keep.date || m.date || '').slice(0,10);
       ops.push(b=>b.set(db.collection('citySales').doc(keep.id), upd, {merge:true}));
-      g.slice(1).forEach(r=>ops.push(b=>b.delete(db.collection('citySales').doc(r.id))));
+      g.filter(r=>r.id!==keep.id).forEach(r=>ops.push(b=>b.delete(db.collection('citySales').doc(r.id))));
     });
     await commitOps(ops,'دمج المكرر');
-    logAudit('edit','citySales',`دمج ${gs.length} مدينة/يوم مكررة في مبيعات المدن`);
+    logAudit('edit','citySales',`دمج ${gs.length} مدينة/يوم مكررة في مبيعات المدن (الباقي هو الأحدث، بدون جمع)`);
     toast('✔ اتدمج المكرر','ok');
   }catch(e){ console.error(e); toast('فشل الدمج: '+((e&&e.message)||''),'err'); }
 }
