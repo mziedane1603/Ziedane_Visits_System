@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.88)</title>
+<title>Ziedane CRM (v3.91)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.88';
+const APP_VERSION = '3.91';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1425,7 +1425,6 @@ window.addEventListener('offline', ()=>{ updateNetBanner(); toast('📡 انقط
    ========================================================================== */
 const ALL_PAGES = [
   {id:'dashboard', label:'الرئيسية', ic:'🏠'},
-  {id:'salesdeck', label:'عرض المبيعات', ic:'🎬'},
   {id:'teamchat',  label:'محادثة الفريق', ic:'💬'},
   {id:'routeplan', label:'خطة الزيارات', ic:'🗺️'},
   {id:'calendar', label:'مهامي (كليندر)', ic:'📅'},
@@ -1433,8 +1432,6 @@ const ALL_PAGES = [
   {id:'visits',    label:'الزيارات', ic:'📋'},
   {id:'customers', label:'العملاء', ic:'🏥'},
   {id:'inventory', label:'المخزون', ic:'📦'},
-  {id:'suggestedorders', label:'الطلبيات المقترحة', ic:'🧾'},
-  {id:'portalorders', label:'طلبيات البوابة', ic:'🛒'},
   {id:'athkar', label:'الأذكار', ic:'🕌'},
   {id:'reps',      label:'المناديب', ic:'🧑‍💼'},
   {id:'definitions', label:'التعريفات', ic:'⚙️'},
@@ -1443,10 +1440,8 @@ const ALL_PAGES = [
   {id:'customersales', label:'مبيعات العملاء', ic:'📈'},
   {id:'citysales', label:'مبيعات المدن', ic:'🏙️'},
   {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
-  {id:'followup', label:'متابعة العملاء', ic:'☎️'},
   {id:'announcements', label:'الإعلانات', ic:'📢'},
   {id:'auditlog', label:'سجل التعديلات', ic:'🕵️'},
-  {id:'usage', label:'استخدام الصفحات', ic:'📈'},
   {id:'imports', label:'مركز الرفع', ic:'📥'},
   {id:'users',     label:'المستخدمون والصلاحيات', ic:'🔐'},
 ];
@@ -1458,11 +1453,11 @@ function defaultPermissionsForRole(role){
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
   if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.usage=false; p.imports=false; return p; }
   if(role==='rep'){
-    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','suggestedorders','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
+    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
     return p;
   }
   if(role==='telesales'){
-    ['dashboard','teamchat','calendar','followup','inventory','suggestedorders','customerstatement'].forEach(id=>p[id]=true);
+    ['dashboard','teamchat','calendar','inventory','customerstatement'].forEach(id=>p[id]=true);
     return p;
   }
   return p;
@@ -1483,7 +1478,7 @@ function userPermissions(user){
 function navItemsFor(user){
   const perms = userPermissions(user);
   // مستلم إشعارات البوابة بيشوف صفحة الطلبيات حتى لو دوره مفيهوش الصلاحية دي
-  return ALL_PAGES.filter(p=>perms[p.id]===true || p.id==='athkar' || (p.id==='portalorders' && isPortalNotifyUser()));   // الأذكار متاحة لكل المستخدمين
+  return ALL_PAGES.filter(p=>perms[p.id]===true || p.id==='athkar');   // الأذكار متاحة لكل المستخدمين
 }
 function bottomNavItemsFor(user){
   const perms = userPermissions(user);
@@ -1491,7 +1486,7 @@ function bottomNavItemsFor(user){
   if(user.role==='telesales'){
     candidates = [
       {id:'dashboard', label:'الرئيسية', ic:'🏠'},
-      {id:'followup', label:'متابعة العملاء', ic:'☎️'},
+      {id:'calendar', label:'مهامي', ic:'📅'},
       {id:'customerstatement', label:'تقرير عميل', ic:'📄'},
       {id:'teamchat', label:'المحادثة', ic:'💬'},
     ];
@@ -1561,16 +1556,15 @@ function setDefTab(k){ definitionsTab = k; renderView(); }
 
 // صفحات متشابهة بتظهر كعنصر واحد في القايمة، وجواها تبويبات للتنقل بينهم (الصلاحيات لسه لكل صفحة لوحدها)
 const NAV_GROUPS = [
-  {id:'g_orders', label:'الطلبيات',        ic:'🧾',   members:['suggestedorders','portalorders']},
   {id:'g_sales',  label:'المبيعات',        ic:'📈',   members:['citysales','customersales','customerstatement']},
   {id:'g_claims', label:'المطالبات والعقود', ic:'💵', members:['claims','agreements']},
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
-  {id:'g_plan',   label:'خطتي ومهامي',     ic:'🗺️',   members:['routeplan','calendar']},
-  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','usage','imports']}
+  {id:'g_plan',   label:'الزيارات والخطة', ic:'🗺️',   members:['visits','addvisit','routeplan','calendar']},
+  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','imports']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
-const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales','suggestedorders']};
+const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales']};
 function navGroupsFor(){
   if(!isSimpleUser()) return NAV_GROUPS;
   return [REP_MORE_GROUP, ...NAV_GROUPS.map(g=>({...g, members:g.members.filter(m=>!REP_MORE_GROUP.members.includes(m))})).filter(g=>g.members.length)];
@@ -1609,10 +1603,10 @@ function groupTabsHTML(){
 // أقسام القايمة: كل صفحة تابعة لقسم، والقايمة بتتعرض مقسّمة بعناوين
 const PAGE_SECTION = {
   dashboard:'main',
-  routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily', followup:'daily',
-  inventory:'sales', suggestedorders:'sales', portalorders:'sales', customersales:'sales', salesdeck:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
+  routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily',
+  inventory:'sales', customersales:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
-  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', usage:'admin', imports:'admin',
+  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -1648,14 +1642,12 @@ function renderNav(){
     </div>`).join('');
 
   const hasAddVisit = userPermissions(CURRENT_USER).addvisit===true;
-  document.getElementById('fabAdd').classList.toggle('hidden', currentView==='addvisit' || !hasAddVisit || CURRENT_USER.role==='rep');
+  document.getElementById('fabAdd').classList.toggle('hidden', true);   // زر + العايم اتشال (التسجيل من القايمة/الرئيسية)
 }
 
 
 /* ===== دمج صفحات متشابهة: الصفحة "الضيف" بتظهر كتبويب جوه صفحة "المضيف" (الصلاحيات زي ما هي) ===== */
 const MERGE_HOSTS = {
-  suggestedorders:{guest:'portalorders', hl:'🧾 الطلبيات المقترحة', gl:'🛒 طلبيات البوابة'},
-  auditlog:{guest:'usage', hl:'🕵️ سجل التعديلات', gl:'📈 استخدام الصفحات'},
   citysales:{guest:'customersales', hl:'🏙️ مبيعات المدن', gl:'📈 شيت مبيعات العملاء'}
 };
 const MERGE_STATE = {};   // host -> guest id لو التبويب التاني مفتوح
@@ -1839,7 +1831,7 @@ async function afterLogin(){
   document.getElementById('curName').textContent = CURRENT_USER.name || CURRENT_USER.username;
   document.getElementById('curRole').textContent = roleLabel(CURRENT_USER.role);
   document.getElementById('curAvatar').textContent = (CURRENT_USER.name||CURRENT_USER.username||'?').trim()[0] || '?';
-  currentView = CURRENT_USER.role==='rep' ? 'addvisit' : CURRENT_USER.role==='telesales' ? 'followup' : 'dashboard';
+  currentView = CURRENT_USER.role==='rep' ? 'addvisit' : 'dashboard';
   { const allowed = navItemsFor(CURRENT_USER).map(x=>x.id); if(!allowed.includes(currentView)) currentView = allowed[0] || 'dashboard';
     // اختصارات الشاشة الرئيسية (ضغطة طويلة على الأيقونة): ?view=addvisit مثلاً - بتتحقق من صلاحية المستخدم الأول
     try{ const qv = new URLSearchParams(location.search).get('view'); if(qv && allowed.includes(qv)) currentView = qv; }catch(e){} }
@@ -2051,17 +2043,12 @@ function dataNeededForView(view){
     case 'addvisit': return ['claims'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
-    case 'usage': return ['usage'];
     case 'imports': return ['inventory','bonusOffers','claims','customerSales','citySales','salesAnalytics','customers'];
     case 'customersales': return ['customerSales','claims','customers'];
-    case 'salesdeck': return ['customerSales'];
     case 'citysales': return ['citySales'].concat(isAdminLike() ? ['salesAnalytics'] : []);
     case 'customerstatement': return ['claims','customerSales','followups'];
-    case 'followup': return ['claims','followups','users'];
     case 'routeplan': return ['plannedVisits'];
     case 'inventory': return ['inventory','bonusOffers'];
-    case 'suggestedorders': return ['suggestedOrders','inventory','orderTemplates'];
-    case 'portalorders': return ['portalOrders','inventory','bonusOffers','users'];
     case 'definitions': return ['companyCfg'].concat(definitionsTab==='ticker' ? ['inventory','bonusOffers'] : []);
     case 'users': return ['users'];
     default: return [];
@@ -2500,20 +2487,15 @@ function renderView(){
     else if(currentView==='claims') main.innerHTML = viewClaims();
     else if(currentView==='agreements') main.innerHTML = viewAgreements();
     else if(currentView==='customersales') main.innerHTML = viewCustomerSales();
-    else if(currentView==='salesdeck') main.innerHTML = viewSalesDeck();
     else if(currentView==='citysales') main.innerHTML = MERGE_STATE.citysales==='customersales' ? viewCustomerSales() : viewCitySales();
     else if(currentView==='customerstatement') main.innerHTML = viewCustomerStatement();
     else if(currentView==='announcements') main.innerHTML = viewAnnouncements();
-    else if(currentView==='auditlog') main.innerHTML = MERGE_STATE.auditlog==='usage' ? viewUsage() : viewAuditLog();
-    else if(currentView==='usage') main.innerHTML = viewUsage();
+    else if(currentView==='auditlog') main.innerHTML = viewAuditLog();
     else if(currentView==='imports') main.innerHTML = viewImports();
     else if(currentView==='users') main.innerHTML = viewUsers();
-    else if(currentView==='followup') main.innerHTML = viewFollowup();
     else if(currentView==='teamchat') main.innerHTML = viewTeamChat();
     else if(currentView==='routeplan') main.innerHTML = viewRoutePlan();
     else if(currentView==='calendar') main.innerHTML = viewCalendar();
-    else if(currentView==='suggestedorders') main.innerHTML = MERGE_STATE.suggestedorders==='portalorders' ? viewPortalOrders() : viewSuggestedOrders();
-    else if(currentView==='portalorders') main.innerHTML = viewPortalOrders();
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = viewInventory();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
@@ -2529,7 +2511,7 @@ function renderView(){
     if(currentView==='users') setTimeout(loadRecentBackups, 30);
     if(currentView==='users') setTimeout(loadVersionConfig, 30);
     if(currentView==='imports') setTimeout(loadImportCenter, 30);
-    if(currentView==='auditlog' && MERGE_STATE.auditlog!=='usage'){ setTimeout(loadAuditLog, 30); setTimeout(loadImportSummary, 40); }
+    if(currentView==='auditlog'){ setTimeout(loadAuditLog, 30); setTimeout(loadImportSummary, 40); }
     if(currentView==='teamchat'){ chatUnread=0; setTimeout(scrollChatToBottom, 30); document.getElementById('chatInput')?.focus(); }
     if(savedField){
       const el = document.getElementById(savedField.id);
@@ -3026,215 +3008,7 @@ function repMotivationLine(visitsToday){
   return `🏆 ${visitsToday} زيارة النهارده! يوم رهيب، تسلم إيدك`;
 }
 
-/* ==========================================================================
-   🎬 عرض المبيعات - عرض تقديمي تلقائي بيتبني من شيت "مبيعات العملاء" السنوي (نفس البيانات المستوردة، من غير رفع تاني)
-   ========================================================================== */
-const SalesDeck = (()=>{
-  const MN = MONTH_LABELS, COL=['#6a9a82','#7aa9a6','#c9b284','#c9917a','#8ea4bb','#a898b8','#97b385','#b3a390','#cba2ab','#86a092'];
-  let D=null, CH=null, idx=0, paused=false, DUR=13000, t0=0, hold=0, sx=0, year=null, loop=0, theme='', spd=1;
-  const SPEEDS=[['🐇 عادي',1],['🐢 بطيء',1.8],['🐌 أبطأ',2.8]];
-  try{ const raw=localStorage.getItem('deckSpd'); if(raw!==null && +raw>=0 && +raw<SPEEDS.length) spd=+raw; }catch(e){}
-  try{ theme = localStorage.getItem('deckTheme')||''; }catch(e){}
-  const $=s=>document.querySelector(s), sum=a=>a.reduce((x,y)=>x+y,0);
-  const root=()=>document.querySelector('.deckRoot');
-  const cs=v=>getComputedStyle(root()||document.documentElement).getPropertyValue(v).trim();
-const f=v=>Math.round(v).toLocaleString('en'),mm=v=>(v/1e6).toFixed(1)+' مليون',pc=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
 
-function agg(){const L=D.L,G=D.g,cities=[...new Set(G.map(x=>x.c))],rows=[];
- const ci=cities.map(c=>{const gs=G.filter(x=>x.c==c);return{c,m:MN.map((_,j)=>sum(gs.map(x=>x.m[j]))),a:MN.map((_,j)=>sum(gs.map(x=>x.a[j]))),n:sum(gs.map(x=>x.n)),rg:sum(gs.map(x=>x.rg)),b:[0,1,2,3,4].map(i=>sum(gs.map(x=>x.b[i]))),bs:[0,1,2,3,4].map(i=>sum(gs.map(x=>x.bs[i]))),ba:[0,1,2,3,4].map(i=>sum(gs.map(x=>x.ba[i])))}});
- ci.forEach(x=>x.t=sum(x.m));ci.sort((a,b)=>b.t-a.t);
- const tot=MN.map((_,j)=>sum(ci.map(x=>x.m[j]))),act=MN.map((_,j)=>sum(ci.map(x=>x.a[j])));
- const rg=G.map(x=>({...x,t:sum(x.m)})).sort((a,b)=>b.t-a.t);
- return{L,ci,tot,act,rg,T:sum(tot),N:sum(ci.map(x=>x.n)),RG:sum(ci.map(x=>x.rg)),B:[0,1,2,3,4].map(i=>sum(ci.map(x=>x.b[i]))),BS:[0,1,2,3,4].map(i=>sum(ci.map(x=>x.bs[i]))),BA:[0,1,2,3,4].map(i=>sum(ci.map(x=>x.ba[i])))}}
-function per(m,a,b,L){const s=sum(m.slice(a,b+1).filter((_,i)=>a+i<=L)),full=m.slice(a,b+1).filter((_,i)=>a+i<L).length;return{s,avg:full?sum(m.slice(a,Math.min(b,L-1)+1))/full:0,full}}
-function per_tbl(A,defs){let h='<tr><th>الفترة</th><th>الإجمالي</th><th>متوسط شهري</th><th>النمو</th></tr>',pv=null;
- defs.forEach(([n,a,b])=>{const p=per(A.tot,a,b,A.L);if(!p.s&&!p.full)return;const g=pv&&pv.avg?(p.avg/pv.avg-1)*100:null;
- h+=`<tr><td>${n}${b>A.L-1&&a<=A.L?' (جزئي)':''}</td><td>${f(p.s)}</td><td>${f(p.avg)}</td><td class="${g>=0?'dkUp':'dkDn'}">${g==null?'—':pc(g)}</td></tr>`;pv=p});return`<div class="dkTw"><table>${h}</table></div>`}
-const Q=[['الربع 1',0,2],['الربع 2',3,5],['الربع 3',6,8],['الربع 4',9,11]],H=[['النصف الأول',0,5],['النصف الثاني',6,11]];
-
-  function slides(A){const L=A.L,last=MN[L],T=A.T,C=A.ci,top=C[0],mob=innerWidth<700;
-   const qs=Q.map(([n,a,b])=>per(A.tot,a,b,L)),hs=H.map(([n,a,b])=>per(A.tot,a,b,L));
-   const G=(x,y)=>x?(y/x-1)*100:0,gq=G(qs[1].avg,qs[2].avg),gh=G(hs[0].avg,hs[1].avg);
-   const cg=C.map(x=>({c:x.c,q:Q.map(([n,a,b])=>per(x.m,a,b,L).avg),h1:per(x.m,0,5,L).avg,h2:per(x.m,6,11,L).avg,a1:sum(x.a.slice(0,6)),a2:sum(x.a.slice(6,L)),s1:sum(x.m.slice(0,6)),s2:sum(x.m.slice(6,L))}));
-   cg.forEach(x=>x.g=G(x.h1,x.h2));const gs=[...cg].sort((a,b)=>b.g-a.g);
-   const rg=A.rg.filter(x=>x.t>2e5).map(x=>{const p=per(x.m,0,5,L).avg,q=per(x.m,6,11,L).avg;return{...x,g:G(p,q),d:q-p}}).filter(x=>isFinite(x.g)).sort((a,b)=>b.g-a.g);
-   const up=rg.slice(0,5),dn=rg.slice(-5).reverse();
-   const rt=A.RG/A.N*100,avgA=sum(A.act.slice(0,L))/L,full=A.tot.slice(0,L);
-   const mx=full.indexOf(Math.max(...full)),mn=full.indexOf(Math.min(...full));
-   const mom=full.map((v,j)=>j?G(full[j-1],v):null);
-   const sh3=sum(C.slice(0,3).map(x=>x.t))/T*100,sh10=sum(A.rg.slice(0,10).map(x=>x.t))/T*100,tsh=top.t/T*100;
-   const ap=A.tot.map((v,j)=>A.act[j]?v/A.act[j]:0),ap1=sum(A.tot.slice(0,6))/Math.max(1,sum(A.act.slice(0,6))),ap2=sum(A.tot.slice(6,L))/Math.max(1,sum(A.act.slice(6,L)));
-   let proj='';const now=new Date();if(now.getMonth()==L){const dm=new Date(now.getFullYear(),L+1,0).getDate();proj=` لو الإيقاع الحالي استمر، ${last} هيقفل تقريبًا على ${mm(A.tot[L]/now.getDate()*dm)} (تقدير بسيط).`}
-   const ch=()=>`<div class="dkCv"><canvas id="dkCv"></canvas></div>`,lg={legend:{position:'bottom'}},hz=mob?'y':'x';
-   const TL=['أقل من 5 آلاف','5 – 20 ألف','20 – 50 ألف','50 – 100 ألف','أكثر من 100 ألف'],TB=A.B,TS=A.BS,TA=A.BA,TN=sum(TB),TST=sum(TS),mi=TB.indexOf(Math.max(...TB)),hi=TB[3]+TB[4],his=(TS[3]+TS[4])/TST*100,lo=TS[0]/TST*100;
-   const rowT=(r)=>`<div class="dkTw"><table>${r}</table></div>`;
-   const cc=v=>`class="${v>=0?'dkUp':'dkDn'}"`;
-   const SL=[
-   {t:'نظرة عامة',x:`الصفحة دي بتحكي قصة مبيعاتك من أول السنة. حتى ${last} المبيعات ${mm(T)} من ${f(A.N)} عميل اشتروا فعلًا، وفي المتوسط ${f(avgA)} عميل بيشتري كل شهر. ${last} لسه شهر جزئي.${proj}`,tip:'اتفرج بالترتيب: المدن، ثم الشهور والأرباع، ثم العملاء، وفي الآخر التوصيات.',h:`<div class="dkKp"><div><b data-n="${T}">0</b><span>إجمالي المبيعات</span></div><div><b data-n="${A.N}">0</b><span>عميل نشط</span></div><div><b data-n="${C.length}">0</b><span>مدينة</span></div><div><b data-n="${A.rg.length}">0</b><span>منطقة</span></div></div>`},
-   {t:'المبيعات حسب المدينة',x:`${top.c} الأولى بـ ${mm(top.t)} (${tsh.toFixed(0)}% من الإجمالي)، وأضعف مدينة ${C.at(-1).c} بـ ${mm(C.at(-1).t)}. أول 3 مدن بس بيمثلوا ${sh3.toFixed(0)}% من المبيعات.`,tip:sh3>60?'التركيز عالي في أول 3 مدن: أي مشكلة فيهم بتأثر على الشركة كلها، فوزّع الجهد على المدن اللي بعدهم.':'التوزيع متوازن نسبيًا بين المدن، وده ميزة.',h:ch(),c:()=>({type:'bar',data:{labels:C.map(x=>x.c),datasets:[{data:C.map(x=>x.t),backgroundColor:COL,share:1}]},options:{indexAxis:'y',plugins:{legend:{display:false}}}})},
-   {t:'حصة كل مدينة',x:`الدونات بتوضح نصيب كل مدينة من الإجمالي. أول 10 مناطق لوحدهم ${sh10.toFixed(0)}% من المبيعات، يعني باقي المناطق (${A.rg.length-10}) بتبيع الباقي.`,tip:'ركّز الزيارات والعروض على المناطق الكبيرة، وللمناطق الصغيرة اعمل خطة تجميع طلبات بدل زيارات كتير.',h:ch(),c:()=>({type:'doughnut',data:{labels:C.map(x=>x.c),datasets:[{data:C.map(x=>x.t),backgroundColor:COL,borderWidth:0,borderRadius:6,spacing:2}]},options:{cutout:'58%',plugins:lg}})},
-   {t:'المقارنة الشهرية',x:`أعلى شهر كامل ${MN[mx]} بـ ${mm(full[mx])}، وأضعف شهر ${MN[mn]} بـ ${mm(full[mn])}. آخر شهر كامل (${MN[L-1]}) ${pc(mom[L-1])} عن ${MN[L-2]}. النجمة (*) على ${last} معناها شهر لسه ماخلصش.`,tip:'استخدم الشهور القوية والضعيفة في تخطيط المخزون والعروض: خزّن قبل الشهور العالية وانزل بعروض في الضعيفة.',h:ch(),c:()=>({type:'line',data:{labels:MN.slice(0,L+1).map((m,i)=>i==L?m+'*':m),datasets:C.map((x,i)=>({label:x.c,data:x.m.slice(0,L+1),borderColor:COL[i%10],backgroundColor:COL[i%10],tension:.35,pointRadius:2,lbl:false}))},options:{plugins:lg}})},
-   {t:'التغير الشهري %',x:`كل عمود هو نسبة تغير المبيعات عن الشهر اللي قبله. الأخضر نمو والبني تراجع.`,tip:'لو التراجع بيتكرر في نفس الشهر كل سنة يبقى موسمي، ولو مستمر يبقى مشكلة تحتاج تحرك.',h:ch(),c:()=>({type:'bar',data:{labels:MN.slice(1,L),datasets:[{data:mom.slice(1),backgroundColor:mom.slice(1).map(v=>v>=0?COL[0]:COL[3]),k:'p'}]},options:{plugins:{legend:{display:false}}}})},
-   {t:'المبيعات شهر بشهر لكل مدينة',x:`كل خانة هي مبيعات المدينة في الشهر (بالألف)، وكل صف ملوّن بالنسبة لأقوى شهر في نفس المدينة. أعلى إجمالي شهري كان ${MN[mx]} بـ ${mm(full[mx])}.`,tip:'اقرا الصف أفقيًا لتعرف موسمية كل مدينة، والعمود رأسيًا لتقارن المدن في نفس الشهر. النجمة (*) تعني شهرًا جزئيًا.',h:(()=>{const hd='<tr><th>المدينة</th>'+MN.slice(0,L+1).map((m,i)=>`<th>${i==L?m+'*':m}</th>`).join('')+'</tr>';const body=C.map(x=>{const v=x.m.slice(0,L+1),mx=Math.max(...v.map(Math.abs))||1;return`<tr><td>${x.c}</td>`+v.map(a=>`<td style="text-align:center;background:color-mix(in srgb,var(--ac) ${Math.round(Math.max(0,a)/mx*45)}%,transparent)">${f(a/1000)}</td>`).join('')+'</tr>'}).join('');return rowT(hd+body+`<tr><td><b>الإجمالي</b></td>`+A.tot.slice(0,L+1).map(a=>`<td style="text-align:center"><b>${f(a/1000)}</b></td>`).join('')+'</tr>')})()},
-   {t:'العملاء النشطين شهر بشهر',x:`عدد العملاء اللي اشتروا فعلًا في كل شهر لكل مدينة. متوسط العملاء النشطين في الشهر ${f(avgA)} عميل.`,tip:'لو المبيعات طلعت والعملاء ثابتين فالنمو من زيادة شراء العميل، ولو العملاء زادوا فالنمو من توسّع القاعدة.',h:(()=>{const hd='<tr><th>المدينة</th>'+MN.slice(0,L+1).map((m,i)=>`<th>${i==L?m+'*':m}</th>`).join('')+'</tr>';const body=C.map(x=>{const v=x.a.slice(0,L+1),mx=Math.max(...v)||1;return`<tr><td>${x.c}</td>`+v.map(a=>`<td style="text-align:center;background:color-mix(in srgb,var(--ac) ${Math.round(a/mx*45)}%,transparent)">${f(a)}</td>`).join('')+'</tr>'}).join('');return rowT(hd+body+`<tr><td><b>الإجمالي</b></td>`+A.act.slice(0,L+1).map(a=>`<td style="text-align:center"><b>${f(a)}</b></td>`).join('')+'</tr>')})()},
-   {t:'مقارنة ربع سنوية',x:`بنقارن بالمتوسط الشهري عشان الربع الجزئي ميتظلمش. الربع الثالث ${pc(gq)} عن الثاني. ${last} جزئي ومش داخل في المتوسط.`,tip:gq>=0?'الربع الأخير اتحرك لفوق، حافظ على الزخم قبل نهاية السنة.':'فيه تراجع في الربع الأخير، راجع المدن اللي نزلت في الشريحة الجاية.',h:`<div class="dkTwo">${ch()}${per_tbl(A,Q)}</div>`,c:()=>({type:'bar',data:{labels:C.map(x=>x.c),datasets:Q.map(([n,a,b],i)=>({label:n,data:cg.map(y=>y.q[i]),backgroundColor:COL[i]}))},options:{indexAxis:hz,plugins:lg}})},
-   {t:'الأرباع لكل مدينة',x:`متوسط المبيعات الشهري لكل مدينة في كل ربع، مع نمو الربع 3 عن 2 ونمو النصف الثاني عن الأول.`,tip:'المدن اللي نموها سالب في العمودين لازم تتراجع بالتفصيل (منطقة بمنطقة).',h:rowT('<tr><th>المدينة</th><th>ر1</th><th>ر2</th><th>ر3</th><th>ر4*</th><th>ر3/ر2</th><th>ن2/ن1</th></tr>'+cg.map(x=>`<tr><td>${x.c}</td>${x.q.map(v=>`<td>${v?f(v):'—'}</td>`).join('')}<td ${cc(G(x.q[1],x.q[2]))}>${pc(G(x.q[1],x.q[2]))}</td><td ${cc(x.g)}>${pc(x.g)}</td></tr>`).join(''))},
-   {t:'مقارنة نصف سنوية',x:`متوسط الشهر في النصف الثاني ${pc(gh)} عن الأول. أسرع نمو في ${gs[0].c} (${pc(gs[0].g)}) وأبطأ في ${gs.at(-1).c} (${pc(gs.at(-1).g)}).`,tip:'قارن النمو بحجم المدينة: نمو كبير على رقم صغير أقل أهمية من نمو بسيط على مدينة كبيرة.',h:`<div class="dkTwo">${ch()}${per_tbl(A,H)}</div>`,c:()=>({type:'bar',data:{labels:C.map(x=>x.c),datasets:H.map(([n,a,b],i)=>({label:n,data:cg.map(y=>i?y.h2:y.h1),backgroundColor:COL[i*2],lbl:true}))},options:{indexAxis:hz,plugins:lg}})},
-   {t:'ترتيب المدن حسب النمو',x:`نمو متوسط الشهر في النصف الثاني مقارنة بالأول لكل مدينة.`,tip:`ادعم ${gs[0].c} عشان النمو يكمل، وافهم سبب ضعف ${gs.at(-1).c} (منافسة؟ ناقص أصناف؟ مندوب؟).`,h:ch(),c:()=>({type:'bar',data:{labels:gs.map(x=>x.c),datasets:[{data:gs.map(x=>x.g),backgroundColor:gs.map(x=>x.g>=0?COL[0]:COL[3]),k:'p'}]},options:{indexAxis:'y',plugins:{legend:{display:false}}}})},
-   {t:'العملاء النشطين ومتوسط الشراء',x:`الأعمدة عدد العملاء اللي اشتروا في كل شهر، والخط متوسط شراء العميل. متوسط الشراء كان ${f(ap1)} في النصف الأول و${f(ap2)} في الثاني (${pc(G(ap1,ap2))}).`,tip:ap2>=ap1?'العميل بيشتري أكتر: ركّز على زيادة عدد العملاء النشطين.':'متوسط الشراء نزل: جرّب عروض سلة (شراء بكمية أكبر) وبيع أصناف مكمّلة.',h:ch(),c:()=>({data:{labels:MN.slice(0,L+1).map((m,i)=>i==L?m+'*':m),datasets:[{type:'bar',label:'عملاء نشطين',data:A.act.slice(0,L+1),backgroundColor:COL[1],yAxisID:'y',lbl:true,k:'n',pos:'in'},{type:'line',label:'متوسط شراء العميل',data:ap.slice(0,L+1),borderColor:COL[3],backgroundColor:COL[3],yAxisID:'y1',lbl:true,tension:.3}]},options:{scales:{y1:{position:'left',grid:{display:false}}},plugins:lg}})},
-   {t:'العملاء مقابل المبيعات',x:`لكل مدينة: متوسط عدد العملاء النشطين شهريًا (أعمدة) ومتوسط مبيعات العميل (خط). المدينة اللي خطها عالي وأعمدتها قليلة بتعتمد على عملاء كبار.`,tip:'المدن الكبيرة بعملاء قليلين: أي عميل بيروح منها يوجع. المدن بعملاء كتير ومتوسط شراء قليل: فرصة لزيادة السلة.',h:ch(),c:()=>({data:{labels:C.map(x=>x.c),datasets:[{type:'bar',label:'عملاء نشطين/شهر',data:C.map(x=>sum(x.a.slice(0,L))/L),backgroundColor:COL[1],yAxisID:'y',lbl:true,k:'n',pos:'in'},{type:'line',label:'متوسط مبيعات العميل',data:C.map(x=>sum(x.m.slice(0,L))/Math.max(1,sum(x.a.slice(0,L)))),borderColor:COL[3],backgroundColor:COL[3],yAxisID:'y1',lbl:true}]},options:{scales:{y1:{position:'left',grid:{display:false}}},plugins:lg}})},
-   {t:'شرائح العملاء',x:`قسمنا العملاء حسب متوسط شرائهم الشهري (إجمالي مشترياته ÷ الشهور اللي اشترى فيها فعلًا). أكبر شريحة عددًا "${TL[mi]}" بـ ${f(TB[mi])} عميل (${(TB[mi]/TN*100).toFixed(0)}%). وشريحة "أكثر من 100 ألف" فيها ${f(TB[4])} عميل بس وبتمثل ${(TS[4]/TST*100).toFixed(0)}% من المبيعات.`,tip:`${f(hi)} عميل (أعلى شريحتين) بيجيبوا ${his.toFixed(0)}% من المبيعات: لازم متابعة شخصية ومندوب مخصص. وشريحة أقل من 5 آلاف (${f(TB[0])} عميل) نصيبها ${lo.toFixed(0)}% بس: بيع بتجميع الطلبات وبدون زيارات كتير.`,h:`<div class="dkTwo">${ch()}${rowT('<tr><th>الشريحة (متوسط شهري)</th><th>العملاء</th><th>%</th><th>المبيعات</th><th>%</th><th>متوسط العميل</th></tr>'+TL.map((n,i)=>`<tr><td>${n}</td><td>${f(TB[i])}</td><td>${(TB[i]/TN*100).toFixed(0)}%</td><td>${mm(TS[i])}</td><td>${(TS[i]/TST*100).toFixed(0)}%</td><td>${TB[i]?f(TA[i]/TB[i]):'—'}</td></tr>`).join(''))}</div>`,c:()=>({type:'bar',data:{labels:TL,datasets:[{data:TB,backgroundColor:COL,share:1,k:'n'}]},options:{indexAxis:mob?'y':'x',plugins:{legend:{display:false}}}})},
-   {t:'الشرائح لكل مدينة',x:`عدد العملاء في كل شريحة داخل كل مدينة. المدينة اللي فيها عملاء كتير في الشرائح العالية قاعدتها أقوى.`,tip:'المدن اللي أغلب عملائها في الشريحة الأولى فرصتها في ترقية العملاء للشريحة اللي بعدها بعروض بسيطة على الكميات.',h:ch(),c:()=>({type:'bar',data:{labels:C.map(x=>x.c),datasets:TL.map((n,i)=>({label:n,data:C.map(x=>x.b[i]),backgroundColor:COL[i],lbl:true,k:'n'}))},options:{indexAxis:hz,scales:{x:{stacked:true},y:{stacked:true}},plugins:lg}})},
-   {t:'أكبر 10 مناطق',x:`أكبر منطقة ${A.rg[0].r} (${A.rg[0].c}) بـ ${mm(A.rg[0].t)}. أول 10 مناطق = ${sh10.toFixed(0)}% من المبيعات.`,tip:'المناطق دي هي عمود الشركة: تأكد إن مفيش حد فيها بيقل شراؤه.',h:rowT('<tr><th>المنطقة</th><th>المدينة</th><th>المبيعات</th><th>%</th><th>عملاء</th><th>ن2/ن1</th></tr>'+A.rg.slice(0,10).map(x=>{const g=G(per(x.m,0,5,L).avg,per(x.m,6,11,L).avg);return`<tr><td>${x.r}</td><td>${x.c}</td><td>${f(x.t)}</td><td>${(x.t/T*100).toFixed(1)}%</td><td>${x.n}</td><td ${cc(g)}>${pc(g)}</td></tr>`}).join(''))},
-   {t:'مناطق صاعدة وهابطة',x:`من المناطق اللي مبيعاتها فوق 200 ألف: أعلى 5 نموًا وأكتر 5 تراجعًا (النصف الثاني مقابل الأول، بالمتوسط الشهري).`,tip:dn.length?`ابدأ بالتراجع في ${dn[0].r} (${pc(dn[0].g)}) و${dn[1].r} (${pc(dn[1].g)}): زيارة ميدانية وسؤال العملاء مباشرة.`:'',h:rowT('<tr><th>المنطقة</th><th>المدينة</th><th>النمو</th><th>فرق/شهر</th></tr>'+[...up,...dn].map((x,i)=>`<tr${i==5?' style="border-top:3px solid var(--ln)"':''}><td>${i<5?'🟢':'🔻'} ${x.r}</td><td>${x.c}</td><td ${cc(x.g)}>${pc(x.g)}</td><td ${cc(x.d)}>${f(x.d)}</td></tr>`).join(''))},
-   {t:'انتظام العملاء',x:`${rt.toFixed(0)}% من العملاء منتظمين (اشتروا 7 شهور على الأقل من ${L}). الباقي (${f(A.N-A.RG)} عميل) متقطع بيختفي ويرجع.`,tip:'العميل المتقطع أسهل استرجاع من عميل جديد: اتصل بأكبرهم قيمة وقدّم لهم سبب يرجعوا (عرض أو أجل مرن).',h:ch(),c:()=>({type:'bar',data:{labels:C.map(x=>x.c),datasets:[{label:'منتظم',data:C.map(x=>x.rg),backgroundColor:COL[0],lbl:true,k:'n'},{label:'متقطع',data:C.map(x=>x.n-x.rg),backgroundColor:COL[3],lbl:true,k:'n'}]},options:{indexAxis:hz,scales:{x:{stacked:true},y:{stacked:true}},plugins:lg}})},
-   {t:'الخلاصة والتوصيات',x:'',tip:'',h:`<div class="dkCap" style="font-size:${mob?14:16}px;line-height:2">1️⃣ <b>التركيز:</b> ${top.c} بتمثل ${tsh.toFixed(0)}% وأول 3 مدن ${sh3.toFixed(0)}%، فحافظ عليهم ووسّع قاعدة باقي المدن.<br>2️⃣ <b>النمو:</b> ${gs[0].c} الأسرع (${pc(gs[0].g)})، ادعمها. و${gs.at(-1).c} الأبطأ (${pc(gs.at(-1).g)})، افهم السبب.<br>3️⃣ <b>المناطق الهابطة:</b> ${dn.slice(0,3).map(x=>x.r).join('، ')||'—'}. مراجعة ميدانية فورية.<br>4️⃣ <b>العملاء المتقطعين:</b> ${f(A.N-A.RG)} عميل، اتصل بأكبرهم.<br>5️⃣ <b>متوسط الشراء:</b> ${pc(G(ap1,ap2))} بين النصفين، ${ap2>=ap1?'كمّل على نفس الخط':'جرّب عروض السلة'}.<br>6️⃣ <b>الموسمية:</b> أقوى شهر ${MN[mx]} وأضعف ${MN[mn]}، خطط المخزون والعروض عليهم.<br>7️⃣ <b>الأرباع:</b> الربع 3 ${pc(gq)} عن 2، والنصف الثاني ${pc(gh)} عن الأول.<br>8️⃣ <b>شرائح العملاء:</b> ${f(hi)} عميل في أعلى شريحتين بيجيبوا ${his.toFixed(0)}% من المبيعات، خصّص لهم متابعة.<br>9️⃣ <b>التحديث:</b> ارفع شيت العملاء المحدّث من زرار الاستيراد وتتحدث كل الشرايح.</div>`}];return SL}
-  const fm=(v,k)=>k=='p'?(v>=0?'+':'')+v.toFixed(1)+'%':k=='n'?Math.round(v).toLocaleString('en'):Math.abs(v)>=1e6?(v/1e6).toFixed(1)+'م':Math.abs(v)>=1e3?Math.round(v/1e3)+'ألف':Math.round(v)+'';
-  const LBL={id:'lbl',afterDatasetsDraw(ch){const dl=ch.data.datasets,vis=dl.filter((d,i)=>ch.isDatasetVisible(i)&&d.lbl!==false),one=vis.length==1,x=ch.ctx,fs=(ch.options.font&&ch.options.font.size)||13,hz=ch.options.indexAxis=='y',sc=ch.options.scales||{},stk=!!((sc.x||{}).stacked);
-   x.save();x.textBaseline='middle';x.textAlign='center';x.direction='ltr';
-   dl.forEach((d,i)=>{if(!ch.isDatasetVisible(i)||d.lbl===false||!(one||d.lbl===true))return;const mt=ch.getDatasetMeta(i),tot=sum(d.data.map(v=>+v||0));
-    mt.data.forEach((el,j)=>{const v=+d.data[j];if(!v&&v!==0||isNaN(v))return;const p=el.getProps(['x','y','base','startAngle','endAngle','innerRadius','outerRadius'],true);let t=fm(v,d.k);
-     if(mt.type=='doughnut'){const a=(p.startAngle+p.endAngle)/2,r=(p.innerRadius+p.outerRadius)/2,g=p.endAngle-p.startAngle;if(g<.2)return;const X=p.x+Math.cos(a)*r,Y=p.y+Math.sin(a)*r;x.fillStyle='#2b3630';x.font='800 '+(fs+1)+'px Cairo';x.fillText((v/tot*100).toFixed(0)+'%',X,Y-(g>.45?fs*.55:0));if(g>.45){x.font='600 '+(fs-1)+'px Cairo';x.fillText(fm(v),X,Y+fs*.7)}return}
-     if(mt.type=='line'){x.fillStyle=cs('--tx');x.font='700 '+(fs-1)+'px Cairo';x.fillText(t,p.x,p.y-fs*.9);return}
-     if(d.share&&tot)t+=' · '+(v/tot*100).toFixed(0)+'%';x.font='700 '+(fs-1)+'px Cairo';
-     const w=x.measureText(t).width+6,len=hz?Math.abs(p.x-p.base):Math.abs(p.y-p.base);
-     if(stk||d.pos=='in'){if(len<(hz?w:fs+4))return;x.fillStyle='#2b3630';x.fillText(t,hz?(p.x+p.base)/2:p.x,hz?p.y:(p.y+p.base)/2);return}
-     x.fillStyle=cs('--tx');const neg=v<0;
-     if(hz){x.textAlign=neg?'right':'left';x.fillText(t,p.x+(neg?-6:6),p.y)}else{x.textAlign='center';x.fillText(t,p.x,p.y+(neg?fs:-fs*.8))}x.textAlign='center'})});x.restore()}};
-  // بناء بيانات العرض من صفوف مبيعات العملاء (كود، اسم، مدينة، منطقة، يناير..ديسمبر) لسنة واحدة
-  function build(rows){
-    let Lm=-1; MONTH_KEYS.forEach((k,j)=>{ if(sum(rows.map(r=>+r[k]||0))!=0) Lm=j; });
-    if(Lm<0) return null;
-    const need=Math.ceil(.7*Lm), g={};
-    rows.forEach(r=>{
-      const city=String(r.city||'').trim()||'غير محدد', area=String(r.area||'').trim()||city, key=city+'|'+area;
-      const x=g[key]||(g[key]={c:city,r:area,m:Array(12).fill(0),a:Array(12).fill(0),n:0,rg:0,b:[0,0,0,0,0],bs:[0,0,0,0,0],ba:[0,0,0,0,0]});
-      let t=0,ac=0,ps=0,pn=0;
-      MONTH_KEYS.forEach((k,j)=>{ const v=+r[k]||0; x.m[j]+=v; if(v>0){ x.a[j]++; if(j<Lm) ac++; if(j<=Lm){ ps+=v; pn++; } } t+=v; });
-      if(t>0) x.n++;
-      if(pn){ const av=ps/pn, ti=av<5e3?0:av<2e4?1:av<5e4?2:av<1e5?3:4; x.b[ti]++; x.bs[ti]+=ps; x.ba[ti]+=av; }
-      if(ac>=need) x.rg++;
-    });
-    return {L:Lm, g:Object.values(g).map(x=>({...x, m:x.m.map(Math.round), bs:x.bs.map(Math.round), ba:x.ba.map(Math.round)}))};
-  }
-  function years(){ return [...new Set(visibleCustomerSales().map(c=>c.year).filter(Boolean))].sort((a,b)=>b-a); }
-  function draw(){
-    const m=$('#dkM'); if(!m) return;
-    if(!D){ m.innerHTML='<div class="dkSl"><h2>لا توجد بيانات بعد</h2><div class="dkCap">استورد شيت مبيعات العملاء السنوي من صفحة "مبيعات العملاء" وهيظهر العرض هنا تلقائيًا.</div></div>'; $('#dkDots').innerHTML=''; return; }
-    const A=agg(), S=slides(A); if(idx>=S.length) idx=0; const s=S[idx];
-    if(CH){ CH.destroy(); CH=null; }
-    m.innerHTML=`<div class="dkSl"><h2>${s.t}</h2>${s.h}<div class="dkCap" ${s.x?'':'hidden'}>${s.x}</div><div class="dkTip" ${s.tip?'':'hidden'}>💡 ${s.tip}</div></div>`;
-    DUR=Math.min(70000,Math.max(20000,9000+((s.x||'').length+(s.tip||'').length)*60+(s.t=='الخلاصة والتوصيات'?15000:0))*SPEEDS[spd][1]);
-    $('#dkDots').innerHTML=S.map((_,i)=>`<i class="dkDot ${i==idx?'on':''}" data-i="${i}"></i>`).join('');
-    if(s.c && window.Chart){
-      const c=s.c(); if(!c.type) c.type='bar';
-      const o=c.options||{}, hz=o.indexAxis=='y', va=hz?'x':'y';
-      o.scales=Object.assign({},o.scales);
-      if(c.type!=='doughnut'){ o.scales[va]=Object.assign({grace:'14%'},o.scales[va]); if(o.scales.y1) o.scales.y1=Object.assign({grace:'14%'},o.scales.y1); }
-      c.options=Object.assign({responsive:true,maintainAspectRatio:false,animation:{duration:1400},color:cs('--tx'),borderColor:cs('--ln'),font:{size:innerWidth<700?13:15,weight:'600'},elements:{bar:{borderRadius:6,borderSkipped:false}}},o);
-      c.plugins=[LBL];
-      CH=new Chart($('#dkCv'),c);
-    }
-    document.querySelectorAll('.deckRoot [data-n]').forEach(e=>{const n=+e.dataset.n,st=performance.now(),k=t=>{const p=Math.min(1,(t-st)/1500);e.textContent=f(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(k)};requestAnimationFrame(k)});
-    const st=$('#dkSt'); if(st) st.textContent=`سنة ${year} · ${f(A.N)} عميل نشط · حتى ${MN[D.L]}`;
-  }
-  function go(i){ if(!D) return; const n=slides(agg()).length; idx=(i+n)%n; draw(); t0=performance.now(); }
-  function startLoop(){
-    const token=++loop;
-    const tick=t=>{
-      if(token!==loop || currentView!=='salesdeck' || !$('#dkBar')) return;
-      if(!paused && performance.now()>hold){ const p=Math.min(1,(t-t0)/DUR); const b=$('#dkBar i'); if(b) b.style.width=p*100+'%'; if(p>=1) go(idx+1); } else t0+=16;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-  function mount(){
-    const m=$('#dkM'); if(!m) return;
-    ['touchstart','wheel','scroll'].forEach(e=>m.addEventListener(e,()=>hold=performance.now()+8000,{passive:true}));
-    m.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
-    m.addEventListener('touchend',e=>{ const d=e.changedTouches[0].clientX-sx; if(Math.abs(d)>70) go(d<0?idx+1:idx-1); });
-    draw(); t0=performance.now(); startLoop();
-  }
-
-  /* ---- تصدير العرض: صفحات PDF + ملف HTML للتحميل (نفس الألوان والتصميم) ---- */
-  function deckCSS(){ let out=''; try{ [...document.styleSheets].forEach(ss=>{ try{ [...ss.cssRules].forEach(r=>{ if(r.cssText.includes('.deckRoot')) out+=r.cssText+'\n'; }); }catch(e){} }); }catch(e){} return out; }
-  function chartImg(s){
-    return new Promise(res=>{
-      try{
-        const c=s.c(); if(!c.type) c.type='bar';
-        const o=c.options||{}, hz=o.indexAxis=='y', va=hz?'x':'y';
-        o.scales=Object.assign({},o.scales);
-        if(c.type!=='doughnut'){ o.scales[va]=Object.assign({grace:'14%'},o.scales[va]); if(o.scales.y1) o.scales.y1=Object.assign({grace:'14%'},o.scales.y1); }
-        c.options=Object.assign({responsive:false,animation:false,devicePixelRatio:2,color:cs('--tx'),borderColor:cs('--ln'),font:{size:15,weight:'600'},elements:{bar:{borderRadius:6,borderSkipped:false}}},o);
-        c.plugins=[LBL];
-        const w=document.createElement('div'); w.style.cssText='position:fixed;left:-9999px;top:0;width:1100px;height:480px;';
-        const cv=document.createElement('canvas'); cv.width=1100; cv.height=480; w.appendChild(cv); document.body.appendChild(w);
-        const ch=new Chart(cv,c); const url=cv.toDataURL('image/png'); ch.destroy(); w.remove(); res(url);
-      }catch(e){ console.error(e); res(''); }
-    });
-  }
-  async function pagesHTML(){
-    const A=agg(), S=slides(A); let out='';
-    for(const s of S){
-      const box=document.createElement('div'); box.innerHTML=s.h;
-      box.querySelectorAll('[data-n]').forEach(e=>{ e.textContent=f(+e.dataset.n); });
-      if(s.c){ const url=await chartImg(s); box.querySelectorAll('canvas').forEach(cv=>{ if(url){ const im=document.createElement('img'); im.src=url; im.style.cssText='width:100%;height:100%;object-fit:contain;display:block;'; cv.replaceWith(im); } else cv.remove(); }); }
-      out+=`<section class="dkPage"><div class="dkSl"><h2>${s.t}</h2>${box.innerHTML}${s.x?`<div class="dkCap">${s.x}</div>`:''}${s.tip?`<div class="dkTip">💡 ${s.tip}</div>`:''}</div></section>`;
-    }
-    return out;
-  }
-  const PDF_CSS=`.pdfDeck{height:auto !important;min-height:0 !important;display:block !important;font-size:16px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .pdfDeck *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .pdfDeck .dkPage{display:flex;padding:0;box-sizing:border-box;}
-    .pdfDeck .dkPage .dkSl{flex:1;min-height:0;}
-    .pdfDeck .dkTw{overflow:visible !important;} .pdfDeck .dkCv{min-height:300px;}`;
-  async function pdf(){
-    if(!D){ toast('مفيش بيانات للعرض','warn'); return; }
-    toast('جاري تجهيز صفحات العرض...','warn');
-    const pages=await pagesHTML(), pa=document.getElementById('printArea');
-    pa.classList.remove('pg');
-    pa.innerHTML=`<style>@media print{@page deckpg{size:A4 landscape;margin:6mm}.pdfDeck{page:deckpg;background:var(--bg)} .pdfDeck .dkPage{height:196mm;break-after:page;page-break-after:always;background:var(--bg);padding:3mm;} .pdfDeck .dkPage:last-child{break-after:auto;page-break-after:auto}}${PDF_CSS}</style><div class="deckRoot pdfDeck" ${theme?`data-theme="${theme}"`:''}>${pages}</div>`;
-    printSoon();
-  }
-  async function download(){
-    if(!D){ toast('مفيش بيانات للعرض','warn'); return; }
-    toast('جاري تجهيز ملف العرض...','warn');
-    const pages=await pagesHTML();
-    const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عرض المبيعات ${year}</title><style>*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f1eee5}${deckCSS()}${PDF_CSS}.pdfDeck{padding:12px;max-width:1200px;margin:0 auto}.pdfDeck .dkPage{min-height:80vh;margin-bottom:14px}.pdfDeck .dkSl{min-height:76vh}@media print{@page{size:A4 landscape;margin:6mm}.pdfDeck .dkPage{height:196mm;break-after:page;page-break-after:always}}</style></head><body><div class="deckRoot pdfDeck" ${theme?`data-theme="${theme}"`:''}><h1 style="color:var(--ac);margin:6px 8px 12px;font-size:22px;">🌿 عرض المبيعات ${year}</h1>${pages}</div></body></html>`;
-    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})); a.download='sales-deck-'+year+'.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-    toast('تم تحميل العرض ✔','ok');
-  }
-  function view(){
-    const ys=years();
-    if(!ys.length) return `<div class="card"><div class="emptyState"><div class="ic">🎬</div><div class="t">لا توجد بيانات مبيعات عملاء</div><div class="desc">استورد شيت مبيعات العملاء السنوي من صفحة "مبيعات العملاء" وهيظهر العرض هنا تلقائيًا.</div></div></div>`;
-    if(!ys.includes(year)) year=ys[0];
-    D=build(visibleCustomerSales().filter(c=>c.year===year));
-    setTimeout(mount,0);
-    return `<div class="deckRoot" ${theme?`data-theme="${theme}"`:''}>
-      <div id="dkBar"><i></i></div>
-      <div class="dkHead"><h1>🌿 عرض المبيعات ${year}</h1><span id="dkSt"></span>
-        <select onchange="SalesDeck.setYear(this.value)">${ys.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('')}</select>
-        ${isAdminLike()?`<button onclick="goTo('customersales')" title="تحديث البيانات من صفحة مبيعات العملاء">📥 تحديث الشيت</button>`:''}
-        <button onclick="SalesDeck.speed(this)" id="dkSpd" title="سرعة التبديل">${SPEEDS[spd][0]}</button>
-        <button onclick="SalesDeck.pdf()" title="كل الشرائح صفحات PDF">📄 PDF</button>
-        <button onclick="SalesDeck.download()" title="تحميل العرض كملف يتفتح من أي جهاز">⬇ تحميل</button>
-        <button onclick="SalesDeck.toggleTheme()" title="فاتح / داكن">🌓</button></div>
-      <main id="dkM"></main>
-      <footer><button onclick="SalesDeck.step(-1)" id="dkPv">▶</button><button onclick="SalesDeck.pause(this)">${paused?'▶':'⏸'}</button><button onclick="SalesDeck.step(1)" id="dkNx">◀</button><span id="dkDots" onclick="SalesDeck.dot(event)"></span></footer>
-    </div>`;
-  }
-  return {
-    view,
-    go:i=>go(i), step:d=>go(idx+d),
-    pause:b=>{ paused=!paused; b.textContent=paused?'▶':'⏸'; },
-    dot:e=>{ const i=e.target.dataset?e.target.dataset.i:undefined; if(i!==undefined) go(+i); },
-    setYear:y=>{ year=+y; idx=0; renderView(); },
-    pdf, download,
-    speed:b=>{ spd=(spd+1)%SPEEDS.length; try{ localStorage.setItem('deckSpd',spd); }catch(e){} b.textContent=SPEEDS[spd][0]; t0=performance.now(); draw(); },
-    toggleTheme:()=>{ theme=theme==='dark'?'light':'dark'; try{ localStorage.setItem('deckTheme',theme); }catch(e){} const r=root(); if(r) r.dataset.theme=theme; draw(); }
-  };
-})();
-function viewSalesDeck(){ return SalesDeck.view(); }
 
 
 /* ==========================================================================
@@ -3663,9 +3437,9 @@ function ceoHomeHTML(ctx){
   </div>`;
   const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',cur.tgt?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
   const cv = (id,t,sm)=>`<div class="card"><h3>${t}</h3><div class="chartBox ${sm?'sm':''}"><canvas id="${id}"></canvas></div></div>`;
-  return hero+kpis+fleetCardHTML()+salesCardHTML()+`
+  return hero+kpis+`
     <div class="ceoSec">💰 المبيعات والعملاء</div>
-    <div class="ceoG">${cv('chCeoSC','🏙️ مبيعات المدن وعدد العملاء النشطين (الشهر ده)')}</div>
+    <div class="ceoG"><div class="card" style="text-align:center;padding:18px;"><button class="btn btn-primary" onclick="goTo('citysales')">🏙️ افتح مبيعات المدن</button></div></div>
     <div class="ceoSec">🧑‍💼 الزيارات والمناديب</div>
     <div class="ceoG">${cv('chCeoDaily','📝 الزيارات آخر 14 يوم')}${cv('chCeoReps','🏆 زيارات المناديب الشهر ده')}${cv('chCeoRes','🎯 نتائج الزيارات',1)}</div>
     ${repsTodayHTML(ctx.list)}
@@ -3693,10 +3467,6 @@ function drawCeoCharts(){
     }); c.restore(); } };
   const P = [LBL], N = x=>Math.round(x).toLocaleString('en-US');
   const rows = latestCitySalesRows(todayISO().slice(0,7)).slice().sort((a,b)=>(Number(b.netSales)||0)-(Number(a.netSales)||0)).slice(0,8);
-  mkChart('chCeoSC','bar',{labels:rows.map(r=>r.city||r.name||'-'),datasets:[
-    {type:'bar',label:'المبيعات',data:rows.map(r=>Math.round(Number(r.netSales)||0)),backgroundColor:'#0F7A6B',borderRadius:6,yAxisID:'y',lbl:fk,order:2},
-    {type:'line',label:'العملاء النشطين',data:rows.map(r=>Number(r.customersActive)||0),borderColor:'#D68910',backgroundColor:'#D68910',pointRadius:5,tension:.25,yAxisID:'y1',lbl:x=>x+' 👥',lblColor:'#B7700A',order:1}]},
-    {plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},layout:{padding:{top:18}},scales:{y:{ticks:{callback:v=>fk(v)},grace:'12%'},y1:{position:'right',grid:{drawOnChartArea:false},ticks:{precision:0},grace:'25%'}}},P);
   const days = lastNDays(14), mv = VISITS.filter(v=>(v.date||'').startsWith(todayISO().slice(0,7)));
   mkChart('chCeoDaily','line',{labels:days.map(d=>d.slice(5)),datasets:[{label:'زيارات',data:days.map(d=>VISITS.filter(v=>v.date===d).length),borderColor:'#2E6FA7',backgroundColor:'rgba(46,111,167,.14)',tension:.35,fill:true,pointRadius:3,lbl:x=>String(x)}]},{plugins:{legend:{display:false}},layout:{padding:{top:16}},scales:{y:{ticks:{precision:0},grace:'15%'}}},P);
   const rr = REPS.filter(r=>r.active!==false).map(r=>({n:r.name,c:mv.filter(v=>v.repId===r.id).length})).sort((a,b)=>b.c-a.c).slice(0,10);
@@ -3706,10 +3476,6 @@ function drawCeoCharts(){
   const C = ceoClaimsData(), ck = Object.keys(C.g).sort((a,b)=>C.g[b]-C.g[a]);
   mkChart('chCeoClaims','doughnut',{labels:ck,datasets:[{data:ck.map(k=>Math.round(C.g[k])),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P);
   if(INVENTORY.length){ const G = invGroupRows('company').slice(0,7); mkChart('chCeoInv','doughnut',{labels:G.map(g=>g.k),datasets:[{data:G.map(g=>Math.round(g.val)),backgroundColor:PAL,lbl:fk}]},{plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}},P); }
-  if(SINV.state==='ready' && SINV.data){ const D = SINV.data;
-    const two = (id,arr)=>mkChart(id,'bar',{labels:arr.map(x=>x.name+' · '+x.cnt+' فاتورة'),datasets:[{label:'مبيعات',data:arr.map(x=>Math.round(x.sales)),backgroundColor:'#0F7A6B',borderRadius:5,lbl:fk},{label:'مردودات',data:arr.map(x=>Math.round(x.ret)),backgroundColor:'#C0392B',borderRadius:5,lbl:fk}]},{indexAxis:'y',plugins:{legend:{position:'bottom',labels:{boxWidth:10}}},layout:{padding:{right:36}},scales:{x:{ticks:{callback:v=>fk(v)}}}},P);
-    two('chCeoInvD',D.dist); two('chCeoInvP',D.ctrl); }
-  if(FLEET.state==='ready' && FLEET.data && FLEET.data.perV.length){ const F = FLEET.data.perV; mkChart('chCeoFleet','bar',{labels:F.map(x=>x.name),datasets:[{label:'كم',data:F.map(x=>Math.round(x.val)),backgroundColor:'#2E6FA7',borderRadius:6,lbl:N}]},{indexAxis:'y',plugins:{legend:{display:false}},layout:{padding:{right:36}}},P); }
 }
 function homeCalmHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
@@ -3721,7 +3487,7 @@ function homeCalmHTML(ctx){
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
     + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
-  return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}${fleetCardHTML()}
+  return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
     <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
@@ -3883,7 +3649,6 @@ function viewDashboard(){
       <div><h2>مرحباً، ${escapeHTML(CURRENT_USER.name||CURRENT_USER.username)} 👋</h2><div class="desc">نظرة عامة على نشاط الزيارات</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${(CURRENT_USER.role==='admin'||CURRENT_USER.role==='manager') ? `<button class="btn btn-outline" onclick="shareDailyDigestWhatsApp()">📤 الملخص اليومي</button>` : ''}
-        ${(CURRENT_USER.role!=='rep' && userPermissions(CURRENT_USER).addvisit) ? `<button class="btn btn-primary" onclick="goTo('addvisit')">+ تسجيل زيارة جديدة</button>` : ''}
       </div>
     </div>
     ${isAdminLike() ? homeTabsHTML() : ''}
@@ -3943,7 +3708,6 @@ function dashboardAttentionHTML(list){
   const chips = [];
   if(!isRep){
     const newOrders = (isAdminLike() || isPortalNotifyUser()) ? PORTAL_ORDERS.filter(o=>(o.status||'new')==='new').length : 0;
-    if(newOrders>0) chips.push(`<button class="alertChip red" onclick="goTo('portalorders')">🛒 ${newOrders} طلبية بوابة جديدة</button>`);
     const openComps = isAdminLike() ? COMPLAINTS.filter(x=>x.status==='open').length : 0;
     if(openComps>0) chips.push(`<button class="alertChip red" onclick="setReportsTab('complaints')">↩️ ${openComps} مرتجع/شكوى مفتوحة</button>`);
     const stale = staleCountFast();
@@ -4200,10 +3964,6 @@ function asIntents(qn){
       .map(([l,k,f,flt])=>{ const b = best(k,flt); return b ? `${l}: <b>${escapeHTML(b.name)}</b> (${f(b)})` : null; }).filter(Boolean);
     if(lines.length) out.push(['🏆', lines.join('<br>'), '', '']);
   }
-  if((isAdminLike()||isPortalNotifyUser()) && has('طلبيه','طلبيات','اوردر') && has('جديد','بوابه')){
-    const n = PORTAL_ORDERS.filter(o=>(o.status||'new')==='new').length;
-    out.push(['🛒', `طلبيات بوابة جديدة: <b>${n}</b>`, "closeAssistant();goTo('portalorders')", 'فتح الطلبيات']);
-  }
   if(has('مبيعات') || has('عملاء متعاملين') || has('متعامل')){
     const rows = latestCitySalesRows(month), last = rows.length ? rows[0].date : '';
     const hit = rows.filter(c=>c.city && qn.includes(asNorm(c.city)));
@@ -4281,7 +4041,7 @@ function dashboardKpisHTML(d){
     tile('rating','⭐','#FBEEDB','var(--amber)','متوسط التقييم', `${d.avgRating}<small> / ${RATING_MAX}</small>`, ''),
     tile('coverage','🎯','#E7F0F8','var(--blue)','تغطية العملاء (الشهر)', `${d.coveragePctAll}%`, `${d.visitedCustCount} من ${d.totalCust} عميل`),
     tile('collect','💵','var(--teal-light)','var(--teal-dark)','زيارات التحصيل (الشهر)', d.collectMonth, `${d.collectSharePct}% من زيارات الشهر`),
-    d.citySalesLatestDate ? tile('citysales','💰','#E7F0F8','var(--blue)','صافي مبيعات المدن', `<span style="font-size:16px;">${fmtMoney(d.citySalesNet)}</span>`, `<b>${d.citySalesCustCount}</b> عميل متعامل · حتى ${String(d.citySalesLatestDate).slice(5).replace('-','/')}`) : ''
+    `<div class="kpi2 clickable" onclick="goTo('citysales')" role="button" tabindex="0"><div class="kic" style="background:#E7F0F8;color:var(--blue);">🏙️</div><div class="kbody"><div class="klbl">مبيعات المدن</div><div class="kval" style="font-size:16px;">افتح ›</div></div></div>`
   ].join('');
 }
 function fmtDateArabic(iso){
@@ -5126,138 +4886,6 @@ function viewInventoryAnalysis(){
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
 `;
 }
-// ===== 🚗 ملخص نظام السيارات (نظام منفصل على مشروع Firebase تاني - قراءة بس، مفيش دمج) =====
-const FLEET_CFG = {apiKey:"AIzaSyAlgja4VrazMhzarfXZ2-XipPK6k5vXc0I", authDomain:"fleetsystem-415e0.firebaseapp.com", projectId:"fleetsystem-415e0", storageBucket:"fleetsystem-415e0.firebasestorage.app", messagingSenderId:"903276791732", appId:"1:903276791732:web:f82755f9dd784ec0a494e1"};
-let FLEET = {state:'idle', data:null, at:0, err:'', busy:false};
-function fleetApp(){ try{ return firebase.app('fleet'); }catch(e){ return firebase.initializeApp(FLEET_CFG,'fleet'); } }
-async function fleetHash(u){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(u).trim().toLowerCase())); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24); }
-function fleetRefresh(){ if(currentView==='dashboard'){ try{ renderView(); }catch(e){} } }
-async function fleetLoad(force){
-  if(FLEET.busy) return;
-  if(!force && FLEET.state==='ready' && Date.now()-FLEET.at < 10*60*1000) return;
-  FLEET.busy = true;
-  try{
-    const app = fleetApp(), auth = app.auth(), fs = app.firestore();
-    const user = auth.currentUser || await new Promise(r=>{ const u = auth.onAuthStateChanged(x=>{ u(); r(x); }); });
-    if(!user){ FLEET.state='need'; FLEET.busy=false; fleetRefresh(); return; }
-    const monthStart = todayISO().slice(0,7)+'-01';
-    const [vs, ls, es, st] = await Promise.all([
-      fs.collection('fleet_vehicles').get(), fs.collection('fleet_dailyLogs').get(),
-      fs.collection('fleet_expenses').where('date','>=',monthStart).get(), fs.collection('fleet_meta').doc('settings').get()
-    ]);
-    FLEET.data = fleetCompute(vs.docs.map(d=>d.data()), ls.docs.map(d=>d.data()), es.docs.map(d=>d.data()), st.exists?st.data():{});
-    FLEET.state='ready'; FLEET.at=Date.now(); FLEET.err='';
-  }catch(e){ console.warn('fleet', e); FLEET.state='err'; FLEET.err = (e&&e.code)||'خطأ'; }
-  FLEET.busy=false; fleetRefresh();
-}
-function fleetCompute(vehicles, logs, exps, S){
-  const num=(v,d=0)=>{ const n=parseFloat(v); return Number.isFinite(n)?n:d; };
-  const t = todayISO(), month = t.slice(0,7), th = num(S.oilChangeThreshold,5000), licDays = num(S.licenseAlertDays,30), missDays = num(S.missingReadingDays,3);
-  const vs = vehicles.filter(v=>!v.archived), alerts = [], perV = [];
-  const dd = (a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
-  let monthKm = 0, todayLogs = logs.filter(l=>l.date===t).length;
-  vs.forEach(v=>{
-    const n = v.name||v.plateNumber||'سيارة';
-    const L = logs.filter(l=>l.vehicleId===v.id).sort((a,b)=>String(a.date).localeCompare(b.date)||String(a.createdAt||'').localeCompare(b.createdAt||'')||String(a.id).localeCompare(String(b.id)));
-    let prev=null, cum=0, mKm=0;
-    L.forEach(l=>{ const o=num(l.odometerToday), d = prev===null?0:Math.max(0,o-prev); prev=o; if(l.oilChanged) cum=0; else cum+=d; if(String(l.date).startsWith(month)) mKm+=d; });
-    monthKm += mKm; perV.push({name:n, val:mKm});
-    if(v.licenseDate){ const diff = dd(t, v.licenseDate); if(diff<0) alerts.push({lv:'danger',t:`رخصة "${n}" منتهية`,s:`من ${-diff} يوم`}); else if(diff===0) alerts.push({lv:'danger',t:`رخصة "${n}" تنتهي النهارده`,s:v.licenseDate}); else if(diff<=licDays) alerts.push({lv:'warn',t:`رخصة "${n}" قربت تخلص`,s:`بعد ${diff} يوم`}); }
-    if(th>0 && L.length){ if(cum>=th) alerts.push({lv:'danger',t:`"${n}" محتاجة تغيير زيت`,s:`قطعت ${Math.round(cum).toLocaleString('en-US')} كم`}); else if(cum>=th*0.8) alerts.push({lv:'warn',t:`"${n}" قربت على تغيير الزيت`,s:`${Math.round(cum).toLocaleString('en-US')} من ${th.toLocaleString('en-US')} كم`}); }
-    if(missDays>0){ if(!L.length) alerts.push({lv:'warn',t:`"${n}" ماسجلتلهاش قراءة`,s:'مفيش قراءات'}); else { const since = dd(L[L.length-1].date,t); if(since>=missDays) alerts.push({lv:since>=missDays*2?'danger':'warn',t:`"${n}" من ${since} يوم من غير قراءة`,s:'آخر قراءة '+L[L.length-1].date}); } }
-  });
-  alerts.sort((a,b)=>(a.lv==='danger'?0:1)-(b.lv==='danger'?0:1));
-  perV.sort((a,b)=>b.val-a.val);
-  return {total:vs.length, todayLogs, monthKm, expTotal:exps.reduce((s,e)=>s+num(e.amount),0), expCount:exps.length, alerts, top:perV.slice(0,3), perV:perV.slice(0,8)};
-}
-async function fleetLogin(){
-  const u = (document.getElementById('flUser')||{}).value||'', p = (document.getElementById('flPass')||{}).value||'';
-  if(!u.trim() || !p){ toast('اكتب اسم المستخدم وكلمة المرور بتوع نظام السيارات','warn'); return; }
-  FLEET.busy = true; FLEET.err=''; fleetRefresh();
-  try{
-    const app = fleetApp(), fs = app.firestore();
-    const m = await fs.collection('fleet_usernames').doc(await fleetHash(u)).get();
-    if(!m.exists) throw {code:'bad'};
-    await app.auth().signInWithEmailAndPassword(m.data().email, p);
-    FLEET.busy=false; FLEET.state='idle'; await fleetLoad(true);
-  }catch(e){ console.warn('fleet login', e); FLEET.busy=false; FLEET.state='need'; const c=(e&&e.code)||''; FLEET.err = (c==='bad'||c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials') ? 'بيانات الدخول غلط' : 'تعذّر الدخول ('+(c||e.message||'خطأ')+')'; fleetRefresh(); }
-}
-async function fleetUnlink(){ try{ await fleetApp().auth().signOut(); }catch(e){} FLEET={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
-// ===== 🧾 تقارير الفواتير (تطبيق "سجلّ" - مشروع Firebase تاني، قراءة بس) =====
-const SALES_CFG = {apiKey:"AIzaSyCNL2YgbFeueqQDgcLornLIY5ipVj8AJ6E", authDomain:"salesinvoices-49e7f.firebaseapp.com", projectId:"salesinvoices-49e7f", storageBucket:"salesinvoices-49e7f.firebasestorage.app", messagingSenderId:"1097222700865", appId:"1:1097222700865:web:f4946f863b4ce3f2a1ebc0"};
-let SINV = {state:'idle', data:null, at:0, err:'', busy:false};
-function salesApp(){ try{ return firebase.app('sales'); }catch(e){ return firebase.initializeApp(SALES_CFG,'sales'); } }
-async function salesLoad(force){
-  if(SINV.busy) return;
-  if(!force && SINV.state==='ready' && Date.now()-SINV.at < 10*60*1000) return;
-  SINV.busy = true;
-  try{
-    const app = salesApp(), auth = app.auth(), fs = app.firestore();
-    const user = auth.currentUser || await new Promise(r=>{ const u = auth.onAuthStateChanged(x=>{ u(); r(x); }); });
-    if(!user){ SINV.state='need'; SINV.busy=false; fleetRefresh(); return; }
-    const d = new Date(); d.setMonth(d.getMonth()-5); d.setDate(1); const from = localISO(d);
-    const [iv, rt] = await Promise.all([ fs.collection('invoices').where('date','>=',from).get(), fs.collection('returns').where('date','>=',from).get() ]);
-    SINV.data = salesCompute(iv.docs.map(x=>x.data()), rt.docs.map(x=>x.data()));
-    SINV.state='ready'; SINV.at=Date.now(); SINV.err='';
-  }catch(e){ console.warn('sales', e); SINV.state='err'; SINV.err=(e&&e.code)||'خطأ'; }
-  SINV.busy=false; fleetRefresh();
-}
-function salesCompute(inv, ret){
-  const mo = todayISO().slice(0,7), n = x=>Number(x)||0, months = [];
-  for(let i=5;i>=0;i--){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-i); months.push(localISO(d).slice(0,7)); }
-  const sum = (a,m)=>a.filter(r=>String(r.date||'').startsWith(m)).reduce((s,r)=>s+n(r.total),0);
-  const mi = inv.filter(r=>String(r.date||'').startsWith(mo)), mr = ret.filter(r=>String(r.date||'').startsWith(mo));
-  const grp = (k)=>{ const g={}; const add=(arr,f)=>arr.forEach(r=>{ const key = r[k]||'غير محدد'; const o = g[key] = g[key] || {name:key,sales:0,ret:0,cnt:0}; f(o,r); }); add(mi,(o,r)=>{ o.sales+=n(r.total); o.cnt++; }); add(mr,(o,r)=>{ o.ret+=n(r.total); }); return Object.values(g).sort((a,b)=>b.sales-a.sales).slice(0,8); };
-  const total = mi.reduce((s,r)=>s+n(r.total),0), rtotal = mr.reduce((s,r)=>s+n(r.total),0), closed = mi.filter(r=>Number(r.closed)===1).length;
-  return {total, count:mi.length, rtotal, rcount:mr.length, rpct: total ? rtotal/total*100 : 0, avg: mi.length ? total/mi.length : 0, closed, open: mi.length-closed,
-    trend: months.map(m=>sum(inv,m)), months, dist: grp('distributor'), ctrl: grp('control')};
-}
-async function salesLogin(){
-  const u = (document.getElementById('slUser')||{}).value||'', p = (document.getElementById('slPass')||{}).value||'';
-  if(!u.trim() || !p){ toast('اكتب اسم المستخدم وكلمة المرور بتوع تطبيق الفواتير','warn'); return; }
-  SINV.busy = true; SINV.err=''; fleetRefresh();
-  try{
-    const app = salesApp(), b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.trim().toLowerCase()));
-    const k = [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
-    const m = await app.firestore().collection('usernames').doc(k).get();
-    if(!m.exists) throw {code:'bad'};
-    await app.auth().signInWithEmailAndPassword(m.data().email, p);
-    SINV.busy=false; SINV.state='idle'; await salesLoad(true);
-  }catch(e){ console.warn('sales login', e); SINV.busy=false; SINV.state='need'; const c=(e&&e.code)||''; SINV.err = (c==='bad'||c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials') ? 'بيانات الدخول غلط' : 'تعذّر الدخول ('+(c||e.message||'خطأ')+')'; fleetRefresh(); }
-}
-async function salesUnlink(){ try{ await salesApp().auth().signOut(); }catch(e){} SINV={state:'need',data:null,at:0,err:'',busy:false}; fleetRefresh(); }
-function salesCardHTML(){
-  if(!CURRENT_USER || !['admin','manager'].includes(CURRENT_USER.role)) return '';
-  if(SINV.state==='idle' && !SINV.busy) setTimeout(()=>salesLoad(false),0);
-  const fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
-  const head = `<div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">🧾 الفواتير والمردودات</h3>${SINV.state==='ready'?`<span><button class="btn btn-outline btn-sm" onclick="salesLoad(true)">🔄</button> <button class="btn btn-ghost btn-sm" onclick="salesUnlink()">فصل</button></span>`:''}</div>`;
-  if(SINV.busy && !SINV.data) return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">⏳ بحمّل الفواتير...</div></div>`;
-  if(SINV.state==='need' || SINV.state==='idle') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted" style="margin-bottom:8px;">اربط حساب تطبيق الفواتير (قراءة بس). بيتحفظ على الجهاز ده بس.</div>${SINV.err?`<div class="badge badge-red" style="margin-bottom:6px;">${SINV.err}</div>`:''}<div class="grid grid-2"><input id="slUser" placeholder="اسم المستخدم" autocomplete="off"><input id="slPass" type="password" placeholder="كلمة المرور" autocomplete="off"></div><button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="salesLogin()">🔗 ربط</button></div>`;
-  if(SINV.state==='err') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">تعذّر تحميل الفواتير (${escapeHTML(SINV.err)}). ممكن الحساب مالوش صلاحية.</div><button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="salesLoad(true)">إعادة المحاولة</button> <button class="btn btn-ghost btn-sm" onclick="salesUnlink()">فصل الحساب</button></div>`;
-  const d = SINV.data, tile = (c,ic,l,v,s)=>`<div class="flT" style="--fc:${c}"><i>${ic}</i><b>${v}</b><span>${l}${s?' · '+s:''}</span></div>`;
-  return `<div class="card flCard" style="border-top-color:#0F7A6B;">${head}
-    <div class="flTiles">${tile('#0F7A6B','🧾','فواتير الشهر',fk(d.total),d.count+' فاتورة')}${tile('#C0392B','↩️','مردودات',fk(d.rtotal),d.rpct.toFixed(1)+'%')}${tile('#2E6FA7','📊','متوسط الفاتورة',fk(d.avg))}${tile('#12A594','✅','مقفولة',d.closed,'مفتوحة '+d.open)}</div>
-    <div class="flBody"><div><div class="smallMuted" style="margin-bottom:4px;">🚚 حسب الموزع (مبيعات · مردودات · عدد الفواتير)</div><div class="chartBox" style="height:${Math.max(200,d.dist.length*54)}px"><canvas id="chCeoInvD"></canvas></div></div>
-    <div><div class="smallMuted" style="margin-bottom:4px;">🎛️ حسب الكنترول (مبيعات · مردودات · عدد الفواتير)</div><div class="chartBox" style="height:${Math.max(200,d.ctrl.length*54)}px"><canvas id="chCeoInvP"></canvas></div></div></div></div>`;
-}
-function fleetCardHTML(){
-  if(!CURRENT_USER || !['admin','manager'].includes(CURRENT_USER.role)) return '';
-  if(FLEET.state==='idle' && !FLEET.busy) setTimeout(()=>fleetLoad(false),0);
-  const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US');
-  const head = `<div class="pageHead" style="margin-bottom:6px;"><h3 class="hkH" style="margin:0;">🚗 ملخص السيارات</h3>${FLEET.state==='ready'?`<span><button class="btn btn-outline btn-sm" onclick="fleetLoad(true)">🔄</button> <button class="btn btn-ghost btn-sm" onclick="fleetUnlink()">فصل</button></span>`:''}</div>`;
-  if(FLEET.busy && !FLEET.data) return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">⏳ بحمّل بيانات السيارات...</div></div>`;
-  if(FLEET.state==='need' || FLEET.state==='idle') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted" style="margin-bottom:8px;">اربط حساب نظام السيارات (قراءة بس). بيتحفظ على الجهاز ده بس.</div>
-    ${FLEET.err?`<div class="badge badge-red" style="margin-bottom:6px;">${FLEET.err}</div>`:''}
-    <div class="grid grid-2"><input id="flUser" placeholder="اسم المستخدم" autocomplete="off"><input id="flPass" type="password" placeholder="كلمة المرور" autocomplete="off"></div>
-    <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="fleetLogin()">🔗 ربط</button></div>`;
-  if(FLEET.state==='err') return `<div class="card" style="margin-top:12px;">${head}<div class="smallMuted">تعذر تحميل بيانات السيارات (${escapeHTML(FLEET.err)}). ممكن الحساب مالوش صلاحية قراءة.</div><button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="fleetLoad(true)">إعادة المحاولة</button> <button class="btn btn-ghost btn-sm" onclick="fleetUnlink()">فصل الحساب</button></div>`;
-  const d = FLEET.data, dang = d.alerts.filter(a=>a.lv==='danger').length;
-  const tile = (c,ic,l,v)=>`<div class="flT" style="--fc:${c}"><i>${ic}</i><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="card flCard">${head}
-    <div class="flTiles">${tile('#2E6FA7','🚗','سيارات',d.total)}${tile('#12A594','📋','قراءات النهارده',d.todayLogs)}${tile('#D68910','🛣️','كم الشهر',fm(d.monthKm))}${tile('#C0392B','💰','مصروفات الشهر',fm(d.expTotal)+' ج')}${tile(dang?'#C0392B':'#0F7A6B','🔔','تنبيهات',d.alerts.length)}</div>
-    <div class="flBody"><div class="flChart"><div class="smallMuted" style="margin-bottom:4px;">🛣️ الكيلومترات لكل سيارة (الشهر ده)</div><div class="chartBox sm"><canvas id="chCeoFleet"></canvas></div></div>
-    <div class="flAl">${d.alerts.length?d.alerts.slice(0,5).map(a=>`<div class="flA ${a.lv}"><b>${a.lv==='danger'?'⛔':'⚠️'} ${escapeHTML(a.t)}</b><small>${escapeHTML(a.s)}</small></div>`).join('')+(d.alerts.length>5?`<div class="smallMuted">+${d.alerts.length-5} تنبيه تاني</div>`:''):'<div class="flA ok"><b>✅ مفيش تنبيهات</b><small>كل السيارات تمام</small></div>'}</div></div></div>`;
-}
 function invHomeCardHTML(){
   if(!INVENTORY.length) return '';
   const I = invInsights(), fm = n=>Math.round(Number(n)).toLocaleString('en-US');
@@ -6032,9 +5660,6 @@ function viewInventory(){
   const importSection = isAdmin ? `
     <div class="card" style="margin-bottom:14px;padding:14px;background:var(--gray-100);box-shadow:none;">
       <div style="font-weight:700;font-size:13px;margin-bottom:8px;">📥 استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 رفع المخزون والبونص من مركز الرفع</button>
-      </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;"><span class="smallMuted">المخزون:</span>${impExpBtns('inventory')}<span class="smallMuted" style="margin-right:8px;">البونص:</span>${impExpBtns('bonus')}</div>
       <input type="file" id="invFileInput" accept=".xlsx,.xls" onchange="handleInventoryExcelImport(this.files[0])" style="display:none;">
       <input type="file" id="bonusFileInput" accept=".xlsx,.xls" onchange="handleBonusExcelImport(this.files[0])" style="display:none;">
@@ -6681,7 +6306,7 @@ function viewCustomers(){
   const payments = [...new Set(base.map(c=>c.payment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const canEdit = CURRENT_USER.role==='admin', canExport = isAdminLike();
   const btns = [
-    canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '',
+    canEdit ? `` : '',
     canEdit ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersTemplate()">📄 نموذج</button>` : '',
     canExport ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersFiltered()">⬇️ تصدير</button>` : '',
     `<button class="btn btn-outline btn-sm" onclick="printCustomersList()">🖨 طباعة</button>`,
@@ -8459,9 +8084,9 @@ function viewClaims(){
   const paymentStatuses = [...new Set(base.map(c=>c.paymentStatus).filter(Boolean))].sort();
   const canEdit = CURRENT_USER.role==='admin';
   const importFileBtn = canEdit ? `
-    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('claims')}` : '';
+    ${impExpBtns('claims')}` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
-  const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>` + (isAdminLike() ? ` <button class="btn btn-outline btn-sm" onclick="goTo('dashboard');setReportsTab('claims')">📊 تقرير حالات الدفع</button>` : '');
+  const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>`;
 
   return `
     <div class="pageHead">
@@ -9533,7 +9158,41 @@ function enrichCityRow(r){
   o.hasPeriods = r.amSales!=null || r.pmSales!=null;
   return o;
 }
-function rebuildCitySales(){ CITY_SALES = CITY_SALES_RAW.map(enrichCityRow); }
+const CITY_SUM_FIELDS = ['amSales','amCustomers','pmSales','pmCustomers','netSales','customersActive','customersTotal'];
+// تجميع سجلات المدينة المتكررة (نفس اليوم + نفس المدينة بعد توحيد المسافات والهمزات): لو متطابقة تمامًا نسخة واحدة، ولو مختلفة نجمع الأرقام
+function cityDupGroups(raw){
+  const m = new Map();
+  raw.forEach(r=>{ const k = (r.date||'')+'|'+normName(r.city); if(!m.has(k)) m.set(k,[]); m.get(k).push(r); });
+  return [...m.values()];
+}
+function mergeCityGroup(g){
+  if(g.length===1) return g[0];
+  const sig = r=>CITY_SUM_FIELDS.map(f=>Number(r[f])||0).join('|');
+  const out = {...g[0], _dups:g.length};
+  if(g.every(r=>sig(r)===sig(g[0]))) return out;           // نسخ مكررة بنفس الأرقام
+  CITY_SUM_FIELDS.forEach(f=>{ if(g.some(r=>r[f]!=null)) out[f] = Math.round(g.reduce((a,r)=>a+(Number(r[f])||0),0)*100)/100; });
+  out._summed = true; return out;
+}
+function rebuildCitySales(){ CITY_SALES = cityDupGroups(CITY_SALES_RAW).map(mergeCityGroup).map(enrichCityRow); }
+function cityDupCount(){ return cityDupGroups(CITY_SALES_RAW).filter(g=>g.length>1).length; }
+async function mergeCityDuplicatesInDB(){
+  if(CURRENT_USER.role!=='admin') return;
+  const gs = cityDupGroups(CITY_SALES_RAW).filter(g=>g.length>1);
+  if(!gs.length){ toast('مفيش مكرر','ok'); return; }
+  const summed = gs.filter(g=>mergeCityGroup(g)._summed).length;
+  if(!confirm(`هيتم دمج ${gs.length} مدينة/يوم مكررة (${gs.reduce((a,g)=>a+g.length-1,0)} سجل زيادة هيتمسح).\n${summed?summed+' منهم أرقامهم مختلفة فهتتجمع، والباقي نسخ متطابقة.':'كلهم نسخ متطابقة.'}\nمتأكد؟`)) return;
+  try{
+    const ops = [];
+    gs.forEach(g=>{
+      const m = mergeCityGroup(g), keep = g[0]; const upd = {}; CITY_SUM_FIELDS.forEach(f=>{ if(m[f]!=null) upd[f]=m[f]; }); upd.city = String(keep.city||'').replace(/\s+/g,' ').trim();
+      ops.push(b=>b.set(db.collection('citySales').doc(keep.id), upd, {merge:true}));
+      g.slice(1).forEach(r=>ops.push(b=>b.delete(db.collection('citySales').doc(r.id))));
+    });
+    await commitOps(ops,'دمج المكرر');
+    logAudit('edit','citySales',`دمج ${gs.length} مدينة/يوم مكررة في مبيعات المدن`);
+    toast('✔ اتدمج المكرر','ok');
+  }catch(e){ console.error(e); toast('فشل الدمج: '+((e&&e.message)||''),'err'); }
+}
 // سجل مدينة بقيم الفترة المختارة (فرع/صباحي/مسائي) بنفس أسماء الحقول، فكل دوال النسب الموجودة تشتغل عليه
 const periodRec = (c,k)=>{ const P = CITY_PERIODS[k]||CITY_PERIODS.br; return {...c, netSales:Number(c[P.s])||0, customersActive:Number(c[P.c])||0, salesTarget:Number(c[P.ts])||0, customerTarget:Number(c[P.tc])||0}; };
 function setCityPeriod(k){ cityPeriod = k; renderView(); setTimeout(drawCitySalesChart,30); }
@@ -10312,13 +9971,16 @@ function viewCustomerSales(){
 
   const importControls = canEdit ? `
     <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:9px 10px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;">
-    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>${impExpBtns('custsales')}` : '';
+    ${impExpBtns('custsales')}` : '';
 
   return `
     <div class="pageHead">
       <div><h2>مبيعات العملاء</h2><div class="desc" id="salesCountDesc">${filteredCustomerSales().length} عميل - سنة ${customerSalesFilters.year}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${importControls}</div>
     </div>
+    ${(()=>{ const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), act = base.filter(c=>(Number(c.total)||0)>0), tot = base.reduce((s,c)=>s+(Number(c.total)||0),0), bc = {};
+      base.forEach(c=>{ const k = c.city||'غير محدد'; bc[k] = (bc[k]||0)+(Number(c.total)||0); }); const top = Object.entries(bc).sort((a,b)=>b[1]-a[1])[0];
+      return `<div class="qrStats" style="margin-bottom:10px;">${qrStat('💰 إجمالي سنة '+customerSalesFilters.year, fm(tot))}${qrStat('👥 عملاء متعاملين', act.length+' من '+base.length)}${qrStat('📊 متوسط العميل المتعامل', fm(act.length?tot/act.length:0))}${top?qrStat('🏙️ أعلى مدينة', top[0]+' · '+fm(top[1])):''}</div>`; })()}
     <div class="card">
       <div class="filterBar">
         <select onchange="customerSalesFilters.year=Number(this.value); renderView();">
@@ -10894,16 +10556,16 @@ function availableCitySalesDates(){
 }
 let salesHubTab = 'cities', salesHubCity = '';
 function _fixHubTab(){ if(salesHubTab==='ov') salesHubTab = 'cities'; }
-const SALES_HUB = ()=>[['cities','🏙️ المدن والأهداف'],['regions','🏘️ المناطق'],['customers','👥 العملاء'],['zeros','🎯 عملاء محتاجين شغل'],['segments','🧩 الشرائح']];
+const SALES_HUB = ()=>[['cities','🏙️ المدن والأهداف'],['regions','🏘️ المناطق'],['zeros','🎯 عملاء محتاجين شغل'],['segments','🧩 الشرائح']];
 const SALES_HUB_SA = {ov:'overview', regions:'regions', customers:'customers', zeros:'zeros', lowvalue:'lowvalue', segments:'segments'};
 function salesHubTabsHTML(){ return isAdminLike() ? `<div class="segRow" style="margin:0 0 10px;">${SALES_HUB().map(([k,l])=>`<button class="seg ${(salesHubTab==='lowvalue'?'zeros':salesHubTab)===k?'on':''}" onclick="setSalesHub('${k}')">${l}</button>`).join('')}</div>` : ''; }
 function setSAKind(k){ salesHubTab = k; salesAnalyticsTab = k; saLF[k].city = saLF[k].city||''; renderView(); setTimeout(drawSalesAnalyticsCharts,30); }
 function setSalesHub(k){ salesHubTab = k; if(SALES_HUB_SA[k]) salesAnalyticsTab = SALES_HUB_SA[k]; renderView(); setTimeout(()=>{ if(k==='cities') drawCitySalesChart(); else drawSalesAnalyticsCharts(); }, 30); }
 function setSalesHubCity(c){ salesHubCity = c; renderView(); setTimeout(drawSalesAnalyticsCharts, 30); }
-function drillCity(city){ salesHubCity = cleanCity(city); salesHubTab = 'customers'; salesAnalyticsTab = 'customers'; renderView(); setTimeout(drawSalesAnalyticsCharts, 30); }
+function drillCity(city){ customerSalesFilters.city = cleanCity(city); customerSalesFilters.q=''; if(CURRENT_USER && navItemsFor(CURRENT_USER).some(i=>i.id==='customersales')) goTo('customersales'); }
 function viewSalesHubAnalytics(){
   const canEdit = CURRENT_USER.role==='admin', all = visibleSalesAnalytics();
-  const importControls = canEdit ? `<button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-ghost btn-sm" onclick="impExport('citysales')">⬇ تصدير المدن</button>` : '';
+  const importControls = canEdit ? `<button class="btn btn-ghost btn-sm" onclick="impExport('citysales')">⬇ تصدير المدن</button>` : '';
   const head = `<div class="pageHead"><div><h2>المبيعات</h2><div class="desc">${all.length} عميل · تحليل العملاء والمناطق والشرائح من نفس شيت مبيعات المدن</div></div>${importControls}</div>${salesHubTabsHTML()}`;
   if(!all.length) return head + `<div class="card"><div class="emptyState"><div class="ic">🔬</div><div class="t">لا توجد بيانات عملاء مستوردة بعد</div><div class="smallMuted">${canEdit?'استورد شيت المبيعات (نفس شيت مبيعات المدن)':'لسه الأدمن ما استوردش الشيت'}</div></div></div>`;
   const cities = [...new Set(all.map(c=>cleanCity(c.city)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -10918,11 +10580,11 @@ function viewCitySales(){ _fixHubTab();
 function viewCitySalesMain(){
   const canEdit = CURRENT_USER.role==='admin';
   const dates = availableCitySalesDates();
-  if(!citySalesSelectedDate || !dates.includes(citySalesSelectedDate)) citySalesSelectedDate = dates[0] || null;
+  citySalesSelectedDate = dates[0] || null;   // دايمًا آخر شيت مرفوع
   const rowsForDate = citySalesSelectedDate ? visibleCitySales().filter(c=>c.date===citySalesSelectedDate) : [];
 
   const importControls = canEdit ? `
-    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button><button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
+    <button class="btn btn-outline btn-sm" onclick="rebuildCitySalesFromAnalytics()">🔄 تحديث من تحليل المبيعات</button>${(()=>{ const p = canEdit ? citySalesPruneInfo() : {days:0}; return p.days>0 ? `<button class="btn btn-ghost btn-sm" onclick="pruneCitySalesHistory(false)">🧹 تنظيف ${p.days} يوم قديم</button>` : ''; })()}` : '';
 
   if(!rowsForDate.length){
     return `
@@ -10942,7 +10604,8 @@ function viewCitySalesMain(){
   const belowSalesCount = rows.filter(c=>cityAchievementPct(c) < CITY_THRESHOLDS.salesMinPct).length;
   const belowCustCount = rows.filter(c=>cityCustomerPct(c) < CITY_THRESHOLDS.customerMinPct).length;
 
-  const dateSelector = dates.length>1 ? `
+  const dateSelector = (canEdit && cityDupCount()) ? `<button class="btn btn-outline btn-sm" onclick="mergeCityDuplicatesInDB()">🧹 دمج ${cityDupCount()} مكرر</button>` : '';
+  const _oldDateSel = false ? `
     <select onchange="citySalesSelectedDate=this.value; renderView(); setTimeout(drawCitySalesChart,30);">
       ${dates.map(d=>`<option value="${d}" ${citySalesSelectedDate===d?'selected':''}>${fmtDate(d)}</option>`).join('')}
     </select>` : '';
@@ -12782,7 +12445,7 @@ function viewSalesAnalytics(){
   const canEdit = CURRENT_USER.role==='admin';
   const list = saData();
   const importControls = canEdit ? `
-    <button class="btn btn-outline btn-sm" onclick="goTo('imports')">📥 مركز الرفع</button>` : '';
+    ` : '';
 
   const tabs = tabs2HTML(saGroups(), salesAnalyticsTab, 'setSATab', true);
 
@@ -13075,7 +12738,7 @@ function drawSalesAnalyticsCharts(){
 </html>
 
 <!-- ============================================================
-REC_RULES (v3.88): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
+REC_RULES (v3.91): الصق القواعد دي في Firebase Console > Firestore Database > Rules ثم Publish
 (نفس النص موجود في ملف firestore.rules المرفق)
 
 rules_version = '2';
