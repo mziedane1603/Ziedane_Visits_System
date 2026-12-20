@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.91)</title>
+<title>Ziedane CRM (v3.92)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.91';
+const APP_VERSION = '3.92';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3419,23 +3419,23 @@ function ceoClaimsData(){
 function ceoHomeHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id));
   const T = [['addvisit','📝','زيارة جديدة'],['citysales','🏙️','المدن والأهداف'],['_zeros','🎯','عملاء محتاجين شغل'],['salesdeck','🎬','عرض المبيعات'],['claims','💵','المطالبات'],['inventory','📦','المخزون']].filter(t=>t[0].startsWith('_') || allowed.has(t[0]));
-  const month = todayISO().slice(0,7), M = ceoMonthlySales(6), cur = M.find(x=>x.m===month) || M[M.length-1] || {net:0,tgt:0};
-  const salesPct = cur.tgt ? Math.round(cur.net/cur.tgt*100) : null;
+  const month = todayISO().slice(0,7), M = ceoMonthlySales(6), cur = M.find(x=>x.m===month) || M[M.length-1] || null; // v3.92: null = مفيش بيانات
+  const salesPct = (cur && cur.tgt) ? Math.round(cur.net/cur.tgt*100) : null;
   const days14 = lastNDays(14), vPerDay = days14.map(d=>ctx.list.filter(v=>v.date===d).length);
   const C = ceoClaimsData(); let I = null; try{ I = INVENTORY.length ? invInsights() : null; }catch(e){}
-  const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, al = (()=>{ try{ return collectAlerts().length; }catch(e){ return 0; } })();
+  const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, al = (()=>{ try{ return collectAlerts().length; }catch(e){ console.error('collectAlerts failed', e); return null; } })();
   const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
   const K = (col,ic,l,v,sub,sp,go)=>`<div class="ceoKc" style="--kc:${col}" onclick="${go}"><span>${ic} ${l}</span><b>${v}</b><small>${sub||'&nbsp;'}</small>${sp||''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','لوحة الإدارة — الصورة كاملة في شاشة واحدة',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+fmtDateArabic(todayISO())]);
   const kpis = `<div class="ceoK">
-    ${K('#0F7A6B','💰','مبيعات الشهر',fk(cur.net),cur.tgt?salesPct+'% من الهدف':'مفيش هدف',sparkSVG(M.map(x=>x.net),'#0F7A6B'),"homeGo('citysales')")}
+    ${K('#0F7A6B','💰','مبيعات الشهر',(cur?fk(cur.net):'مش متاح'),(cur&&cur.tgt)?salesPct+'% من الهدف':(cur?'مفيش هدف':'مفيش بيانات مبيعات مدن'),sparkSVG(M.map(x=>x.net),'#0F7A6B'),"homeGo('citysales')")}
     ${K('#2E6FA7','📝','زيارات الشهر',ctx.visitsMonth,ctx.visitsToday+' النهارده'+(ctx.avgRating!=='-'?' · ⭐ '+ctx.avgRating:''),sparkSVG(vPerDay,'#2E6FA7'),"setHomeTab('perf')")}
-    ${K('#12A594','🎯','تغطية العملاء',ctx.coveragePctAll+'%','زيارات الشهر','<div style="height:6px;background:var(--teal-light);border-radius:6px;margin-top:8px;"><div style="height:6px;border-radius:6px;background:#12A594;width:'+Math.min(100,ctx.coveragePctAll)+'%"></div></div>',"homeGo('_zeros')")}
+    ${K('#12A594','🎯','تغطية العملاء',(ctx.coveragePctAll==null?'مش متاح':ctx.coveragePctAll+'%'),'زيارات الشهر','<div style="height:6px;background:var(--teal-light);border-radius:6px;margin-top:8px;"><div style="height:6px;border-radius:6px;background:#12A594;width:'+Math.min(100,ctx.coveragePctAll||0)+'%"></div></div>',"homeGo('_zeros')")}
     ${K('#C0392B','💵','مطالبات مستحقة',fk(C.tot),C.cnt+' عميل','',"homeGo('claims')")}
-    ${I?K('#D68910','📦','قيمة المخزون',fk(I.totalVal),'🐢 '+I.slow.length+' بطيء · '+fk(I.slowVal),'',"invTab='analysis';goTo('inventory')"):''}
-    ${K('#8E6FBF','🔔','تنبيهات وطلبات',al+pend,pend?pend+' طلب مستني رد':'تحتاج مراجعة','',"document.getElementById('ceoMore').open=true;document.getElementById('ceoMore').scrollIntoView()")}
+    ${I?K('#D68910','📦','قيمة المخزون',fk(I.totalVal),'🐢 '+I.slow.length+' بطيء · '+fk(I.slowVal),'',"invTab='analysis';goTo('inventory')"):K('#D68910','📦','قيمة المخزون','مش متاح','تعذّر حساب المخزون','',"invTab='analysis';goTo('inventory')")}
+    ${K('#8E6FBF','🔔','تنبيهات وطلبات',al==null?'مش متاح':(al+pend),al==null?'تعذّر حساب التنبيهات':(pend?pend+' طلب مستني رد':'تحتاج مراجعة'),'',"document.getElementById('ceoMore').open=true;document.getElementById('ceoMore').scrollIntoView()")}
   </div>`;
-  const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',cur.tgt?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
+  const gauges = `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',(cur&&cur.tgt)?fk(cur.net)+' / '+fk(cur.tgt):'')}${donutSVG(ctx.coveragePctAll==null?null:ctx.coveragePctAll,'تغطية العملاء','',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
   const cv = (id,t,sm)=>`<div class="card"><h3>${t}</h3><div class="chartBox ${sm?'sm':''}"><canvas id="${id}"></canvas></div></div>`;
   return hero+kpis+`
     <div class="ceoSec">💰 المبيعات والعملاء</div>
@@ -3483,14 +3483,14 @@ function homeCalmHTML(ctx){
     .filter(t=>t[0].startsWith('_') || allowed.has(t[0]));
   const month = todayISO().slice(0,7), rows = latestCitySalesRows(month), tgt = rows.reduce((a,c)=>a+(Number(c.salesTarget)||0),0), net = rows.reduce((a,c)=>a+(Number(c.netSales)||0),0);
   const salesPct = tgt ? Math.round(net/tgt*100) : null;
-  const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, alerts = (()=>{ try{ return collectAlerts().length; }catch(e){ return 0; } })();
+  const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, alerts = (()=>{ try{ return collectAlerts().length; }catch(e){ console.error('collectAlerts failed', e); return null; } })();
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hero = heroHTML('مرحباً، '+escapeHTML(CURRENT_USER.name||CURRENT_USER.username)+' 👋','نظرة سريعة على أداء الزيارات والمبيعات النهارده',['📝 '+ctx.visitsToday+' زيارة النهارده','🗓️ '+ctx.visitsMonth+' الشهر ده'])
-    + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
+    + `<div class="gaugeRow">${donutSVG(salesPct,'تحقيق المبيعات',tgt?fmtMoney(net):'')}${donutSVG(ctx.coveragePctAll==null?null:ctx.coveragePctAll,'تغطية العملاء','زيارات الشهر',"var(--blue)")}${donutSVG(ctx.avgRating!=='-'?Number(ctx.avgRating)/5*100:null,'متوسط التقييم',ctx.avgRating!=='-'?ctx.avgRating+' / 5':'',"var(--amber)")}</div>`;
   return hero+`${repsTodayHTML(ctx.list)}${invHomeCardHTML()}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="homeGo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
-    <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:''} <small>اضغط للفتح</small></summary>
+    <details class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(alerts==null)?`<span class="hkBadge">مش متاح</span>`:((pend+alerts)?`<span class="hkBadge">${pend+alerts}</span>`:'')} <small>اضغط للفتح</small></summary>
       ${repReqCardHTML()}${homeExtrasHTML()}${dashboardAttentionHTML(ctx.list)}${topRepsCardHTML()}
     </details>`;
 }
@@ -3602,7 +3602,7 @@ function viewDashboard(){
   const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate()-6);
   const weekAgoISO = localISO(weekAgo);
   const visitsWeek = list.filter(v=>v.date>=weekAgoISO).length;
-  const ratings = list.filter(v=>v.rating).map(v=>v.rating);
+  const ratings = list.filter(v=>v.rating && (v.date||'').startsWith(monthPrefix)).map(v=>v.rating); // v3.92: تقييم الشهر بس
   const avgRating = ratings.length ? (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1) : '-';
 
   const repsActive = REPS.filter(r=>r.active!==false).length;
@@ -3619,7 +3619,7 @@ function viewDashboard(){
   const custAll = visibleCustomers();
   const visitedMonthCodes = new Set(list.filter(v=>(v.date||'').startsWith(monthPrefix)).map(v=>v.customerCode));
   const visitedCustCount = custAll.filter(c=>visitedMonthCodes.has(c.code)).length;
-  const coveragePctAll = custAll.length ? Math.round(visitedCustCount/custAll.length*100) : 0;
+  const coveragePctAll = custAll.length ? Math.round(visitedCustCount/custAll.length*100) : null; // v3.92: null = مش متاح
   const collectMonth = list.filter(v=>(v.date||'').startsWith(monthPrefix) && String(v.visitResult||'').includes('تحصيل')).length;
   const collectSharePct = visitsMonth ? Math.round(collectMonth/visitsMonth*100) : 0;
 
@@ -4039,7 +4039,7 @@ function dashboardKpisHTML(d){
   return [
     tile('visits','📅','var(--teal-light)','var(--teal-dark)','زيارات اليوم', d.visitsToday, `الشهر <b>${d.visitsMonth}</b> · آخر 7 أيام <b>${d.visitsWeek}</b>`),
     tile('rating','⭐','#FBEEDB','var(--amber)','متوسط التقييم', `${d.avgRating}<small> / ${RATING_MAX}</small>`, ''),
-    tile('coverage','🎯','#E7F0F8','var(--blue)','تغطية العملاء (الشهر)', `${d.coveragePctAll}%`, `${d.visitedCustCount} من ${d.totalCust} عميل`),
+    tile('coverage','🎯','#E7F0F8','var(--blue)','تغطية العملاء (الشهر)', `${d.coveragePctAll==null?'مش متاح':d.coveragePctAll+'%'}`, `${d.visitedCustCount} من ${d.totalCust} عميل`),
     tile('collect','💵','var(--teal-light)','var(--teal-dark)','زيارات التحصيل (الشهر)', d.collectMonth, `${d.collectSharePct}% من زيارات الشهر`),
     `<div class="kpi2 clickable" onclick="goTo('citysales')" role="button" tabindex="0"><div class="kic" style="background:#E7F0F8;color:var(--blue);">🏙️</div><div class="kbody"><div class="klbl">مبيعات المدن</div><div class="kval" style="font-size:16px;">افتح ›</div></div></div>`
   ].join('');
@@ -9170,8 +9170,13 @@ function mergeCityGroup(g){
   const sig = r=>CITY_SUM_FIELDS.map(f=>Number(r[f])||0).join('|');
   const out = {...g[0], _dups:g.length};
   if(g.every(r=>sig(r)===sig(g[0]))) return out;           // نسخ مكررة بنفس الأرقام
-  CITY_SUM_FIELDS.forEach(f=>{ if(g.some(r=>r[f]!=null)) out[f] = Math.round(g.reduce((a,r)=>a+(Number(r[f])||0),0)*100)/100; });
-  out._summed = true; return out;
+  // v3.92: النسخ مختلفة → نأخذ الأحدث (createdAt ثم updatedAt)، ولو مفيش تواريخ نأخذ آخر صف ونسجّل تحذير
+  const _ms = r=>{ const pick=[r.createdAt, r.updatedAt].find(v=>v && (typeof v.toMillis==='function' || typeof v.seconds==='number')); if(!pick) return null; return typeof pick.toMillis==='function' ? pick.toMillis() : (Number(pick.seconds)||0)*1000 + Math.floor((Number(pick.nanoseconds)||0)/1e6); };
+  let newest=null, newestT=-Infinity, anyTs=false;
+  g.forEach(r=>{ const t=_ms(r); if(t!=null){ anyTs=true; if(t>newestT){ newestT=t; newest=r; } } });
+  const pick = newest || g[g.length-1];
+  if(!anyTs) console.warn('mergeCityGroup: نسخ مكررة بدون createdAt/updatedAt — استخدمنا آخر صف', pick.city, pick.date);
+  return {...pick, _dups:g.length, _deduped:true};
 }
 function rebuildCitySales(){ CITY_SALES = cityDupGroups(CITY_SALES_RAW).map(mergeCityGroup).map(enrichCityRow); }
 function cityDupCount(){ return cityDupGroups(CITY_SALES_RAW).filter(g=>g.length>1).length; }
