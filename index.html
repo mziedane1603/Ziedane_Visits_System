@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.95)</title>
+<title>Ziedane CRM (v3.96)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.95';
+const APP_VERSION = '3.96';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -4855,8 +4855,8 @@ function viewInventoryAnalysis(){
   const costTxt = i=>Number(i.avgCost)>0 ? Number(i.avgCost).toFixed(2) : (Number(i.quantity)>0 && Number(i.value)>0 ? (Number(i.value)/Number(i.quantity)).toFixed(2) : '-');
   const nm = i=>`<td><b>${escapeHTML(i.itemName||'')}</b></td><td>${escapeHTML(i.company||'')}${i.paymentStatus?` <span class="badge badge-gray">${escapeHTML(i.paymentStatus)}</span>`:''}</td>`;
   const hotRows = I.hot.slice(0,30).map(i=>`<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${tiers(i)}</td><td>${invDateCell(i,'sale')}</td></tr>`).join('');
-  const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${costTxt(i)}</td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
-  const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${costTxt(i)}</td><td>${fm(invValue(i))}</td><td>${invDateCell(i,'sale')}${invEstSell(i)?'':` <span class="smallMuted">(${sd} يوم)</span>`}</td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
+  const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
+  const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${invDateCell(i,'sale')}${invEstSell(i)?'':` <span class="smallMuted">(${sd} يوم)</span>`}</td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
   return `<div class="pageHead"><div><h2>تحليل المخزون</h2><div class="desc">الأصناف الأكتر مخزوناً، والبونص اللي قرب يخلص، وبطيئة الحركة</div></div>
       ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">⬇ تصدير البطيء إكسيل</button>` : ''}</div>
     ${invTabsHTML()}
@@ -4866,12 +4866,12 @@ function viewInventoryAnalysis(){
       ${(()=>{ const P = [...new Set(INVENTORY.map(i=>i.paymentStatus).filter(Boolean))]; return P.length ? `<select onchange="invAn.pay=this.value; renderView();"><option value="">كل حالات الدفع</option>${P.map(p=>`<option value="${escapeHTML(p)}" ${invAn.pay===p?'selected':''}>${escapeHTML(p)}</option>`).join('')}</select>` : ''; })()}
       <select onchange="invAn.company=this.value; renderView();"><option value="">كل الشركات</option>${companies.map(c=>`<option value="${escapeHTML(c)}" ${invAn.company===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
-      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (بسعر الشراء)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء (بدون بيع '+I.n+' يوم+)','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
+      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'عدد الأصناف')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء (بدون بيع '+I.n+' يوم+)','k-low')}</div>
       ${I.est ? `<div class="smallMuted" style="margin-top:8px;">${I.est} صنف متباعوش (مفيش تاريخ بيع في الملف)، وبيتحسبوا ضمن الأصناف الراكدة. لو عاوز تستبعدهم من الحساب فعّل خيار الاستبعاد.</div>` : ''}</div>
     ${invGroupCardHTML()}
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
-    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع'], topRows)}</div>
-    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+) · مرتبة بالأعلى قيمة</h3>${tbl(['الصنف','الشركة','الكمية','متوسط الشراء','القيمة','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع'], topRows)}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
 `;
 }
 function invHomeCardHTML(){
@@ -4897,37 +4897,37 @@ function invMatrixHTML(){
   const n = invSlowDays(), pool = INVENTORY.filter(i=>(Number(i.quantity)||0)>0), fm = x=>Math.round(Number(x)).toLocaleString('en-US');
   const P = [...new Set(pool.map(i=>i.paymentStatus||'غير محدد'))].sort((a,b)=>a.localeCompare(b,'ar'));
   if(P.length<2) return '<div class="smallMuted" style="padding:6px 2px;">محتاج أكتر من حالة دفع في الشيت عشان يظهر الجدول المتقاطع.</div>';
-  const M = {}; pool.forEach(i=>{ const c = i.company||'بدون شركة', p = i.paymentStatus||'غير محدد'; ((M[c] = M[c]||{})[p] = M[c][p]||{v:0,s:0}); M[c][p].v += invValue(i); if(isSlowItem(i,n)) M[c][p].s += invValue(i); });
+  const M = {}; pool.forEach(i=>{ const c = i.company||'بدون شركة', p = i.paymentStatus||'غير محدد'; ((M[c] = M[c]||{})[p] = M[c][p]||{v:0,s:0}); M[c][p].v += Number(i.quantity)||0; if(isSlowItem(i,n)) M[c][p].s += Number(i.quantity)||0; });
   const rows = Object.entries(M).map(([c,o])=>[c,o,Object.values(o).reduce((s,x)=>s+x.v,0)]).sort((a,b)=>b[2]-a[2]).slice(0,25);
   const colT = P.map(p=>rows.reduce((s,r)=>s+((r[1][p]||{}).v||0),0));
-  return `<div class="tableWrap"><table><thead><tr><th>الشركة (قيمة بسعر الشراء)</th>${P.map(p=>`<th>${escapeHTML(p)}</th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>
-    ${rows.map(([c,o,t])=>`<tr><td><b>${escapeHTML(c)}</b></td>${P.map(p=>{ const x = o[p]; return `<td>${x?fm(x.v)+(x.s>0?` <span class="smallMuted" title="منها بطيء">🐢${fm(x.s)}</span>`:''):'-'}</td>`; }).join('')}<td><b>${fm(t)}</b></td></tr>`).join('')}</tbody>
-    <tfoot><tr><td><b>الإجمالي</b></td>${colT.map(v=>`<td><b>${fm(v)}</b></td>`).join('')}<td><b>${fm(colT.reduce((a,b)=>a+b,0))}</b></td></tr></tfoot></table></div><div class="smallMuted" style="margin-top:6px;">أعلى 25 شركة بالقيمة · 🐢 = قيمة البطيء (${n} يوم+)</div>`;
+  return `<div class="tableWrap"><table><thead><tr><th>الشركة (الكمية)</th>${P.map(p=>`<th>${escapeHTML(p)}</th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>
+    ${rows.map(([c,o,t])=>`<tr><td><b>${escapeHTML(c)}</b></td>${P.map(p=>{ const x = o[p]; return `<td>${x?fm(x.v)+(x.s>0?` <span class="smallMuted" title="منها كمية بطيئة">🐢${fm(x.s)}</span>`:''):'-'}</td>`; }).join('')}<td><b>${fm(t)}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>الإجمالي</b></td>${colT.map(v=>`<td><b>${fm(v)}</b></td>`).join('')}<td><b>${fm(colT.reduce((a,b)=>a+b,0))}</b></td></tr></tfoot></table></div><div class="smallMuted" style="margin-top:6px;">أعلى 25 شركة بالكمية · 🐢 = كمية البطيء (${n} يوم+)</div>`;
 }
 function setInvBy(k){ invAn.by = k; renderView(); }
 function invGroupCardHTML(){
   const by = invAn.by || 'company', fm = n=>Math.round(Number(n)).toLocaleString('en-US'), isAdmin = CURRENT_USER.role==='admin';
   if(by==='matrix') return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">📑 تقرير المخزون</h3><div class="segRow" style="margin:0;"><button class="seg" onclick="setInvBy('company')">🏭 حسب الشركة</button><button class="seg" onclick="setInvBy('pay')">💳 حسب حالة الدفع</button><button class="seg on" onclick="setInvBy('matrix')">🔀 شركة × دفع</button></div></div>${invMatrixHTML()}</div>`;
-  const rows = invGroupRows(by);
+  const rows = invGroupRows(by).slice().sort((a,b)=>b.qty-a.qty);
   const tv = rows.reduce((s,r)=>s+r.val,0), tq = rows.reduce((s,r)=>s+r.qty,0), tn = rows.reduce((s,r)=>s+r.n,0), ts = rows.reduce((s,r)=>s+r.slowN,0), tsv = rows.reduce((s,r)=>s+r.slowVal,0), th = rows.reduce((s,r)=>s+r.hot,0);
   const noPay = by==='pay' && rows.length===1 && rows[0].k==='غير محدد';
   const body = noPay ? `<div class="smallMuted" style="padding:10px 2px;">الشيت اللي اترفع مفيهوش عمود <b>حالة الدفع</b>. أضف عمود بالاسم ده (نقدي / أجل...) في شيت المخزون وارفعه تاني، وهيتقسم التقرير بيه.</div>` :
-   `<div class="tableWrap"><table><thead><tr><th>${by==='company'?'الشركة':'حالة الدفع'}</th><th>أصناف</th><th>الكمية</th><th>القيمة</th><th>% من القيمة</th><th>🐢 بطيء</th><th>قيمة البطيء</th><th>⚡ بونص قرب يخلص</th><th>آخر بيع</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td><b>${escapeHTML(r.k)}</b></td><td>${r.n}</td><td>${fm(r.qty)}</td><td>${fm(r.val)}</td><td>${tv?(r.val/tv*100).toFixed(1):0}%</td><td>${r.slowN}${r.n?` <span class="smallMuted">(${Math.round(r.slowN/r.n*100)}%)</span>`:''}</td><td>${fm(r.slowVal)}</td><td>${r.hot||'-'}</td><td>${r.last?invDateTxt(r.last):'-'}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td><b>الإجمالي</b></td><td><b>${tn}</b></td><td><b>${fm(tq)}</b></td><td><b>${fm(tv)}</b></td><td>100%</td><td><b>${ts}</b></td><td><b>${fm(tsv)}</b></td><td><b>${th||'-'}</b></td><td></td></tr></tfoot></table></div>`;
+   `<div class="tableWrap"><table><thead><tr><th>${by==='company'?'الشركة':'حالة الدفع'}</th><th>أصناف</th><th>الكمية</th><th>🐢 بطيء</th><th>⚡ بونص قرب يخلص</th><th>آخر بيع</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><b>${escapeHTML(r.k)}</b></td><td>${r.n}</td><td>${fm(r.qty)}</td><td>${r.slowN}${r.n?` <span class="smallMuted">(${Math.round(r.slowN/r.n*100)}%)</span>`:''}</td><td>${r.hot||'-'}</td><td>${r.last?invDateTxt(r.last):'-'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>الإجمالي</b></td><td><b>${tn}</b></td><td><b>${fm(tq)}</b></td><td><b>${ts}</b></td><td><b>${th||'-'}</b></td><td></td></tr></tfoot></table></div>`;
   return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">📑 تقرير المخزون</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><div class="segRow" style="margin:0;"><button class="seg ${by==='company'?'on':''}" onclick="setInvBy('company')">🏭 حسب الشركة</button><button class="seg ${by==='pay'?'on':''}" onclick="setInvBy('pay')">💳 حسب حالة الدفع</button><button class="seg ${by==='matrix'?'on':''}" onclick="setInvBy('matrix')">🔀 شركة × دفع</button></div>
     ${isAdmin&&!noPay?`<button class="btn btn-outline btn-sm" onclick="exportInvGroup()">⬇ تصدير</button>`:''}</div></div>${body}</div>`;
 }
 function exportInvGroup(){
   if(CURRENT_USER.role!=='admin') return;
-  const by = invAn.by||'company', rows = invGroupRows(by);
-  xlsxDownload('inventory-by-'+by+'-'+todayISO()+'.xlsx','report',[by==='company'?'الشركة':'حالة الدفع','أصناف','الكمية','القيمة','بطيء','قيمة البطيء','بونص قرب يخلص','آخر بيع'], rows.map(r=>[r.k,r.n,r.qty,Math.round(r.val),r.slowN,Math.round(r.slowVal),r.hot,r.last||'']));
+  const by = invAn.by||'company', rows = invGroupRows(by).slice().sort((a,b)=>b.qty-a.qty);
+  xlsxDownload('inventory-by-'+by+'-'+todayISO()+'.xlsx','report',[by==='company'?'الشركة':'حالة الدفع','أصناف','الكمية','بطيء','بونص قرب يخلص','آخر بيع'], rows.map(r=>[r.k,r.n,r.qty,r.slowN,r.hot,r.last||'']));
 }
 function exportSlowInventory(){
   if(CURRENT_USER.role!=='admin') return;
   const I = invInsights();
-  xlsxDownload('slow-inventory-'+todayISO()+'.xlsx','slow',['الصنف','الشركة','الكمية','سعر الجمهور','القيمة','آخر شراء','آخر بيع','أيام من غير بيع'], I.slow.map(i=>[i.itemName,i.company,i.quantity,i.publicPrice,invValue(i),invEstBuy(i)?'':invLastBuy(i),invEstSell(i)?'متباعش':invLastSell(i),invEstSell(i)?'':invDaysSince(invLastSell(i))]));
+  xlsxDownload('slow-inventory-'+todayISO()+'.xlsx','slow',['الصنف','الشركة','الكمية','سعر الجمهور','آخر شراء','آخر بيع','أيام من غير بيع'], I.slow.map(i=>[i.itemName,i.company,i.quantity,i.publicPrice,invEstBuy(i)?'':invLastBuy(i),invEstSell(i)?'متباعش':invLastSell(i),invEstSell(i)?'':invDaysSince(invLastSell(i))]));
 }
 // تنبيهات يومية للمندوب: بطيء الحركة + الأكتر مخزوناً
 function stockInsightTick(){
@@ -4958,28 +4958,35 @@ function invViewBarHTML(){
     <button class="seg ${invView.comfort?'on':''}" onclick="toggleInvComfort()">🌙 مريح للعين</button></div>`;
 }
 function isSimpleUser(){ return !!(CURRENT_USER && (CURRENT_USER.role==='rep' || CURRENT_USER.role==='telesales')); }
+/* v3.96: شاشة المخزون بتعرض 4 حقول بس (الرصيد، سعر الجمهور، خصم الصيدلي، البونص).
+   الحقل اللي مش موجود يظهر "مش متاح" - مش صفر. القيمة والتكلفة مش بتتعرض هنا (لسه في الكود لو مستخدمة في مكان تاني). */
+const INV_NA = 'مش متاح';
+function invHas(v){ return v!==null && v!==undefined && v!=='' && !isNaN(Number(v)); }
+function invNumTxt(v){ return invHas(v) ? Number(v).toLocaleString('en-US') : INV_NA; }
+function invPctTxt(v){ return invHas(v) ? Number(v)+'%' : INV_NA; }
+function invCodeTxt(i){ const c = i ? (i.itemCode!=null && i.itemCode!=='' ? i.itemCode : i.code) : ''; return (c==null || c==='') ? INV_NA : String(c); }
+function invBonusTxt(i, max){ const t = bonusTiersFor(i.itemName, i.company); return t.length ? t.slice(0, max||999).map(x=>x.qty+' + '+x.bonusQty).join(' · ') : INV_NA; }
 function inventoryTableHTML(list){
-  const st = invStockStats(), fm = n=>Number(n).toLocaleString('en-US'), LV = {ok:['','متاح'], low:['invLow','منخفض'], out:['invOut','نفد']};
+  const st = invStockStats(), fm = n=>Number(n).toLocaleString('en-US'), LV = {ok:['','متاح'], low:['invLow','منخفض'], out:['invOut','نفد'], na:['','']};
   const rows = list.slice(0,300).map(i=>{ const qty = Number(i.quantity)||0, tiers = bonusTiersFor(i.itemName, i.company);
-    return {i, qty, tiers, lv:invLevel(qty,st), pct:Math.max(qty>0?4:0, Math.min(100, Math.round(qty/st.maxQ*100))), hot:qty>0 && qty<=st.lowAt && tiers.length>0}; });
+    return {i, qty, tiers, lv: invHas(i.quantity) ? invLevel(qty,st) : 'na', pct:Math.max(qty>0?4:0, Math.min(100, Math.round(qty/st.maxQ*100))), hot:qty>0 && qty<=st.lowAt && tiers.length>0}; });
   const tiers = (d,max)=>d.tiers.slice(0,max).map(t=>`<span class="invTier">🎁 ${t.qty} + ${t.bonusQty}</span>`).join('');
-  const hot = d=>d.hot ? '<span class="invHot">⚡ الحق</span>' : '', price = d=>d.i.publicPrice!=null ? fm(d.i.publicPrice) : '-', nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
+  const hot = d=>d.hot ? '<span class="invHot">⚡ الحق</span>' : '', price = d=>invNumTxt(d.i.publicPrice), nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
   let body;
   if(!rows.length) body = `<div class="emptyState"><div class="ic">📦</div><div class="t">لا توجد أصناف مطابقة</div></div>`;
-  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الصنف</th><th>الشركة</th><th>السعر</th><th>خصم</th><th>المتاح</th><th>البونص</th><th>آخر شراء</th><th>آخر بيع</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td><b>${nm(d)}</b> ${hot(d)}</td><td>${escapeHTML(d.i.company||'')}</td><td>${price(d)}</td><td>${d.i.pharmacyDiscount!=null?d.i.pharmacyDiscount+'%':'-'}</td><td><span class="invMini"><i style="width:${d.pct}%"></i></span> <b>${fm(d.qty)}</b></td><td>${tiers(d,9)}</td><td>${invDateCell(d.i,'buy')}</td><td>${invDateCell(d.i,'sale')}</td></tr>`).join('')}</tbody></table></div>`;
+  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الكود</th><th>الاسم</th><th>الشركة</th><th>الرصيد</th><th>سعر الجمهور</th><th>خصم الصيدلي</th><th>البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td class="smallMuted">${escapeHTML(invCodeTxt(d.i))}</td><td><b>${nm(d)}</b> ${hot(d)}</td><td>${escapeHTML(d.i.company||'')}</td><td><span class="invMini"><i style="width:${d.pct}%"></i></span> <b>${invNumTxt(d.i.quantity)}</b></td><td>${invNumTxt(d.i.publicPrice)}</td><td>${invPctTxt(d.i.pharmacyDiscount)}</td><td>${d.tiers.length?tiers(d,9):'<span class="smallMuted">'+INV_NA+'</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   else if(isSimpleUser() && invView.mode==='full') body = `<div class="invFull">${rows.map(d=>{
       const pr = Number(d.i.publicPrice), dc = Number(d.i.pharmacyDiscount), net = (pr>0 && dc>0) ? pr*(1-dc/100) : null;
       const f = (l,v)=>`<div class="ifCell"><span>${l}</span><b>${v}</b></div>`;
       return `<div class="invFullItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
         <div class="ifHead"><span class="invName">${nm(d)} ${hot(d)}</span>${co(d)}</div>
-        <div class="ifGrid">${f('السعر', d.i.publicPrice!=null ? fm(pr)+' ج' : '-')}${f('خصم الصيدلي', d.i.pharmacyDiscount!=null ? dc+'%' : '-')}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('المتاح', fm(d.qty))}${f('الحالة', LV[d.lv][1])}${f('آخر شراء', invDateCell(d.i,'buy'))}${f('آخر بيع', invDateCell(d.i,'sale'))}</div>
+        <div class="ifGrid">${f('الكود', escapeHTML(invCodeTxt(d.i)))}${f('سعر الجمهور', invHas(d.i.publicPrice) ? fm(pr)+' ج' : INV_NA)}${f('خصم الصيدلي', invHas(d.i.pharmacyDiscount) ? dc+'%' : INV_NA)}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('الرصيد', invNumTxt(d.i.quantity))}${f('الحالة', LV[d.lv][1])}</div>
         ${d.tiers.length ? `<div class="ifBonus"><span>🎁 البونص:</span> ${tiers(d,50)}</div>` : ''}</div>`; }).join('')}</div>`;
-  else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${price(d)}<small>ج</small></span></div><div class="invRowBot">${d.i.pharmacyDiscount!=null&&d.i.pharmacyDiscount!==0?`<span class="invDiscChip">خصم ${d.i.pharmacyDiscount}%</span>`:''}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${fm(d.qty)}</b> ${LV[d.lv][1]}</span>${tiers(d,3)}${co(d)}</div></div>`).join('')}</div>`;
+  else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج</small>':'<span class="smallMuted">'+INV_NA+'</span>'}</span></div><div class="invRowBot">${!invHas(d.i.pharmacyDiscount)?'<span class="invDiscChip">خصم '+INV_NA+'</span>':(Number(d.i.pharmacyDiscount)!==0?'<span class="invDiscChip">خصم '+d.i.pharmacyDiscount+'%</span>':'')}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span>${d.tiers.length?tiers(d,3):'<span class="smallMuted">'+INV_NA+'</span>'}${co(d)}</div></div>`).join('')}</div>`;
   else body = `<div class="invGrid">${rows.map(d=>`<div class="invItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
-      <div class="invTop"><div><div class="invName">${nm(d)} ${hot(d)}</div>${co(d)}</div><div class="invPrice">${price(d)}<small>ج.م</small>${d.i.pharmacyDiscount!=null?`<span class="invDisc">خصم الصيدلي ${d.i.pharmacyDiscount}%</span>`:''}</div></div>
-      <div class="invStock"><div class="invBarWrap"><div class="invBar" style="width:${d.pct}%"></div></div><span class="invQty"><b>${fm(d.qty)}</b> ${LV[d.lv][1]}</span></div>
-      ${d.tiers.length?`<div class="invBonus">${tiers(d,9)}</div>`:''}
-      <div class="smallMuted" style="margin-top:6px;font-size:11.5px;">🛒 شراء ${invDateCell(d.i,'buy')} · 💰 بيع ${invDateCell(d.i,'sale')}</div></div>`).join('')}</div>`;
+      <div class="invTop"><div><div class="invName">${nm(d)} ${hot(d)}</div>${co(d)}</div><div class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج.م</small>':'<span class="smallMuted">'+INV_NA+'</span>'}${invHas(d.i.pharmacyDiscount)?'<span class="invDisc">خصم الصيدلي '+d.i.pharmacyDiscount+'%</span>':''}</div></div>
+      <div class="invStock"><div class="invBarWrap"><div class="invBar" style="width:${d.pct}%"></div></div><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span></div>
+      ${d.tiers.length?'<div class="invBonus">'+tiers(d,9)+'</div>':'<div class="smallMuted" style="margin-top:6px;">🎁 '+INV_NA+'</div>'}</div>`).join('')}</div>`;
   const qTxt = (inventoryFilters.q||'').trim();
   return `<div class="invRoot sz-${invView.size} mode-${invView.mode} ${invView.comfort?'invComfort':''}">${qTxt ? `<div class="smallMuted" style="margin:2px 2px 8px;">🔎 ${list.length} نتيجة لـ "${escapeHTML(qTxt)}"</div>` : ''}${body}${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:10px;">تم عرض أول 300 صنف من ${list.length} - استخدم البحث أو الفلاتر</div>`:''}</div>`;
 }
@@ -4998,7 +5005,7 @@ function invKpisHTML(bonusCount){
   const st = invStockStats(), qs = INVENTORY.map(i=>Number(i.quantity)||0);
   const total = qs.reduce((a,b)=>a+b,0), out = qs.filter(q=>q<=0).length, low = qs.filter(q=>q>0 && q<=st.lowAt).length, hotN = INVENTORY.filter(i=>isHotItem(i,st)).length;
   const k = (cls,v,l)=>`<div class="${cls}"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="invKpis">${k('',INVENTORY.length.toLocaleString('en-US'),'صنف')}${k('',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('k-bonus',bonusCount,'🎁 عليه بونص')}${k('k-low',low,'⚠️ مخزون منخفض (كمية ≤ '+st.lowAt+')')}${k('k-out',out,'⛔ نفد')}${hotN?`<div class="k-hot" onclick="setInvHot(true)" style="cursor:pointer;"><b>${hotN}</b><span>⚡ الحق دول! (بونص + قرب يخلص)</span></div>`:''}</div>`;
+  return `<div class="invKpis">${k('',INVENTORY.length.toLocaleString('en-US'),'عدد الأصناف')}${k('',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('k-bonus',bonusCount,'🎁 عليه بونص')}${k('k-low',low,'⚠️ مخزون منخفض (كمية ≤ '+st.lowAt+')')}${k('k-out',out,'⛔ نفد')}${hotN?`<div class="k-hot" onclick="setInvHot(true)" style="cursor:pointer;"><b>${hotN}</b><span>⚡ الحق دول! (بونص + قرب يخلص)</span></div>`:''}</div>`;
 }
 function updateInventoryResults(){
   const list = inventoryFilteredList();
@@ -11516,7 +11523,7 @@ function impExpBtns(kind){
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
   const d = todayISO();
-  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء'], INVENTORY.map(x=>[x.itemCode||'',x.itemName,x.company,x.paymentStatus||'',x.publicPrice,x.pharmacyDiscount,x.quantity,x.value||'',x.avgCost||'',invLastSell(x),invLastBuy(x)]));
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','الرصيد','سعر الجمهور','خصم الصيدلي','البونص'], INVENTORY.map(x=>[x.itemCode||'',x.itemName,x.company,invHas(x.quantity)?x.quantity:INV_NA,invHas(x.publicPrice)?x.publicPrice:INV_NA,invHas(x.pharmacyDiscount)?x.pharmacyDiscount:INV_NA,invBonusTxt(x,999)]));
   if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemCode||'',x.itemName,x.company,x.qty,x.bonusQty]));
   if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), scopeByCity(CLAIMS).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,['الإجمالي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),[c.total||0])));
