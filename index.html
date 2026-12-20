@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.96)</title>
+<title>Ziedane CRM (v3.98)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1043,6 +1043,123 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
 #themeOv .sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;} #themeOv .sw button{width:42px;height:42px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);}
 #themeOv .sw button.on{border-color:var(--gray-900);} #themeOv .sw label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;}
 #themeOv input[type=color]{width:44px;height:36px;border:none;background:none;padding:0;cursor:pointer;}
+/* ==========================================================================
+   v3.96: إعادة تصميم شاشة المخزون (شكل بس - نفس المنطق ونفس الأعمدة)
+   ========================================================================== */
+.invScreen{--i-ink:#1D2A2C;--i-ink2:#546A66;--i-mut:#8A9B97;--i-hair:#E8F0EE;--i-hair2:#F2F7F5;--i-tint:#F8FBFA;}
+.invScreen .pageHead{margin-bottom:16px;align-items:flex-start;}
+.invScreen .pageHead h2{font-size:23px;font-weight:800;letter-spacing:-.3px;color:var(--i-ink);}
+.invScreen .pageHead .desc{font-size:13px;color:var(--i-ink2);margin-top:5px;font-weight:500;}
+
+/* كروت الإحصاء */
+.invScreen .invKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:12px;margin:0 0 16px;}
+.invScreen .invKpis>div{display:flex;align-items:center;gap:13px;text-align:right;padding:16px;border-radius:18px;border:1px solid var(--i-hair);background:#fff;box-shadow:0 1px 2px rgba(20,50,45,.04);}
+.invScreen .invKpiIc svg{width:22px;height:22px;display:block;stroke-width:1.7;}
+.invScreen .invKpiIc{width:46px;height:46px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:21px;background:var(--i-tint);line-height:1;}
+.invScreen .invKpiTx{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.invScreen .invKpiTx b{display:block;font-size:27px;line-height:1.05;font-weight:800;color:var(--i-ink);letter-spacing:-.6px;}
+.invScreen .invKpiTx span{font-size:12px;color:var(--i-mut);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.invScreen .invKpi.t-teal .invKpiIc{background:#E6F3F0;color:#0F7A6B;}
+.invScreen .invKpi.t-teal b{color:#0F7A6B;}
+.invScreen .invKpi.t-blue .invKpiIc{background:#EAF1F9;color:#2E6FA7;}
+.invScreen .invKpi.t-blue b{color:#2E6FA7;}
+.invScreen .invKpi.t-amber .invKpiIc{background:#FCF3E0;color:#9A6B14;}
+.invScreen .invKpi.t-amber b{color:#9A6B14;}
+.invScreen .invKpi.t-orange .invKpiIc{background:#FBEFE6;color:#B4632A;}
+.invScreen .invKpi.t-orange b{color:#B4632A;}
+.invScreen .invKpi.t-red .invKpiIc{background:#FAECEA;color:#B33B32;}
+.invScreen .invKpi.t-red b{color:#B33B32;}
+.invScreen .invKpi.t-violet .invKpiIc{background:#F2EDF9;color:#6F52A0;}
+.invScreen .invKpi.t-violet b{color:#6F52A0;}
+
+/* الفلاتر والتابات */
+.invScreen .filterBar{gap:10px;margin-bottom:14px;}
+.invScreen .filterBar input,.invScreen .filterBar select{border:1px solid var(--i-hair);border-radius:11px;padding:10px 13px;font-size:13px;background:#fff;color:var(--i-ink);font-family:inherit;}
+.invScreen .filterBar input:focus,.invScreen .filterBar select:focus{outline:none;border-color:#9AD0C5;box-shadow:0 0 0 3px rgba(15,122,107,.10);}
+.invScreen .filterBar label{font-size:12.5px;color:var(--i-ink2);font-weight:600;}
+.invScreen .segRow{gap:7px;margin:0 0 14px;}
+.invScreen .seg{border:1px solid var(--i-hair);background:#fff;color:var(--i-ink2);font-weight:600;padding:7px 14px;border-radius:11px;}
+.invScreen .seg.on{background:#E6F3F0;border-color:#B7DED6;color:#0B5C51;font-weight:700;}
+.invScreen .invViewBar{gap:10px;margin:14px 0 12px;padding-top:12px;border-top:1px solid var(--i-hair2);}
+.invScreen .invViewBar .smallMuted{font-size:11.5px;color:var(--i-mut);}
+
+/* الكروت */
+.invScreen .card{border:1px solid var(--i-hair);box-shadow:0 1px 3px rgba(20,50,45,.05);border-radius:18px;padding:16px;}
+.invScreen .card>h3.hkH{font-size:15px;color:var(--i-ink);margin:0 0 12px;font-weight:800;}
+
+/* الجدول */
+.invScreen .invTableWrap{overflow:auto;max-height:72vh;border:1px solid var(--i-hair);border-radius:16px;background:#fff;}
+.invScreen .invTbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;}
+.invScreen .invTbl thead th{background:#F6FAF9;color:#5D716C;font-size:12.5px;font-weight:700;text-align:right;padding:13px 16px;border-bottom:1px solid var(--i-hair);white-space:nowrap;}
+.invScreen .invTableWrap .invTbl thead th{position:sticky;top:0;z-index:2;}
+.invScreen .invTbl tbody td{padding:15px 16px;border-bottom:1px solid var(--i-hair2);vertical-align:middle;color:var(--i-ink);}
+.invScreen .invTbl tbody tr:nth-child(even) td{background:#FBFDFC;}
+.invScreen .invTbl tbody tr:hover td{background:#F1F8F6;}
+.invScreen .invTbl tbody tr:last-child td{border-bottom:none;}
+.invScreen .invTbl tbody tr.invOut td{opacity:1;}
+.invScreen .invTbl tbody tr.isHot td{background:#FFFBF3;}
+.invScreen .invTbl tbody tr.isHot:hover td{background:#FFF6E8;}
+.invScreen .invTbl th.c-code,.invScreen .invTbl td.c-code{width:96px;}
+.invScreen .invTbl th.c-co,.invScreen .invTbl td.c-co{width:152px;}
+.invScreen .invTbl th.c-qty,.invScreen .invTbl td.c-qty{width:142px;}
+.invScreen .invTbl th.c-price,.invScreen .invTbl td.c-price{width:124px;}
+.invScreen .invTbl th.c-disc,.invScreen .invTbl td.c-disc{width:112px;}
+.invScreen .invTbl th.c-bonus,.invScreen .invTbl td.c-bonus{min-width:176px;white-space:normal;}
+.invScreen .invTbl td.c-bonus .invTier{margin:0 0 4px 4px;}
+.invScreen .invList .invTier{margin-bottom:4px;}
+.invScreen .invCode{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:600;color:#5D716C;background:#F4F8F7;border:1px solid var(--i-hair);border-radius:8px;padding:3px 9px;direction:ltr;letter-spacing:.4px;}
+.invScreen .invNm{font-weight:700;font-size:15px;color:var(--i-ink);}
+.invScreen .invNa{color:#C6D2CF;font-weight:600;letter-spacing:1px;}
+.invScreen .invTbl .invCo{margin:0;font-size:11.5px;font-weight:600;color:#4E6B65;background:#F1F7F5;border-radius:999px;padding:3px 10px;}
+.invScreen .invQtyCell{display:inline-flex;flex-direction:column;align-items:flex-start;gap:6px;}
+.invScreen .invLow .invQtyCell b{color:#B4632A;}
+.invScreen .invOut .invQtyCell b{color:#B33B32;}
+.invScreen .invQtyCell b{font-size:15px;font-weight:800;min-width:0;line-height:1;color:var(--i-ink);}
+.invScreen .invMini{width:76px;height:5px;border-radius:99px;background:#EDF3F1;overflow:hidden;display:inline-block;vertical-align:middle;}
+.invScreen .invMini i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#63BCAA,#0F7A6B);}
+.invScreen .invLow .invMini i{background:linear-gradient(90deg,#F0C46A,#D68910);}
+.invScreen .invOut .invMini i{background:#D06A5F;}
+.invScreen .invNum{font-weight:700;font-size:14.5px;color:var(--i-ink);}
+.invScreen .invPct{display:inline-block;font-weight:700;font-size:13px;color:#6B7F7A;background:#F4F8F7;border-radius:8px;padding:3px 9px;}
+.invScreen .invTier svg{width:12px;height:12px;display:inline-block;vertical-align:-2px;margin-inline-end:4px;stroke-width:2;}
+.invScreen .invKpiTx b{font-variant-numeric:tabular-nums;}
+.invScreen .invTier{display:inline-block;background:#FDF3DF;color:#8A5C10;border:1px solid #F3E2BE;border-radius:8px;padding:3px 9px;font-size:12px;font-weight:700;direction:ltr;margin:0 0 3px 3px;}
+.invScreen .invHot{background:#FBECEA;color:#B33B32;font-weight:800;font-size:11px;padding:2px 9px;border-radius:999px;animation:none;}
+.invScreen .invTbl tr.isHot td{box-shadow:inset -3px 0 0 #E8C07A;}
+
+/* البطاقات والقايمة */
+.invScreen .invGrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.invScreen .invItem{border:1px solid var(--i-hair);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(20,50,45,.04);transition:box-shadow .18s,transform .18s;}
+.invScreen .invItem:hover{box-shadow:0 10px 26px rgba(20,50,45,.09);transform:translateY(-2px);}
+.invScreen .invName{font-size:15px;font-weight:800;color:var(--i-ink);}
+.invScreen .invCo{background:#F1F7F5;color:#4E6B65;font-size:11.5px;font-weight:600;}
+.invScreen .invPrice{font-size:16px;font-weight:800;color:var(--i-ink);}
+.invScreen .invPrice small{font-size:11px;color:var(--i-mut);}
+.invScreen .invDisc{font-size:11px;color:var(--i-mut);font-weight:600;}
+.invScreen .invBarWrap{height:7px;background:#EDF3F1;}
+.invScreen .invBar{background:linear-gradient(90deg,#63BCAA,#0F7A6B);}
+.invScreen .invRow{border:1px solid var(--i-hair);border-radius:14px;padding:13px 15px;}
+.invScreen .invDiscChip{background:#FDF3DF;color:#8A5C10;border-radius:8px;padding:3px 9px;font-size:11.5px;font-weight:700;}
+.invScreen .emptyState{padding:26px;}
+
+/* الوضع الليلي (مريح للعين) */
+.invScreen .invComfort .invTbl thead th{background:#2A3438;color:#CFDBD8;border-color:#3A464A;}
+.invScreen .invComfort .invTbl tbody td{border-color:#313C40;color:#E6EBEE;}
+.invScreen .invComfort .invTbl tbody tr:nth-child(even) td{background:#242E32;}
+.invScreen .invComfort .invTbl tbody tr:hover td{background:#2C383C;}
+.invScreen .invComfort .invCode{background:#2E3A3E;border-color:#3A464A;color:#B7C6C3;}
+.invScreen .invComfort .invNm,.invScreen .invComfort .invNum,.invScreen .invComfort .invQtyCell b{color:#EAF1EF;}
+.invScreen .invComfort .invNa{color:#5C6C70;}
+.invScreen .invComfort .invPct{background:#2E3A3E;color:#B7C6C3;}
+.invScreen .invComfort .invTableWrap{border-color:#38454d;}
+
+.invScreen .invTbl thead th{background:#F1F6F4;color:#4A5C58;border-bottom:1px solid #DFE9E6;}
+.invScreen .invTableWrap .invTbl thead th{box-shadow:0 1px 0 #E1EBE8;}
+.invScreen .tableWrap:not(.invTableWrap){border:1px solid var(--i-hair);border-radius:14px;}
+.invScreen .invPct{direction:ltr;unicode-bidi:isolate;}
+.invScreen .invBonusLbl{font-size:11.5px;color:var(--i-mut);font-weight:700;margin-inline-end:3px;align-self:center;}
+.invScreen .invDiscChip bdi,.invScreen .invDisc bdi{direction:ltr;unicode-bidi:isolate;font-weight:800;}
+.invScreen .invKpis>div{min-height:86px;}
 </style>
 
 <script>
@@ -1274,7 +1391,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.96';
+const APP_VERSION = '3.98';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1313,7 +1430,7 @@ function toast(msg,type){
 
 /* ---------- بحث صوتي عام (Web Speech API) - قابل للاستخدام في أي مربع بحث بالنظام ---------- */
 function micButtonHTML(inputId, updateFnName){
-  return `<button type="button" class="btn btn-outline btn-sm micBtn" id="mic_${inputId}" onclick="startVoiceSearch('${inputId}','${updateFnName}', this)" title="بحث صوتي">🎤</button>`;
+  return `<button type="button" class="btn btn-outline btn-sm micBtn" id="mic_${inputId}" onclick="startVoiceSearch('${inputId}','${updateFnName}', this)" title="بحث صوتي"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button>`;
 }
 function startVoiceSearch(inputId, updateFnName, btn){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2494,7 +2611,7 @@ function renderView(){
     else if(currentView==='routeplan') main.innerHTML = viewRoutePlan();
     else if(currentView==='calendar') main.innerHTML = viewCalendar();
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
-    else if(currentView==='inventory') main.innerHTML = viewInventory();
+    else if(currentView==='inventory') main.innerHTML = '<div class="invScreen">' + viewInventory() + '</div>';
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
     { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){ console.warn('renderView', e); } }
 
@@ -4711,6 +4828,73 @@ function bonusTiersFor(itemName, company){
   const key = normalizeArabicKey(itemName) + '|' + normalizeArabicKey(company);
   return getBonusIndex().get(key) || [];
 }
+/* v3.97: البونص بقى متخزن على مستند الصنف نفسه (bonusTiers: ["5+1","10+3"] مرتبة بالكمية)،
+   والدالة القديمة (المطابقة بالاسم) بقت fallback للأصناف اللي لسه مش مربوطة.
+   لو المستند فيه bonusTiers (حتى لو فاضية) يبقى هو المصدر، ومفيش رجوع للدالة. */
+function invParseTier(t){
+  if(t && typeof t === 'object'){
+    const q = Number(t.qty != null ? t.qty : t.q) || 0, g = Number(t.bonusQty != null ? t.bonusQty : t.g) || 0;
+    return (q > 0 && g > 0) ? {qty:q, bonusQty:g} : null;
+  }
+  const s = String(t == null ? '' : t).replace(/[٠-٩]/g, d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]);
+  const m = s.match(/(\d+)\s*\+\s*(\d+)/) || s.match(/(\d+)\D+(\d+)/);
+  if(!m) return null;
+  const q = Number(m[1]) || 0, g = Number(m[2]) || 0;
+  return (q > 0 && g > 0) ? {qty:q, bonusQty:g} : null;
+}
+function invDocBonusTiers(i){
+  if(!i || !Array.isArray(i.bonusTiers)) return null;   // null = المستند مفيهوش الحقل خالص
+  return i.bonusTiers.map(invParseTier).filter(Boolean).sort((a,b)=>a.qty-b.qty);
+}
+function invBonusTiers(i){
+  const own = invDocBonusTiers(i);
+  if(own) return own;
+  if(i){                                  // v3.98: مستند فيه bonus (أول شريحة) من غير bonusTiers
+    const one = invParseTier(i.bonus);
+    if(one) return [one];
+  }
+  return (typeof bonusTiersFor === 'function' && i) ? (bonusTiersFor(i.itemName, i.company) || []) : [];
+}
+function invHasBonus(i){ return invBonusTiers(i).length > 0; }
+/* v3.98: قراءة نص شرائح ("12 + 1 · 24 + 3" أو "10+1") وتحويله لمصفوفة */
+function invParseTierList(s){
+  return String(s == null ? '' : s).split(/[\u00B7|,;\u060C\n]+/).map(invParseTier).filter(Boolean).map(t=>t.qty + '+' + t.bonusQty);
+}
+/* v3.98: خلية البونص في الإكسل - فاضية معناها سيب القديم، والقيمة الصريحة (0 / لا / none / -) معناها امسح البونص */
+function invBonusCellPatch(s){
+  const raw = String(s == null ? '' : s).trim();
+  if(!raw) return {};
+  const low = raw.toLowerCase();
+  if(/^(0|لا|لأ|none|no|nil|-|\u2013|\u2014)$/.test(low)) return {bonusTiers: []};
+  const t = invParseTierList(raw);
+  if(!t.length) return {};
+  return {bonusTiers: t};
+}
+/* v3.98: الاستيراد اليومي ميمسحش البونص - بنجيب bonusTiers/bonus من المستند القديم بنفس الكود (والاسم fallback).
+   أي حقل بونص جاي من الإكسل بيكسب، عشان مانرجعش بونص قديم اتشال. */
+function invMergePreservedBonus(rows, prevDocs){
+  const byCode = new Map(), byName = new Map();
+  (prevDocs || []).forEach(x=>{
+    if(!x) return;
+    const c = String(x.itemCode != null && x.itemCode !== '' ? x.itemCode : (x.code != null ? x.code : '')).trim();
+    if(c) byCode.set(c, x);
+    const k = normalizeArabicKey(x.itemName || '') + '|' + normalizeArabicKey(x.company || '');
+    if(!byName.has(k)) byName.set(k, x);
+  });
+  let keptTiers = 0, keptBonus = 0;
+  (rows || []).forEach(r=>{
+    const c = String(r.itemCode != null ? r.itemCode : '').trim();
+    const old = (c ? byCode.get(c) : null) || byName.get(normalizeArabicKey(r.itemName || '') + '|' + normalizeArabicKey(r.company || '')) || null;
+    if(old && !('bonusTiers' in r)){
+      if(Array.isArray(old.bonusTiers)){ if(old.bonusTiers.length){ r.bonusTiers = old.bonusTiers.slice(); keptTiers++; } }
+      else { const one = invParseTier(old.bonus); if(one){ r.bonusTiers = [one.qty + '+' + one.bonusQty]; keptTiers++; } }
+    }
+    // bonus = أول شريحة دايمًا. لو الإكسل جه بعمود بونص فاضي، مفيش بونص - مش بنرجّع القديم
+    if(Array.isArray(r.bonusTiers) && r.bonusTiers.length){ r.bonus = r.bonusTiers[0]; }
+    else if(!('bonusTiers' in r) && old && !('bonus' in r) && old.bonus != null && old.bonus !== ''){ r.bonus = old.bonus; keptBonus++; }
+  });
+  return {keptTiers:keptTiers, keptBonus:keptBonus};
+}
 /* ---------- بحث ذكي في الأصناف: يتجاهل الهمزات والتشكيل، ويلاقي الأسماء المتشابهة (كون ← كونكور/كونكر/Concor) ---------- */
 function normSearch(s){
   return String(s==null?'':s).toLowerCase()
@@ -4761,13 +4945,13 @@ function inventoryFilteredList(){
   if(inventoryFilters.company) list = list.filter(i=>i.company===inventoryFilters.company);
   let rel = null;
   if(q){ const toks = normSearch(q).split(' ').filter(Boolean); rel = new Map(); list = list.filter(i=>{ const s = invMatch(i,toks); if(s<0) return false; rel.set(i,s); return true; }); }
-  if(inventoryFilters.bonusOnly) list = list.filter(i=>bonusTiersFor(i.itemName, i.company).length>0);
+  if(inventoryFilters.bonusOnly) list = list.filter(i=>invHasBonus(i));
   if(invView.lowOnly){ const st = invStockStats(); list = list.filter(i=>invLevel(Number(i.quantity)||0, st)!=='ok'); }
   if(invView.hot){ const st = invStockStats(); list = list.filter(i=>isHotItem(i, st)); }
   if(invView.slow) list = list.filter(i=>isSlowItem(i));
   const nm = (a,b)=>(a.itemName||'').localeCompare(b.itemName||'','ar'), qn = i=>Number(i.quantity)||0;
   const by = {name:nm, qtyDesc:(a,b)=>qn(b)-qn(a)||nm(a,b), qtyAsc:(a,b)=>qn(a)-qn(b)||nm(a,b), price:(a,b)=>(Number(b.publicPrice)||0)-(Number(a.publicPrice)||0)||nm(a,b),
-    bonus:(a,b)=>(bonusTiersFor(b.itemName,b.company).length-bonusTiersFor(a.itemName,a.company).length)||nm(a,b),
+    bonus:(a,b)=>(invBonusTiers(b).length-invBonusTiers(a).length)||nm(a,b),
     lastSale:(a,b)=>String(invLastSell(a)).localeCompare(String(invLastSell(b)))||(qn(b)-qn(a))}[invView.sort] || nm;
   if(rel && invView.sort==='name') return list.slice().sort((a,b)=>(rel.get(a)-rel.get(b)) || nm(a,b));   // لما بتبحث: الأقرب للي كتبته الأول
   return list.slice().sort(by);
@@ -4830,11 +5014,11 @@ function setInvSlow(v){ invView.slow = v; if(v){ invView.sort='lastSale'; invVie
 function setInvTab(k){ invTab = k; renderView(); }
 function invTabsHTML(){
   if(isSimpleUser()) return '';
-  return `<div class="segRow" style="margin:0 0 12px;"><button class="seg ${invTab==='list'?'on':''}" onclick="setInvTab('list')">📦 المخزون</button><button class="seg ${invTab==='analysis'?'on':''}" onclick="setInvTab('analysis')">📊 تحليل المخزون</button></div>`;
+  return `<div class="segRow" style="margin:0 0 12px;"><button class="seg ${invTab==='list'?'on':''}" onclick="setInvTab('list')">المخزون</button><button class="seg ${invTab==='analysis'?'on':''}" onclick="setInvTab('analysis')">تحليل المخزون</button></div>`;
 }
 function invMiniRows(arr, kind, max){
   const fm = n=>Number(n).toLocaleString('en-US');
-  return arr.slice(0,max).map(i=>{ const q = Number(i.quantity)||0, tiers = bonusTiersFor(i.itemName,i.company).slice(0,2).map(t=>`🎁 ${t.qty}+${t.bonusQty}`).join(' ');
+  return arr.slice(0,max).map(i=>{ const q = Number(i.quantity)||0, tiers = invBonusTiers(i).map(t=>`🎁 ${t.qty}+${t.bonusQty}`).join(' ');
     const sd = invDaysSince(invLastSell(i));
     return `<div class="iAlert" style="cursor:default;"><b>${escapeHTML(i.itemName||'')}</b> <span class="smallMuted">${escapeHTML(i.company||'')}</span>
       <div class="s">${fm(q)} متاح${kind==='slow'?` · آخر بيع ${invAgoTxt(i)}`:''}${kind==='hot'&&tiers?' · '+tiers:''}${kind==='top'&&sd>=invSlowDays()?` · ⚠️ آخر بيع ${invAgoTxt(i)}`:''}</div></div>`; }).join('');
@@ -4843,22 +5027,22 @@ function invMiniRows(arr, kind, max){
 function invAlertsCardHTML(){
   if(!isSimpleUser() || !INVENTORY.length) return '';
   const I = invInsights(), sec = (ic,t,arr,kind,btn)=>arr.length ? `<details class="hkDet" style="margin-top:6px;"><summary>${ic} ${t} <span class="hkBadge">${arr.length}</span></summary>${invMiniRows(arr,kind,6)}<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="${btn}">عرض الكل ‹</button></details>` : '';
-  const body = sec('⚡','بونص وقرب يخلص - الحق',I.hot,'hot','openInventoryHot()') + sec('📦','أكتر الأصناف مخزوناً',I.top.slice(0,10),'top','openInventoryTop()') + sec('🐢',`بطيئة الحركة (${I.n} يوم+ من غير بيع) - ركّز عليها`,I.slow,'slow','openInventorySlow()');
-  return body ? `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:4px;"><h2 style="font-size:15px;">🔔 تنبيهات المخزون</h2></div>${body}</div>` : '';
+  const body = sec('','بونص وقرب يخلص - الحق',I.hot,'hot','openInventoryHot()') + sec('','أكتر الأصناف مخزوناً',I.top.slice(0,10),'top','openInventoryTop()') + sec('',`بطيئة الحركة (${I.n} يوم+ من غير بيع) - ركّز عليها`,I.slow,'slow','openInventorySlow()');
+  return body ? `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:4px;"><h2 style="font-size:15px;">تنبيهات المخزون</h2></div>${body}</div>` : '';
 }
 function viewInventoryAnalysis(){
   const isAdmin = CURRENT_USER.role==='admin', I = invInsights(), fm = n=>Math.round(Number(n)).toLocaleString('en-US');
   const companies = [...new Set(INVENTORY.map(i=>i.company).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-  const k = (v,l,cls)=>`<div class="${cls||''}"><b>${v}</b><span>${l}</span></div>`;
-  const tiers = i=>bonusTiersFor(i.itemName,i.company).slice(0,3).map(t=>`<span class="invTier">🎁 ${t.qty} + ${t.bonusQty}</span>`).join('');
-  const tbl = (head, rows)=>`<div class="tableWrap"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}"><span class="smallMuted">مفيش أصناف</span></td></tr>`}</tbody></table></div>`;
+  const k = (tone,ic,v,l)=>`<div class="invKpi t-${tone}"><span class="invKpiIc">${invIcon(ic)}</span><div class="invKpiTx"><b>${v}</b><span>${l}</span></div></div>`;
+  const tiers = i=>invBonusTiers(i).map(t=>`<span class="invTier">${invIcon('gift')} ${t.qty} + ${t.bonusQty}</span>`).join('');
+  const tbl = (head, rows)=>`<div class="tableWrap"><table class="invTbl"><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}"><span class="smallMuted">مفيش أصناف</span></td></tr>`}</tbody></table></div>`;
   const costTxt = i=>Number(i.avgCost)>0 ? Number(i.avgCost).toFixed(2) : (Number(i.quantity)>0 && Number(i.value)>0 ? (Number(i.value)/Number(i.quantity)).toFixed(2) : '-');
   const nm = i=>`<td><b>${escapeHTML(i.itemName||'')}</b></td><td>${escapeHTML(i.company||'')}${i.paymentStatus?` <span class="badge badge-gray">${escapeHTML(i.paymentStatus)}</span>`:''}</td>`;
   const hotRows = I.hot.slice(0,30).map(i=>`<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${tiers(i)}</td><td>${invDateCell(i,'sale')}</td></tr>`).join('');
   const topRows = I.top.slice(0,15).map(i=>{ const sd = invDaysSince(invLastSell(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${invDateCell(i,'sale')}${sd>=I.n?' <span class="badge badge-amber">بطيء</span>':''}</td></tr>`; }).join('');
   const slowRows = I.slow.slice(0,60).map(i=>{ const sd = invDaysSince(invLastSell(i)), bd = invDaysSince(invLastBuy(i)); return `<tr>${nm(i)}<td><b>${fm(i.quantity)}</b></td><td>${invDateCell(i,'sale')}${invEstSell(i)?'':` <span class="smallMuted">(${sd} يوم)</span>`}</td><td>${invDateCell(i,'buy')}${bd<=30?' <span class="badge badge-teal">اتشرى من قريب</span>':''}</td></tr>`; }).join('');
   return `<div class="pageHead"><div><h2>تحليل المخزون</h2><div class="desc">الأصناف الأكتر مخزوناً، والبونص اللي قرب يخلص، وبطيئة الحركة</div></div>
-      ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">⬇ تصدير البطيء إكسيل</button>` : ''}</div>
+      ${isAdmin ? `<button class="btn btn-outline btn-sm" onclick="exportSlowInventory()">تصدير البطيء إكسيل</button>` : ''}</div>
     ${invTabsHTML()}
     <div class="card" style="margin-bottom:12px;"><div class="filterBar">
       <label style="font-size:13px;">بطيء = من غير بيع
@@ -4866,12 +5050,12 @@ function viewInventoryAnalysis(){
       ${(()=>{ const P = [...new Set(INVENTORY.map(i=>i.paymentStatus).filter(Boolean))]; return P.length ? `<select onchange="invAn.pay=this.value; renderView();"><option value="">كل حالات الدفع</option>${P.map(p=>`<option value="${escapeHTML(p)}" ${invAn.pay===p?'selected':''}>${escapeHTML(p)}</option>`).join('')}</select>` : ''; })()}
       <select onchange="invAn.company=this.value; renderView();"><option value="">كل الشركات</option>${companies.map(c=>`<option value="${escapeHTML(c)}" ${invAn.company===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
-      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'عدد الأصناف')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء (بدون بيع '+I.n+' يوم+)','k-low')}</div>
+      <div class="invKpis">${k('teal','box',I.all.length.toLocaleString('en-US'),'عدد الأصناف')}${k('blue','stack',fm(I.totalQty),'إجمالي الكمية')}${k('violet','zap',I.hot.length,'بونص وقرب يخلص')}${k('orange','clock',I.slow.length,'بطيء (بدون بيع '+I.n+' يوم+)')}</div>
       ${I.est ? `<div class="smallMuted" style="margin-top:8px;">${I.est} صنف متباعوش (مفيش تاريخ بيع في الملف)، وبيتحسبوا ضمن الأصناف الراكدة. لو عاوز تستبعدهم من الحساب فعّل خيار الاستبعاد.</div>` : ''}</div>
     ${invGroupCardHTML()}
-    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
-    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">📦 الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع'], topRows)}</div>
-    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">🐢 بطيئة الحركة (من غير بيع ${I.n} يوم+)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">الأكتر مخزوناً (أعلى 15)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع'], topRows)}</div>
+    <div class="card" style="margin-bottom:12px;"><h3 class="hkH">بطيئة الحركة (من غير بيع ${I.n} يوم+)</h3>${tbl(['الصنف','الشركة','الكمية','آخر بيع','آخر شراء'], slowRows)}${I.slow.length>60?`<div class="smallMuted" style="margin-top:6px;">معروض أعلى 60 من ${I.slow.length}${isAdmin?' · الباقي في التصدير':''}</div>`:''}</div>
 `;
 }
 function invHomeCardHTML(){
@@ -4900,24 +5084,24 @@ function invMatrixHTML(){
   const M = {}; pool.forEach(i=>{ const c = i.company||'بدون شركة', p = i.paymentStatus||'غير محدد'; ((M[c] = M[c]||{})[p] = M[c][p]||{v:0,s:0}); M[c][p].v += Number(i.quantity)||0; if(isSlowItem(i,n)) M[c][p].s += Number(i.quantity)||0; });
   const rows = Object.entries(M).map(([c,o])=>[c,o,Object.values(o).reduce((s,x)=>s+x.v,0)]).sort((a,b)=>b[2]-a[2]).slice(0,25);
   const colT = P.map(p=>rows.reduce((s,r)=>s+((r[1][p]||{}).v||0),0));
-  return `<div class="tableWrap"><table><thead><tr><th>الشركة (الكمية)</th>${P.map(p=>`<th>${escapeHTML(p)}</th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>
-    ${rows.map(([c,o,t])=>`<tr><td><b>${escapeHTML(c)}</b></td>${P.map(p=>{ const x = o[p]; return `<td>${x?fm(x.v)+(x.s>0?` <span class="smallMuted" title="منها كمية بطيئة">🐢${fm(x.s)}</span>`:''):'-'}</td>`; }).join('')}<td><b>${fm(t)}</b></td></tr>`).join('')}</tbody>
-    <tfoot><tr><td><b>الإجمالي</b></td>${colT.map(v=>`<td><b>${fm(v)}</b></td>`).join('')}<td><b>${fm(colT.reduce((a,b)=>a+b,0))}</b></td></tr></tfoot></table></div><div class="smallMuted" style="margin-top:6px;">أعلى 25 شركة بالكمية · 🐢 = كمية البطيء (${n} يوم+)</div>`;
+  return `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الشركة (الكمية)</th>${P.map(p=>`<th>${escapeHTML(p)}</th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>
+    ${rows.map(([c,o,t])=>`<tr><td><b>${escapeHTML(c)}</b></td>${P.map(p=>{ const x = o[p]; return `<td>${x?fm(x.v)+(x.s>0?` <span class="smallMuted" title="منها كمية بطيئة">${fm(x.s)}</span>`:''):'-'}</td>`; }).join('')}<td><b>${fm(t)}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>الإجمالي</b></td>${colT.map(v=>`<td><b>${fm(v)}</b></td>`).join('')}<td><b>${fm(colT.reduce((a,b)=>a+b,0))}</b></td></tr></tfoot></table></div><div class="smallMuted" style="margin-top:6px;">أعلى 25 شركة بالكمية · الرقم الصغير = كمية البطيء (${n} يوم+)</div>`;
 }
 function setInvBy(k){ invAn.by = k; renderView(); }
 function invGroupCardHTML(){
   const by = invAn.by || 'company', fm = n=>Math.round(Number(n)).toLocaleString('en-US'), isAdmin = CURRENT_USER.role==='admin';
-  if(by==='matrix') return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">📑 تقرير المخزون</h3><div class="segRow" style="margin:0;"><button class="seg" onclick="setInvBy('company')">🏭 حسب الشركة</button><button class="seg" onclick="setInvBy('pay')">💳 حسب حالة الدفع</button><button class="seg on" onclick="setInvBy('matrix')">🔀 شركة × دفع</button></div></div>${invMatrixHTML()}</div>`;
+  if(by==='matrix') return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">تقرير المخزون</h3><div class="segRow" style="margin:0;"><button class="seg" onclick="setInvBy('company')">حسب الشركة</button><button class="seg" onclick="setInvBy('pay')">حسب حالة الدفع</button><button class="seg on" onclick="setInvBy('matrix')">شركة × دفع</button></div></div>${invMatrixHTML()}</div>`;
   const rows = invGroupRows(by).slice().sort((a,b)=>b.qty-a.qty);
   const tv = rows.reduce((s,r)=>s+r.val,0), tq = rows.reduce((s,r)=>s+r.qty,0), tn = rows.reduce((s,r)=>s+r.n,0), ts = rows.reduce((s,r)=>s+r.slowN,0), tsv = rows.reduce((s,r)=>s+r.slowVal,0), th = rows.reduce((s,r)=>s+r.hot,0);
   const noPay = by==='pay' && rows.length===1 && rows[0].k==='غير محدد';
   const body = noPay ? `<div class="smallMuted" style="padding:10px 2px;">الشيت اللي اترفع مفيهوش عمود <b>حالة الدفع</b>. أضف عمود بالاسم ده (نقدي / أجل...) في شيت المخزون وارفعه تاني، وهيتقسم التقرير بيه.</div>` :
-   `<div class="tableWrap"><table><thead><tr><th>${by==='company'?'الشركة':'حالة الدفع'}</th><th>أصناف</th><th>الكمية</th><th>🐢 بطيء</th><th>⚡ بونص قرب يخلص</th><th>آخر بيع</th></tr></thead><tbody>
+   `<div class="tableWrap"><table class="invTbl"><thead><tr><th>${by==='company'?'الشركة':'حالة الدفع'}</th><th>أصناف</th><th>الكمية</th><th>بطيء</th><th>بونص قرب يخلص</th><th>آخر بيع</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td><b>${escapeHTML(r.k)}</b></td><td>${r.n}</td><td>${fm(r.qty)}</td><td>${r.slowN}${r.n?` <span class="smallMuted">(${Math.round(r.slowN/r.n*100)}%)</span>`:''}</td><td>${r.hot||'-'}</td><td>${r.last?invDateTxt(r.last):'-'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td><b>الإجمالي</b></td><td><b>${tn}</b></td><td><b>${fm(tq)}</b></td><td><b>${ts}</b></td><td><b>${th||'-'}</b></td><td></td></tr></tfoot></table></div>`;
-  return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">📑 تقرير المخزون</h3>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><div class="segRow" style="margin:0;"><button class="seg ${by==='company'?'on':''}" onclick="setInvBy('company')">🏭 حسب الشركة</button><button class="seg ${by==='pay'?'on':''}" onclick="setInvBy('pay')">💳 حسب حالة الدفع</button><button class="seg ${by==='matrix'?'on':''}" onclick="setInvBy('matrix')">🔀 شركة × دفع</button></div>
-    ${isAdmin&&!noPay?`<button class="btn btn-outline btn-sm" onclick="exportInvGroup()">⬇ تصدير</button>`:''}</div></div>${body}</div>`;
+  return `<div class="card" style="margin-bottom:12px;"><div class="pageHead" style="margin-bottom:8px;"><h3 class="hkH" style="margin:0;">تقرير المخزون</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><div class="segRow" style="margin:0;"><button class="seg ${by==='company'?'on':''}" onclick="setInvBy('company')">حسب الشركة</button><button class="seg ${by==='pay'?'on':''}" onclick="setInvBy('pay')">حسب حالة الدفع</button><button class="seg ${by==='matrix'?'on':''}" onclick="setInvBy('matrix')">شركة × دفع</button></div>
+    ${isAdmin&&!noPay?`<button class="btn btn-outline btn-sm" onclick="exportInvGroup()">تصدير</button>`:''}</div></div>${body}</div>`;
 }
 function exportInvGroup(){
   if(CURRENT_USER.role!=='admin') return;
@@ -4941,7 +5125,7 @@ function setInvLow(v){ invView.lowOnly = v; updateInventoryResults(); }
 const hashSeed = s=>{ let h = 0; for(const c of String(s)) h = (h*31 + c.charCodeAt(0))>>>0; return h; };
 const V = (arr, salt)=>arr[hashSeed(todayISO()+((CURRENT_USER&&CURRENT_USER.username)||'')+(salt||''))%arr.length];   // صيغة ثابتة طول اليوم وبتتغير يوم بعد يوم
 // صنف "مميز" = عليه بونص ومخزونه قرب يخلص
-function isHotItem(i, st){ st = st || invStockStats(); const q = Number(i.quantity)||0; return q>0 && q<=st.lowAt && bonusTiersFor(i.itemName, i.company).length>0; }
+function isHotItem(i, st){ st = st || invStockStats(); const q = Number(i.quantity)||0; return q>0 && q<=st.lowAt && invHasBonus(i); }
 function setInvMode(k){ invView.mode = k; invSaveView(); renderView(); }
 function setInvSize(k){ invView.size = k; invSaveView(); renderView(); }
 function toggleInvComfort(){ invView.comfort = !invView.comfort; invSaveView(); renderView(); }
@@ -4951,11 +5135,11 @@ function invViewBarHTML(){
   const b = (cur,k,l,fn)=>`<button class="seg ${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`;
   if(isSimpleUser()){
     const m = (invView.mode==='full' || invView.mode==='list') ? invView.mode : 'list';
-    return `<div class="invViewBar"><span class="smallMuted">العرض:</span><div class="segRow" style="margin:0;">${b(m,'list','☰ مختصرة','setInvMode')}${b(m,'full','📋 قايمة بكل البيانات','setInvMode')}</div></div>`;
+    return `<div class="invViewBar"><span class="smallMuted">العرض:</span><div class="segRow" style="margin:0;">${b(m,'list','مختصرة','setInvMode')}${b(m,'full','قايمة بكل البيانات','setInvMode')}</div></div>`;
   }
-  return `<div class="invViewBar"><span class="smallMuted">العرض:</span><div class="segRow" style="margin:0;">${b(invView.mode,'cards','📇 بطاقات','setInvMode')}${b(invView.mode,'list','☰ قايمة','setInvMode')}${b(invView.mode,'table','🧮 جدول','setInvMode')}</div>
+  return `<div class="invViewBar"><span class="smallMuted">العرض:</span><div class="segRow" style="margin:0;">${b(invView.mode,'cards','بطاقات','setInvMode')}${b(invView.mode,'list','قايمة','setInvMode')}${b(invView.mode,'table','جدول','setInvMode')}</div>
     <span class="smallMuted">الخط:</span><div class="segRow" style="margin:0;">${b(invView.size,'s','أ-','setInvSize')}${b(invView.size,'m','أ','setInvSize')}${b(invView.size,'l','أ+','setInvSize')}</div>
-    <button class="seg ${invView.comfort?'on':''}" onclick="toggleInvComfort()">🌙 مريح للعين</button></div>`;
+    <button class="seg ${invView.comfort?'on':''}" onclick="toggleInvComfort()">مريح للعين</button></div>`;
 }
 function isSimpleUser(){ return !!(CURRENT_USER && (CURRENT_USER.role==='rep' || CURRENT_USER.role==='telesales')); }
 /* v3.96: شاشة المخزون بتعرض 4 حقول بس (الرصيد، سعر الجمهور، خصم الصيدلي، البونص).
@@ -4965,30 +5149,46 @@ function invHas(v){ return v!==null && v!==undefined && v!=='' && !isNaN(Number(
 function invNumTxt(v){ return invHas(v) ? Number(v).toLocaleString('en-US') : INV_NA; }
 function invPctTxt(v){ return invHas(v) ? Number(v)+'%' : INV_NA; }
 function invCodeTxt(i){ const c = i ? (i.itemCode!=null && i.itemCode!=='' ? i.itemCode : i.code) : ''; return (c==null || c==='') ? INV_NA : String(c); }
-function invBonusTxt(i, max){ const t = bonusTiersFor(i.itemName, i.company); return t.length ? t.slice(0, max||999).map(x=>x.qty+' + '+x.bonusQty).join(' · ') : INV_NA; }
+function invBonusTxt(i, max){ const t = invBonusTiers(i); return t.length ? t.slice(0, max||999).map(x=>x.qty+' + '+x.bonusQty).join(' · ') : INV_NA; }
+function invDash(){ return '<span class="invNa">—</span>'; }
+const INV_ICONS = {
+  box:'<path d="M21 8.5v7a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 15.5v-7a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8.5Z"/><path d="M3.3 7.5 12 12l8.7-4.5"/><path d="M12 21.5v-9.5"/>',
+  stack:'<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5L21 12"/><path d="m3 16.5 9 4.5 9-4.5"/>',
+  gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M12 8v13"/><path d="M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4Z"/><path d="M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4Z"/>',
+  alert:'<path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  zap:'<path d="M13 2 4.5 13.5H11l-1 8.5L19.5 10.5H13l1-8.5Z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+function invIcon(k){
+  const p = INV_ICONS[k] || '';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+}
+
+function invCodeCell(i){ const c = i ? (i.itemCode!=null && i.itemCode!=='' ? i.itemCode : i.code) : ''; return (c==null || c==='') ? invDash() : '<span class="invCode">'+escapeHTML(String(c))+'</span>'; }
 function inventoryTableHTML(list){
   const st = invStockStats(), fm = n=>Number(n).toLocaleString('en-US'), LV = {ok:['','متاح'], low:['invLow','منخفض'], out:['invOut','نفد'], na:['','']};
-  const rows = list.slice(0,300).map(i=>{ const qty = Number(i.quantity)||0, tiers = bonusTiersFor(i.itemName, i.company);
+  const rows = list.slice(0,300).map(i=>{ const qty = Number(i.quantity)||0, tiers = invBonusTiers(i);
     return {i, qty, tiers, lv: invHas(i.quantity) ? invLevel(qty,st) : 'na', pct:Math.max(qty>0?4:0, Math.min(100, Math.round(qty/st.maxQ*100))), hot:qty>0 && qty<=st.lowAt && tiers.length>0}; });
-  const tiers = (d,max)=>d.tiers.slice(0,max).map(t=>`<span class="invTier">🎁 ${t.qty} + ${t.bonusQty}</span>`).join('');
-  const hot = d=>d.hot ? '<span class="invHot">⚡ الحق</span>' : '', price = d=>invNumTxt(d.i.publicPrice), nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
+  const tiers = (d,max)=>d.tiers.slice(0, max||999).map(t=>`<span class="invTier">${invIcon('gift')} ${t.qty} + ${t.bonusQty}</span>`).join('');
+  const hot = d=>d.hot ? '<span class="invHot">الحق</span>' : '', price = d=>invNumTxt(d.i.publicPrice), nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
   let body;
-  if(!rows.length) body = `<div class="emptyState"><div class="ic">📦</div><div class="t">لا توجد أصناف مطابقة</div></div>`;
-  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap"><table class="invTbl"><thead><tr><th>الكود</th><th>الاسم</th><th>الشركة</th><th>الرصيد</th><th>سعر الجمهور</th><th>خصم الصيدلي</th><th>البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td class="smallMuted">${escapeHTML(invCodeTxt(d.i))}</td><td><b>${nm(d)}</b> ${hot(d)}</td><td>${escapeHTML(d.i.company||'')}</td><td><span class="invMini"><i style="width:${d.pct}%"></i></span> <b>${invNumTxt(d.i.quantity)}</b></td><td>${invNumTxt(d.i.publicPrice)}</td><td>${invPctTxt(d.i.pharmacyDiscount)}</td><td>${d.tiers.length?tiers(d,9):'<span class="smallMuted">'+INV_NA+'</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  if(!rows.length) body = `<div class="emptyState"><div class="t">لا توجد أصناف مطابقة</div></div>`;
+  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap invTableWrap"><table class="invTbl"><thead><tr><th class="c-code">الكود</th><th class="c-name">الاسم</th><th class="c-co">الشركة</th><th class="c-qty">الرصيد</th><th class="c-price">سعر الجمهور</th><th class="c-disc">خصم الصيدلي</th><th class="c-bonus">البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td class="c-code">${invCodeCell(d.i)}</td><td class="c-name"><span class="invNm">${nm(d)}</span> ${hot(d)}</td><td class="c-co">${d.i.company?`<span class="invCo">${escapeHTML(d.i.company)}</span>`:invDash()}</td><td class="c-qty">${invHas(d.i.quantity)?`<span class="invQtyCell"><b>${invNumTxt(d.i.quantity)}</b><span class="invMini"><i style="width:${d.pct}%"></i></span></span>`:invDash()}</td><td class="c-price">${invHas(d.i.publicPrice)?`<span class="invNum">${invNumTxt(d.i.publicPrice)}</span>`:invDash()}</td><td class="c-disc">${invHas(d.i.pharmacyDiscount)?`<span class="invPct">${Number(d.i.pharmacyDiscount)}%</span>`:invDash()}</td><td class="c-bonus">${d.tiers.length?tiers(d):invDash()}</td></tr>`).join('')}</tbody></table></div>`;
   else if(isSimpleUser() && invView.mode==='full') body = `<div class="invFull">${rows.map(d=>{
       const pr = Number(d.i.publicPrice), dc = Number(d.i.pharmacyDiscount), net = (pr>0 && dc>0) ? pr*(1-dc/100) : null;
       const f = (l,v)=>`<div class="ifCell"><span>${l}</span><b>${v}</b></div>`;
       return `<div class="invFullItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
         <div class="ifHead"><span class="invName">${nm(d)} ${hot(d)}</span>${co(d)}</div>
-        <div class="ifGrid">${f('الكود', escapeHTML(invCodeTxt(d.i)))}${f('سعر الجمهور', invHas(d.i.publicPrice) ? fm(pr)+' ج' : INV_NA)}${f('خصم الصيدلي', invHas(d.i.pharmacyDiscount) ? dc+'%' : INV_NA)}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('الرصيد', invNumTxt(d.i.quantity))}${f('الحالة', LV[d.lv][1])}</div>
-        ${d.tiers.length ? `<div class="ifBonus"><span>🎁 البونص:</span> ${tiers(d,50)}</div>` : ''}</div>`; }).join('')}</div>`;
-  else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج</small>':'<span class="smallMuted">'+INV_NA+'</span>'}</span></div><div class="invRowBot">${!invHas(d.i.pharmacyDiscount)?'<span class="invDiscChip">خصم '+INV_NA+'</span>':(Number(d.i.pharmacyDiscount)!==0?'<span class="invDiscChip">خصم '+d.i.pharmacyDiscount+'%</span>':'')}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span>${d.tiers.length?tiers(d,3):'<span class="smallMuted">'+INV_NA+'</span>'}${co(d)}</div></div>`).join('')}</div>`;
+        <div class="ifGrid">${f('الكود', escapeHTML(invCodeTxt(d.i)))}${f('سعر الجمهور', invHas(d.i.publicPrice) ? fm(pr)+' ج' : invDash())}${f('خصم الصيدلي', invHas(d.i.pharmacyDiscount) ? dc+'%' : invDash())}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('الرصيد', invNumTxt(d.i.quantity))}${f('الحالة', LV[d.lv][1])}</div>
+        ${d.tiers.length ? `<div class="ifBonus"><span>البونص:</span> ${tiers(d)}</div>` : ''}</div>`; }).join('')}</div>`;
+  else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج</small>':invDash()}</span></div><div class="invRowBot">${!invHas(d.i.pharmacyDiscount)?invDash():(Number(d.i.pharmacyDiscount)!==0?'<span class="invDiscChip">خصم <bdi>'+d.i.pharmacyDiscount+'%</bdi></span>':'')}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span>${d.tiers.length?tiers(d):invDash()}${co(d)}</div></div>`).join('')}</div>`;
   else body = `<div class="invGrid">${rows.map(d=>`<div class="invItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
-      <div class="invTop"><div><div class="invName">${nm(d)} ${hot(d)}</div>${co(d)}</div><div class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج.م</small>':'<span class="smallMuted">'+INV_NA+'</span>'}${invHas(d.i.pharmacyDiscount)?'<span class="invDisc">خصم الصيدلي '+d.i.pharmacyDiscount+'%</span>':''}</div></div>
+      <div class="invTop"><div><div class="invName">${nm(d)} ${hot(d)}</div>${co(d)}</div><div class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج.م</small>':invDash()}${invHas(d.i.pharmacyDiscount)?'<span class="invDisc">خصم الصيدلي <bdi>'+d.i.pharmacyDiscount+'%</bdi></span>':''}</div></div>
       <div class="invStock"><div class="invBarWrap"><div class="invBar" style="width:${d.pct}%"></div></div><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span></div>
-      ${d.tiers.length?'<div class="invBonus">'+tiers(d,9)+'</div>':'<div class="smallMuted" style="margin-top:6px;">🎁 '+INV_NA+'</div>'}</div>`).join('')}</div>`;
+      <div class="invBonus"><span class="invBonusLbl">بونص</span>${d.tiers.length?tiers(d):invDash()}</div></div>`).join('')}</div>`;
   const qTxt = (inventoryFilters.q||'').trim();
-  return `<div class="invRoot sz-${invView.size} mode-${invView.mode} ${invView.comfort?'invComfort':''}">${qTxt ? `<div class="smallMuted" style="margin:2px 2px 8px;">🔎 ${list.length} نتيجة لـ "${escapeHTML(qTxt)}"</div>` : ''}${body}${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:10px;">تم عرض أول 300 صنف من ${list.length} - استخدم البحث أو الفلاتر</div>`:''}</div>`;
+  return `<div class="invRoot sz-${invView.size} mode-${invView.mode} ${invView.comfort?'invComfort':''}">${qTxt ? `<div class="smallMuted" style="margin:2px 2px 8px;">${list.length} نتيجة لـ "${escapeHTML(qTxt)}"</div>` : ''}${body}${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:10px;">تم عرض أول 300 صنف من ${list.length} - استخدم البحث أو الفلاتر</div>`:''}</div>`;
 }
 function stockHotTick(){
   if(!INVENTORY.length) return;
@@ -5004,8 +5204,8 @@ function invKpisHTML(bonusCount){
   if(!INVENTORY.length) return '';
   const st = invStockStats(), qs = INVENTORY.map(i=>Number(i.quantity)||0);
   const total = qs.reduce((a,b)=>a+b,0), out = qs.filter(q=>q<=0).length, low = qs.filter(q=>q>0 && q<=st.lowAt).length, hotN = INVENTORY.filter(i=>isHotItem(i,st)).length;
-  const k = (cls,v,l)=>`<div class="${cls}"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="invKpis">${k('',INVENTORY.length.toLocaleString('en-US'),'عدد الأصناف')}${k('',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('k-bonus',bonusCount,'🎁 عليه بونص')}${k('k-low',low,'⚠️ مخزون منخفض (كمية ≤ '+st.lowAt+')')}${k('k-out',out,'⛔ نفد')}${hotN?`<div class="k-hot" onclick="setInvHot(true)" style="cursor:pointer;"><b>${hotN}</b><span>⚡ الحق دول! (بونص + قرب يخلص)</span></div>`:''}</div>`;
+  const k = (tone,ic,v,l)=>`<div class="invKpi t-${tone}"><span class="invKpiIc">${invIcon(ic)}</span><div class="invKpiTx"><b>${v}</b><span>${l}</span></div></div>`;
+  return `<div class="invKpis">${k('teal','box',INVENTORY.length.toLocaleString('en-US'),'عدد الأصناف')}${k('blue','stack',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('amber','gift',bonusCount,'عليه بونص')}${k('orange','alert',low,'مخزون منخفض (≤ '+st.lowAt+')')}${k('red','ban',out,'نفد')}${hotN?`<div class="invKpi t-violet" onclick="setInvHot(true)" style="cursor:pointer;"><span class="invKpiIc">${invIcon('zap')}</span><div class="invKpiTx"><b>${hotN}</b><span>بونص وقرب يخلص</span></div></div>`:''}</div>`;
 }
 function updateInventoryResults(){
   const list = inventoryFilteredList();
@@ -5013,7 +5213,7 @@ function updateInventoryResults(){
   if(tableEl) tableEl.innerHTML = inventoryTableHTML(list);
 }
 function shareBonusOffersWhatsApp(){
-  const withBonus = INVENTORY.filter(i=>bonusTiersFor(i.itemName, i.company).length>0);
+  const withBonus = INVENTORY.filter(i=>invHasBonus(i));
   if(!withBonus.length){ toast('لا توجد أصناف عليها بونص حالياً','warn'); return; }
   const byCompany = {};
   withBonus.forEach(i=>{
@@ -5024,7 +5224,7 @@ function shareBonusOffersWhatsApp(){
   Object.keys(byCompany).sort((a,b)=>a.localeCompare(b,'ar')).forEach(company=>{
     text += `🏭 *${company}*\n`;
     byCompany[company].sort((a,b)=>(a.itemName||'').localeCompare(b.itemName||'','ar')).forEach(i=>{
-      const tiers = bonusTiersFor(i.itemName, i.company).map(t=>`${t.qty}+${t.bonusQty}`).join(' | ');
+      const tiers = invBonusTiers(i).map(t=>`${t.qty}+${t.bonusQty}`).join(' | ');
       text += `▪️ ${i.itemName}\n     🎁 ${tiers}\n`;
     });
     text += `\n`;
@@ -5216,7 +5416,7 @@ async function publishPortalCatalog(){
     n: String(i.itemName), c: String(i.company||''),
     p: Number(i.publicPrice)||0, d: Number(i.pharmacyDiscount)||0,
     // ملحوظة: Firestore مبيقبلش مصفوفة جوه مصفوفة، فشرائح البونص بتتخزن {q: الكمية, g: الهدية}
-    b: bonusTiersFor(i.itemName, i.company).map(t=>({q: Number(t.qty)||0, g: Number(t.bonusQty)||0})).filter(t=>t.q>0 && t.g>0)
+    b: invBonusTiers(i).map(t=>({q: Number(t.qty)||0, g: Number(t.bonusQty)||0})).filter(t=>t.q>0 && t.g>0)
   })).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
   if(!items.length){ toast('مفيش أصناف كميتها أكبر من صفر في المخزون','err'); return; }
   if(!confirm(`هيتم نشر ${items.length} صنف متاح للعملاء بأسعارها وخصوماتها والبونص (بدون الكميات).\nمتابعة؟`)) return;
@@ -5266,7 +5466,7 @@ async function publishPortalCatalog(){
     n: String(i.itemName), c: String(i.company||''),
     p: Number(i.publicPrice)||0, d: Number(i.pharmacyDiscount)||0,
     // ملحوظة: Firestore مبيقبلش مصفوفة جوه مصفوفة، فشرائح البونص بتتخزن {q: الكمية, g: الهدية}
-    b: bonusTiersFor(i.itemName, i.company).map(t=>({q: Number(t.qty)||0, g: Number(t.bonusQty)||0})).filter(t=>t.q>0 && t.g>0)
+    b: invBonusTiers(i).map(t=>({q: Number(t.qty)||0, g: Number(t.bonusQty)||0})).filter(t=>t.q>0 && t.g>0)
   })).sort((a,b)=>a.n.localeCompare(b.n,'ar'));
   if(!items.length){ toast('مفيش أصناف كميتها أكبر من صفر في المخزون','err'); return; }
   if(!confirm(`هيتم نشر ${items.length} صنف متاح للعملاء بأسعارها وخصوماتها والبونص (بدون الكميات).\nمتابعة؟`)) return;
@@ -5432,30 +5632,30 @@ function viewInventory(){
   const isAdmin = CURRENT_USER.role==='admin';
   const companies = [...new Set(INVENTORY.map(i=>i.company).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const list = inventoryFilteredList();
-  const bonusCount = INVENTORY.filter(i=>bonusTiersFor(i.itemName, i.company).length>0).length;
+  const bonusCount = INVENTORY.filter(i=>invHasBonus(i)).length;
 
   const importSection = isAdmin ? `
     <div class="card" style="margin-bottom:14px;padding:14px;background:var(--gray-100);box-shadow:none;">
-      <div style="font-weight:700;font-size:13px;margin-bottom:8px;">📥 استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:8px;">استيراد يومي (بيستبدل كل البيانات القديمة بالكامل)</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;"><span class="smallMuted">المخزون:</span>${impExpBtns('inventory')}<span class="smallMuted" style="margin-right:8px;">البونص:</span>${impExpBtns('bonus')}</div>
       <input type="file" id="invFileInput" accept=".xlsx,.xls" onchange="handleInventoryExcelImport(this.files[0])" style="display:none;">
       <input type="file" id="bonusFileInput" accept=".xlsx,.xls" onchange="handleBonusExcelImport(this.files[0])" style="display:none;">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
-        <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="clearInventoryData()">🗑️ تفريغ بيانات المخزون</button>
-        <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="clearBonusData()">🗑️ تفريغ بيانات البونص</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="clearInventoryData()">تفريغ بيانات المخزون</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="clearBonusData()">تفريغ بيانات البونص</button>
       </div>
     </div>` : '';
 
   return `
     <div class="pageHead">
       <div><h2>المخزون</h2><div class="desc">${INVENTORY.length} صنف · ${bonusCount} صنف عليه بونص حالياً</div></div>
-      ${bonusCount ? `<button class="btn btn-primary btn-sm" onclick="shareBonusOffersWhatsApp()">📤 مشاركة عروض البونص</button>` : ''}
+      ${bonusCount ? `<button class="btn btn-primary btn-sm" onclick="shareBonusOffersWhatsApp()">مشاركة عروض البونص</button>` : ''}
     </div>
     ${invTabsHTML()}
     ${invAlertsCardHTML()}
     ${isSimpleUser() ? '' : invKpisHTML(bonusCount)}
     ${importSection}
-    ${invView.slow ? `<div class="iAlert amber" style="cursor:default;margin-bottom:10px;"><b>🐢 معروض: الأصناف بطيئة الحركة (من غير بيع ${invSlowDays()} يوم+)</b> <button class="btn btn-ghost btn-sm" onclick="setInvSlow(false)">✖ إلغاء الفلتر</button></div>` : ''}
+    ${invView.slow ? `<div class="iAlert amber" style="cursor:default;margin-bottom:10px;"><b>معروض: الأصناف بطيئة الحركة (من غير بيع ${invSlowDays()} يوم+)</b> <button class="btn btn-ghost btn-sm" onclick="setInvSlow(false)">إلغاء الفلتر</button></div>` : ''}
     <div class="card">
       <div class="filterBar">
         <input id="inventorySearchInput" type="text" placeholder="ابحث باسم الصنف أو الشركة..." value="${escapeHTML(inventoryFilters.q)}" oninput="inventoryFilters.q=this.value; dbnc('updateInventoryResults',updateInventoryResults,120)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" style="min-width:220px;">
@@ -5466,16 +5666,16 @@ function viewInventory(){
         </select>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
           <input type="checkbox" ${inventoryFilters.bonusOnly?'checked':''} onchange="inventoryFilters.bonusOnly=this.checked; updateInventoryResults();">
-          🎁 عليه بونص فقط
+          عليه بونص فقط
         </label>
         ${isSimpleUser() ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" ${invView.lowOnly?'checked':''} onchange="setInvLow(this.checked)"> ⚠️ منخفض/نافد فقط
+          <input type="checkbox" ${invView.lowOnly?'checked':''} onchange="setInvLow(this.checked)"> منخفض/نافد فقط
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" ${invView.hot?'checked':''} onchange="setInvHot(this.checked)"> ⚡ بونص ومخزون قرب يخلص
+          <input type="checkbox" ${invView.hot?'checked':''} onchange="setInvHot(this.checked)"> بونص ومخزون قرب يخلص
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" ${invView.slow?'checked':''} onchange="setInvSlow(this.checked)"> 🐢 بطيء الحركة
+          <input type="checkbox" ${invView.slow?'checked':''} onchange="setInvSlow(this.checked)"> بطيء الحركة
         </label>`}
         <select ${isSimpleUser()?'style="display:none"':''} onchange="setInvSort(this.value)">
           ${[['name','ترتيب: الاسم'],['qtyDesc','الأكبر مخزوناً'],['qtyAsc','الأقل مخزوناً'],['price','الأعلى سعراً'],['bonus','البونص أولاً'],['lastSale','الأقدم بيعاً']].map(([k,l])=>`<option value="${k}" ${invView.sort===k?'selected':''}>${l}</option>`).join('')}
@@ -5497,7 +5697,7 @@ async function handleInventoryExcelImport(file){
     const nm2 = hd.findIndex((x,i)=>i!==codeI && normHead(x).includes('الصنف'));
     const ci = {code:codeI, name:nm>=0?nm:(nm2>=0?nm2:0+o), co:colIdx(hd,['الشركه'],1+o), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['سعر الجمهور','الجمهور'],2+o),
       disc:colIdx(hd,['خصم'],3+o), val:colIdx(hd,['الاجمالي','القيمه'],-1), cost:colIdx(hd,['متوسط الشراء','سعر الشراء'],-1), qty:colIdx(hd,['الكميه','كميه'],4+o),
-      buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5+o), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6+o)};
+      buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5+o), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6+o), bns:colIdx(hd,['البونص','بونص','شرائح البونص'],-1)};
     const hasHeads = hd.some(x=>normHead(x).includes('الصنف'));
     const g = (r,k)=>ci[k]>=0 ? r[ci[k]] : '';
     const rows = sh.rows.filter(r=>r && r[ci.name] && !isTotalRowLabel(r[ci.name])).map(r=>({
@@ -5510,6 +5710,7 @@ async function handleInventoryExcelImport(file){
       quantity: parseNum(g(r,'qty'))||0,
       ...(ci.val>=0 && parseNum(g(r,'val'))>0 ? {value: parseNum(g(r,'val'))} : {}),
       ...(ci.cost>=0 && parseNum(g(r,'cost'))>0 ? {avgCost: parseNum(g(r,'cost'))} : {}),
+      ...(ci.bns>=0 ? invBonusCellPatch(String(g(r,'bns')??'')) : {}),
       lastPurchase: parseXlDate(g(r,'buy')) || '',
       lastSale: parseXlDate(g(r,'sell')) || ''
     }));
@@ -5520,10 +5721,17 @@ async function handleInventoryExcelImport(file){
       rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',r.lastSale?invDateTxt(r.lastSale):'متباعش',r.lastPurchase?invDateTxt(r.lastPurchase):'']),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
+        // v3.98: بنقرا المستندات الحالية الأول وبنرجّع لها البونص قبل الاستبدال
+        let bonusKeep = {keptTiers:0, keptBonus:0};
+        try{
+          const oldSnap = await withTimeout(db.collection('inventory').get(), 'قراءة المخزون الحالي');
+          bonusKeep = invMergePreservedBonus(rows, oldSnap.docs.map(d=>d.data()||{}));
+        }catch(e){ console.warn('import inventory: قراءة البونص القديم', e); }
         await replaceCollectionData('inventory', rows);
     autoRefreshTicker();
         logAudit('import','inventory', `استيراد ${rows.length} صنف من ملف ${file.name}`);
         toast('تم تحديث المخزون بنجاح ✔','ok');
+        if(bonusKeep.keptTiers) setTimeout(()=>toast(`اتحفظ البونص لـ ${bonusKeep.keptTiers} صنف`,'ok'),900);
         if(noDates) setTimeout(()=>toast(`${noDates} صنف متباعوش (التاريخ فاضي)`,'warn'),1200);
       });
   }catch(e){
@@ -10676,10 +10884,12 @@ function viewImports(){
     <div class="impLast" id="impLast_${c.k}"><span class="smallMuted">جاري التحميل...</span></div>
     <div class="impBtns">
       <label class="btn btn-primary btn-sm" style="cursor:pointer;">⬆ رفع<input type="file" accept=".xlsx,.xls" style="display:none;" onchange="const f=this.files[0];this.value='';${c.h}(f);setTimeout(loadImportCenter,6000)"></label>
-      <button class="btn btn-ghost btn-sm" onclick="${c.exp}">⬇ تصدير</button>
+      <button class="btn btn-ghost btn-sm" onclick="${c.exp}">تصدير</button>
       ${c.tpl?`<button class="btn btn-ghost btn-sm" onclick="${c.tpl}">📄 فرمة فاضية</button>`:''}
     </div></div>`).join('')}</div>
-  <style>.impGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}.impCard{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0;}.impHead{display:flex;gap:10px;align-items:center;}.impIc{font-size:26px;}.impTitle{font-weight:800;}.impLast{font-size:13px;}.impBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}</style>`;
+  <style>.impGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}.impCard{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0;}.impHead{display:flex;gap:10px;align-items:center;}.impIc{font-size:26px;}.impTitle{font-weight:800;}.impLast{font-size:13px;}.impBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}
+
+</style>`;
 }
 async function loadImportCenter(){
   if(!document.getElementById('impLast_'+IMPORT_CENTER[0].k)) return;
@@ -11518,7 +11728,7 @@ async function xlsxDownload(fname, sheet, head, rows){
   XLSX.writeFile(wb, fname);
 }
 function impExpBtns(kind){
-  return `<button class="btn btn-ghost btn-sm" onclick="impExport('${kind}')">⬇ تصدير</button><button class="btn btn-ghost btn-sm" onclick="impTemplate('${kind}')">📄 نموذج فاضي</button>`;
+  return `<button class="btn btn-ghost btn-sm" onclick="impExport('${kind}')">تصدير</button><button class="btn btn-ghost btn-sm" onclick="impTemplate('${kind}')">نموذج فاضي</button>`;
 }
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
