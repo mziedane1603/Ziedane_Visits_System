@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v3.94)</title>
+<title>Ziedane CRM (v3.95)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1049,8 +1049,8 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
 /* ثيم التطبيق: بيتطبّق بدري عشان مايبقاش فيه وميض. محفوظ على الجهاز (localStorage) */
 (function(){
   var K='apcTheme', DEF={mode:'light',color:'#0F7A6B',look:'classic'}, T=load(), mq=null;
-  function load(){ try{ var s=JSON.parse(localStorage.getItem(K)||'null'); if(s && /^#[0-9a-f]{6}$/i.test(s.color||'')) return Object.assign({},DEF,s); }catch(e){} return Object.assign({},DEF); }
-  function save(){ try{ localStorage.setItem(K,JSON.stringify(T)); }catch(e){} }
+  function load(){ try{ var s=JSON.parse(localStorage.getItem(K)||'null'); if(s && /^#[0-9a-f]{6}$/i.test(s.color||'')) return Object.assign({},DEF,s); }catch(e){ console.warn('load', e); } return Object.assign({},DEF); }
+  function save(){ try{ localStorage.setItem(K,JSON.stringify(T)); }catch(e){ console.warn('save', e); } }
   function h2r(h){ return [1,3,5].map(function(i){ return parseInt(h.substr(i,2),16); }); }
   function r2h(r){ return '#'+r.map(function(v){ v=Math.max(0,Math.min(255,Math.round(v))); return (v<16?'0':'')+v.toString(16); }).join(''); }
   function mix(a,b,t){ var x=h2r(a),y=h2r(b); return r2h([0,1,2].map(function(i){ return x[i]*(1-t)+y[i]*t; })); }
@@ -1073,9 +1073,9 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
       gv.forEach(function(k){ st.removeProperty(k); });
     }
     var m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content', c);
-    try{ if(window.Chart){ Chart.defaults.color = d?'#B8C7CC':'#666'; Chart.defaults.borderColor = d?'rgba(255,255,255,.10)':'rgba(0,0,0,.1)'; } }catch(e){}
+    try{ if(window.Chart){ Chart.defaults.color = d?'#B8C7CC':'#666'; Chart.defaults.borderColor = d?'rgba(255,255,255,.10)':'rgba(0,0,0,.1)'; } }catch(e){ console.warn('apply', e); }
   }
-  function change(patch){ Object.assign(T,patch); save(); apply(); render(); try{ if(typeof renderView==='function') renderView(); }catch(e){} }
+  function change(patch){ Object.assign(T,patch); save(); apply(); render(); try{ if(typeof renderView==='function') renderView(); }catch(e){ console.warn('change', e); } }
   var SW=[['#0F7A6B','أخضر (الحالي)'],['#3B97D3','بيبي بلو'],['#7B5EA7','بنفسجي'],['#D9822B','برتقالي'],['#D6457A','وردي'],['#3D5A80','كحلي'],['#2F9E6F','أخضر فاتح'],['#C0392B','أحمر']];
   function render(){
     var el=document.getElementById('themeBody'); if(!el) return;
@@ -1101,7 +1101,7 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
     document.body.appendChild(o); render();
   };
   apply();
-  try{ mq=window.matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change',function(){ if(T.mode==='auto') apply(); }); }catch(e){}
+  try{ mq=window.matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change',function(){ if(T.mode==='auto') apply(); }); }catch(e){ console.warn('closePanel', e); }
   window.addEventListener('beforeprint',function(){ var r=document.documentElement; r.setAttribute('data-mode','light'); r.setAttribute('data-look','classic'); });
   window.addEventListener('afterprint',apply);
 })();
@@ -1274,7 +1274,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '3.94';
+const APP_VERSION = '3.95';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -1381,7 +1381,6 @@ let PLANNED_VISITS = [];
 let INVENTORY = [];
 let SUGGESTED_ORDERS = [];
 let COMPLAINTS = [];
-let ORDER_TEMPLATES = [];
 let suggOrderState = {customer:null, items:[], note:''};
 let suggOrdersUnread = 0;
 let COMPANY = {};          // appConfig/company (بيانات الشركة)
@@ -1779,10 +1778,10 @@ function describeFirebaseError(e){
 function doLogout(){
   auth.signOut().catch(()=>{});
   stopPresenceHeartbeat();
-  unsubs.forEach(u=>{ try{u();}catch(e){} });
+  unsubs.forEach(u=>{ try{u();}catch(e){ console.warn('doLogout', e); } });
   unsubs=[];
-  try{ firebase.app('fleet').auth().signOut(); }catch(e){}
-  try{ firebase.app('sales').auth().signOut(); }catch(e){}
+  try{ firebase.app('fleet').auth().signOut(); }catch(e){ console.warn('doLogout', e); }
+  try{ firebase.app('sales').auth().signOut(); }catch(e){ console.warn('doLogout', e); }
   CURRENT_USER=null;
   document.getElementById('app').classList.remove('show');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -1834,7 +1833,7 @@ async function afterLogin(){
   currentView = CURRENT_USER.role==='rep' ? 'addvisit' : 'dashboard';
   { const allowed = navItemsFor(CURRENT_USER).map(x=>x.id); if(!allowed.includes(currentView)) currentView = allowed[0] || 'dashboard';
     // اختصارات الشاشة الرئيسية (ضغطة طويلة على الأيقونة): ?view=addvisit مثلاً - بتتحقق من صلاحية المستخدم الأول
-    try{ const qv = new URLSearchParams(location.search).get('view'); if(qv && allowed.includes(qv)) currentView = qv; }catch(e){} }
+    try{ const qv = new URLSearchParams(location.search).get('view'); if(qv && allowed.includes(qv)) currentView = qv; }catch(e){ console.warn('afterLogin', e); } }
   pwaAfterLogin();
   document.getElementById('mobileMenuIcon').classList.remove('hidden');
   document.getElementById('alertsWrap').style.display='block';
@@ -1937,7 +1936,7 @@ function checkVisitForAlert(v){
   toast(msg,'warn');
   renderAlertBadge();
   if(window.Notification && Notification.permission==='granted'){
-    try{ new Notification('تنبيه - '+APP_NAME, {body:msg}); }catch(e){}
+    try{ new Notification('تنبيه - '+APP_NAME, {body:msg}); }catch(e){ console.warn('checkVisitForAlert', e); }
   }
 }
 function checkFollowupForAlert(f){
@@ -1952,7 +1951,7 @@ function checkFollowupForAlert(f){
   toast(msg,'warn');
   renderAlertBadge();
   if(window.Notification && Notification.permission==='granted'){
-    try{ new Notification('تنبيه - '+APP_NAME, {body:msg}); }catch(e){}
+    try{ new Notification('تنبيه - '+APP_NAME, {body:msg}); }catch(e){ console.warn('checkFollowupForAlert', e); }
   }
 }
 function checkSuggestedOrderForAlert(o){
@@ -1963,7 +1962,7 @@ function checkSuggestedOrderForAlert(o){
   toast(msg,'warn');
   renderAlertBadge();
   if(window.Notification && Notification.permission==='granted'){
-    try{ new Notification('طلبية مقترحة جديدة - '+APP_NAME, {body:msg}); }catch(e){}
+    try{ new Notification('طلبية مقترحة جديدة - '+APP_NAME, {body:msg}); }catch(e){ console.warn('checkSuggestedOrderForAlert', e); }
   }
 }
 function renderAlertBadge(){
@@ -2125,7 +2124,6 @@ lazyListen('salesAnalytics', ()=>db.collection('salesAnalytics'), snap=>{ SALES_
 lazyListen('plannedVisits', ()=>(CURRENT_USER && CURRENT_USER.role==='rep' && CURRENT_USER.repId) ? db.collection('plannedVisits').where('repId','==',CURRENT_USER.repId) : db.collection('plannedVisits'), snap=>{ PLANNED_VISITS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('plannedVisits'); });
 lazyListen('inventory', ()=>db.collection('inventory'), snap=>{ INVENTORY = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('inventory'); });
 lazyListen('bonusOffers', ()=>db.collection('bonusOffers'), snap=>{ BONUS_OFFERS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('bonusOffers'); });
-lazyListen('orderTemplates', ()=>db.collection('orderTemplates'), snap=>{ ORDER_TEMPLATES = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('orderTemplates'); });
 lazyListen('users', ()=>db.collection('users'), snap=>{
   USERS = snap.docs.map(d=>({id:d.id, ...d.data()}));
   // تحديثات "آخر ظهور" بتيجي باستمرار من كل المستخدمين - منعيد الرسم غير في صفحة المستخدمين نفسها
@@ -2253,7 +2251,7 @@ function visitsDefaultFrom(){
 let visitsFallback = false;
 function attachVisitsListener(){
   if(!visitsFromISO) visitsFromISO = visitsDefaultFrom();
-  if(visitsUnsub){ try{ visitsUnsub(); }catch(e){} }
+  if(visitsUnsub){ try{ visitsUnsub(); }catch(e){ console.warn('attachVisitsListener', e); } }
   visitsFirstLoad = true;
   const isRep = CURRENT_USER.role==='rep';
   let vq = db.collection('visits'); if(isRep) vq = vq.where('repId','==',CURRENT_USER.repId);   // مطلوب لقواعد الأمان
@@ -2297,10 +2295,10 @@ function visitsGuard(){
     if(!need.length) return;
     const oldest = need.reduce((x,y)=>y<x?y:x);
     ensureVisitsFrom(oldest);
-  }catch(e){}
+  }catch(e){ console.warn('visitsGuard', e); }
 }
 function attachListeners(){
-  unsubs.forEach(u=>{ try{u();}catch(e){} });
+  unsubs.forEach(u=>{ try{u();}catch(e){ console.warn('attachListeners', e); } });
   unsubs=[];
   attachedData.clear();
 
@@ -2498,7 +2496,7 @@ function renderView(){
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = viewInventory();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
-    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){} }
+    { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){ console.warn('renderView', e); } }
 
     if(currentView==='dashboard') [drawDashboardCharts,drawReportCharts,drawClaimsChart,drawSalesReportCharts,drawCoverageChart].forEach(f=>setTimeout(f,30));
     if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && MERGE_STATE.citysales!=='customersales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
@@ -2517,7 +2515,7 @@ function renderView(){
       if(el){
         el.value = savedField.value;
         el.focus();
-        try{ el.setSelectionRange(savedField.start, savedField.end); }catch(e){}
+        try{ el.setSelectionRange(savedField.start, savedField.end); }catch(e){ console.warn('renderView', e); }
       }
     }
     if(sy>0){ const de = document.documentElement, pb = de.style.scrollBehavior; de.style.scrollBehavior = 'auto'; window.scrollTo(0, sy); de.style.scrollBehavior = pb; }   // لحظي (من غير تزحلق)
@@ -2663,7 +2661,7 @@ function _hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCo
 function _rng(seed){ let a=seed; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function _shuffle(arr,r){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function _lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
-function _lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function _lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ console.warn('_lsSet', e); } }
 function _nk(s){ return String(s||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه'); }
 const _jq = v=>escapeHTML(JSON.stringify(v));
 
@@ -2864,7 +2862,7 @@ function repTipHTML(){
   try{
     const I = crmIntel(), top = I.list.filter(x=>!x.visitedToday && x.score>0).sort((a,b)=>b.score-a.score)[0];
     if(top) dataTip = `<div>🎯 النهارده: فكّر تزور <a href="#" style="font-weight:700;" onclick="openCustomer360(${_jq(top.c.code)});return false;">${escapeHTML(top.c.name||top.c.code)}</a>${top.reasons && top.reasons.length ? ' - '+escapeHTML(top.reasons.slice(0,2).join(' · ')) : ''}</div>`;
-  }catch(e){}
+  }catch(e){ console.warn('repTipHTML', e); }
   const idx = (_hashStr(todayISO()+'|'+(CURRENT_USER.username||'')) + repTipShift) % REP_TIPS.length;
   return `<div class="repTip">${dataTip}<div>💡 ${escapeHTML(REP_TIPS[idx])}</div><button class="btn btn-ghost btn-sm" onclick="repTipShift++;renderView()">نصيحة تانية ↻</button></div>`;
 }
@@ -2877,8 +2875,8 @@ const RR_TYPES = [['exception','🏷️ خصم / استثناء'],['order','🧾
 const RR_STATUS = {pending:['⏳','في الانتظار'], approved:['✅','موافق'], rejected:['❌','مرفوض'], call:['📞','كلمني'], wait:['🕐','استنى شوية']};
 const rrTypeLabel = k=>(RR_TYPES.find(t=>t[0]===k)||['',k||''])[1];
 let rrDraft = {type:'exception', customer:null, text:''}, rrTab = 'new';
-function rrTime(ts){ try{ const d = ts && ts.toDate ? ts.toDate() : null; return d ? d.toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'دلوقتي'; }catch(e){ return ''; } }
-function rrAgeHours(ts){ try{ return ts && ts.toDate ? (Date.now()-ts.toDate().getTime())/3600000 : 0; }catch(e){ return 0; } }
+function rrTime(ts){ try{ const d = ts && ts.toDate ? ts.toDate() : null; return d ? d.toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'دلوقتي'; }catch(e){ console.warn('rrTime', e); return '—'; } }
+function rrAgeHours(ts){ try{ return ts && ts.toDate ? (Date.now()-ts.toDate().getTime())/3600000 : 0; }catch(e){ console.warn('rrAgeHours', e); return null; } }
 function rrPendingCount(){ return REP_REQUESTS.filter(r=>r.status==='pending').length; }
 function rrMine(){ return REP_REQUESTS.filter(r=>r.createdBy===CURRENT_USER.username).sort((a,b)=>((b.createdAt&&b.createdAt.seconds)||9e12)-((a.createdAt&&a.createdAt.seconds)||9e12)); }
 
@@ -3239,7 +3237,7 @@ function viewAgreementsReport(){
       <select onchange="agrSet('status',this.value)"><option value="active" ${agrRep.status==='active'?'selected':''}>العقود السارية</option><option value="ended" ${agrRep.status==='ended'?'selected':''}>المنتهية</option><option value="" ${agrRep.status===''?'selected':''}>الكل</option></select>
       <select onchange="agrSet('res',this.value)"><option value="">كل النتائج</option><option value="ok" ${agrRep.res==='ok'?'selected':''}>محقق</option><option value="bad" ${agrRep.res==='bad'?'selected':''}>لم يحقق</option><option value="none" ${agrRep.res==='none'?'selected':''}>لسه</option></select>
       <select onchange="agrSet('sort',this.value)">${[['pct','ترتيب: % تحقيق'],['total','المطالبة'],['gap','الأكتر نقصاً'],['months','شهور محققة'],['name','الاسم'],['city','المدينة/المنطقة']].map(x=>`<option value="${x[0]}" ${agrRep.sort===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select>
-      <input placeholder="🔍 اسم أو كود" value="${escapeHTML(agrRep.q)}" oninput="agrRep.q=this.value;dbnc('agrRepQ',()=>{const p=this.selectionStart;renderView();const i=document.querySelector('.filterBar input');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(e){}}})"></div></div>
+      <input placeholder="🔍 اسم أو كود" value="${escapeHTML(agrRep.q)}" oninput="agrRep.q=this.value;dbnc('agrRepQ',()=>{const p=this.selectionStart;renderView();const i=document.querySelector('.filterBar input');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(e){ console.warn('sel', e); }}})"></div></div>
     <div id="agrRepBody"><div class="qrStats">${qrStat('عقود',rows.length)}${qrStat('🟢 محقق',ok)}${qrStat('🔴 لم يحقق',bad)}${qrStat('⏳ لسه',none)}${qrStat('إجمالي المطالبة',fmtMoney(tot))}${qrStat('خصم مستحق (مسدد)',fmtMoney(due))}</div>
     <div class="grid grid-2" style="margin:10px 0;"><div class="card"><h3 style="font-size:14px;margin:0 0 6px;">نتيجة الشهر</h3><div style="height:230px;"><canvas id="agC1"></canvas></div></div>
       <div class="card"><h3 style="font-size:14px;margin:0 0 6px;">أعلى/أقل 10 عقود (% من الهدف)</h3><div style="height:230px;"><canvas id="agC2"></canvas></div></div></div>
@@ -3247,7 +3245,7 @@ function viewAgreementsReport(){
     <div class="card"><div class="tableWrap"><table><thead><tr><th>الصيدلي / الأكواد</th><th>المدينة / المنطقة</th><th>الهدف</th><th>المطالبة</th><th>% تحقيق</th><th>الحالة</th><th>شهور محققة</th></tr></thead><tbody>${tr||'<tr><td colspan="7" class="smallMuted">مفيش نتائج بالفلاتر دي</td></tr>'}</tbody></table></div></div></div>`;
 }
 function agrDrawCharts(){
-  agrCharts.forEach(c=>{ try{ c.destroy(); }catch(e){} }); agrCharts = [];
+  agrCharts.forEach(c=>{ try{ c.destroy(); }catch(e){ console.warn('agrDrawCharts', e); } }); agrCharts = [];
   if(!window.Chart || !document.getElementById('agC1')) return;
   const {rows} = agrReportRows(); const G='#2e8b6f', R='#d2563f', Y='#c9a24a';
   const ok = rows.filter(r=>r.state==='ok').length, bad = rows.filter(r=>r.state==='bad').length, none = rows.filter(r=>r.state==='none').length;
@@ -3307,14 +3305,13 @@ function agrReportPrint(){
    📈 استخدام الصفحات: كل مستخدم بيسجّل كام مرة فتح كل صفحة (مستند واحد لكل يوم/مستخدم، بيتبعت كل دقيقة تقريباً)
    علشان الأدمن يشوف اللي مش بيستخدمه حد ويقرر يدمجه أو يخفيه
    ========================================================================== */
-let USAGE = [], usageDays = 14;
 const _uBuf = {}; let _uLast = '', _uTimer = null;
 function usageTrack(){ return; /* v3.94: شاشة الاستخدام اتشالت فمفيش داعي نكتب في Firestore */
   try{
     if(!CURRENT_USER || !currentView || currentView===_uLast) return;
     _uLast = currentView; _uBuf[currentView] = (_uBuf[currentView]||0) + 1;
     if(!_uTimer) _uTimer = setTimeout(usageFlush, 60000);
-  }catch(e){}
+  }catch(e){ console.warn('usageTrack', e); }
 }
 async function usageFlush(){
   _uTimer = null;
@@ -3326,22 +3323,13 @@ async function usageFlush(){
   catch(e){ Object.keys(snap).forEach(k=>_uBuf[k]=(_uBuf[k]||0)+snap[k]); }
 }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') usageFlush(); });
-function usageRows(){
-  const from = localISO(new Date(Date.now()-(usageDays-1)*86400000)), docs = USAGE.filter(d=>d.date>=from);
-  const pages = ALL_PAGES.map(p=>({id:p.id, label:p.label, ic:p.ic, views:0, users:new Set(), days:new Set()}));
-  const by = Object.fromEntries(pages.map(p=>[p.id,p]));
-  docs.forEach(d=>Object.entries(d.counts||{}).forEach(([k,n])=>{ const p = by[k]; if(p){ p.views += Number(n)||0; p.users.add(d.username); p.days.add(d.date); } }));
-  return {pages, docs, from};
-}
-
-
 var repMoreOpen = false;
 function toggleRepMore(){ repMoreOpen = !repMoreOpen; renderView(); }
 function repTodayCardHTML(visitsToday){
   let tasks = [];
-  try{ const t = todayISO(); tasks = tasksOn(t).filter(x=>!taskDone(x,t)); }catch(e){}
+  try{ const t = todayISO(); tasks = tasksOn(t).filter(x=>!taskDone(x,t)); }catch(e){ console.warn('repTodayCardHTML', e); }
   let top = [];
-  try{ top = crmIntel().list.filter(x=>!x.visitedToday && x.score>0).sort((p,q)=>q.score-p.score).slice(0,3); }catch(e){}
+  try{ top = crmIntel().list.filter(x=>!x.visitedToday && x.score>0).sort((p,q)=>q.score-p.score).slice(0,3); }catch(e){ console.warn('repTodayCardHTML', e); }
   const pend = rrMine().filter(r=>r.status==='pending').length;
   return `<div class="card repToday">
     <div class="rtMotiv">${repMotivationLine(visitsToday)}</div>
@@ -3422,7 +3410,7 @@ function ceoHomeHTML(ctx){
   const month = todayISO().slice(0,7), M = ceoMonthlySales(6), cur = M.find(x=>x.m===month) || M[M.length-1] || null; // v3.92: null = مفيش بيانات
   const salesPct = (cur && cur.tgt) ? Math.round(cur.net/cur.tgt*100) : null;
   const days14 = lastNDays(14), vPerDay = days14.map(d=>ctx.list.filter(v=>v.date===d).length);
-  const C = ceoClaimsData(); let I = null; try{ I = INVENTORY.length ? invInsights() : null; }catch(e){}
+  const C = ceoClaimsData(); let I = null; try{ I = INVENTORY.length ? invInsights() : null; }catch(e){ console.warn('ceoHomeHTML', e); }
   const pend = typeof rrPendingCount==='function' ? rrPendingCount() : 0, al = (()=>{ try{ return collectAlerts().length; }catch(e){ console.error('collectAlerts failed', e); return null; } })();
   const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1)+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
   const K = (col,ic,l,v,sub,sp,go)=>`<div class="ceoKc" style="--kc:${col}" onclick="${go}"><span>${ic} ${l}</span><b>${v}</b><small>${sub||'&nbsp;'}</small>${sp||''}</div>`;
@@ -3536,8 +3524,8 @@ function shareRepsTodayWhatsApp(){
 function repCalmHTML(ctx){
   const allowed = new Set(navItemsFor(CURRENT_USER).map(i=>i.id)), today = todayISO();
   const me = REPS.find(x=>x.id===CURRENT_USER.repId) || {}, tgt = Number(me.monthlyVisitTarget)||0;
-  let tasks = []; try{ tasks = tasksOn(today).filter(x=>!taskDone(x,today)); }catch(e){}
-  let top = []; try{ top = crmIntel().list.filter(x=>!x.visitedToday && x.score>0).sort((p,q)=>q.score-p.score).slice(0,3); }catch(e){}
+  let tasks = []; try{ tasks = tasksOn(today).filter(x=>!taskDone(x,today)); }catch(e){ console.warn('repCalmHTML', e); }
+  let top = []; try{ top = crmIntel().list.filter(x=>!x.visitedToday && x.score>0).sort((p,q)=>q.score-p.score).slice(0,3); }catch(e){ console.warn('repCalmHTML', e); }
   const pend = rrMine().filter(x=>x.status==='pending').length;
   const rated = ctx.list.filter(v=>v.rating).map(v=>v.rating), avg = rated.length ? (rated.reduce((a,b)=>a+b,0)/rated.length).toFixed(1) : '-';
   const kpi = (ic,l,v,sub)=>`<div class="hkCard"><span>${ic} ${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
@@ -3551,11 +3539,11 @@ function repCalmHTML(ctx){
   let daysLeft = 0; for(let d=now.getDate(); d<=lastDay; d++){ if(new Date(now.getFullYear(), now.getMonth(), d).getDay()!==5) daysLeft++; }
   const goal = dailyGoalNow(), remain = tgt ? Math.max(0, tgt - ctx.visitsMonth) : 0, perDay = tgt && daysLeft ? Math.ceil(remain/daysLeft) : 0;
   const verdict = !tgt ? 'مفيش هدف شهري متسجل ليك.' : remain===0 ? '🏆 كسرت هدف الشهر!' : perDay<=goal ? `✅ ماشي كويس: محتاج ${perDay} زيارة في اليوم بس (${daysLeft} يوم شغل فاضل)` : `⚠️ محتاج ${perDay} زيارة في اليوم لحد آخر الشهر (${daysLeft} يوم شغل فاضل)، وهدفك اليومي ${goal}`;
-  const claimN = (()=>{ try{ return crmIntel().list.filter(x=>x.claim>0).length; }catch(e){ return 0; } })();
-  let slow = []; try{ const I = invInsights(); slow = I.slow.slice().sort((p,q)=>(bonusTiersFor(q.itemName,q.company).length-bonusTiersFor(p.itemName,p.company).length)||(invValue(q)-invValue(p))); }catch(e){}
+  const claimN = (()=>{ try{ return crmIntel().list.filter(x=>x.claim>0).length; }catch(e){ console.warn('rep home claimN', e); return null; } })();   // v3.95: null = مش متاح
+  let slow = []; try{ const I = invInsights(); slow = I.slow.slice().sort((p,q)=>(bonusTiersFor(q.itemName,q.company).length-bonusTiersFor(p.itemName,p.company).length)||(invValue(q)-invValue(p))); }catch(e){ console.warn('claimN', e); }
   const needs = [
     tasks.length ? ['📌',`${tasks.length} مهمة مفتوحة النهارده`,"goTo('calendar')"] : null,
-    claimN ? ['💵',`${claimN} عميل عليهم مطالبات - فرصة تحصيل`,"goTo('claims')"] : null,
+    claimN==null ? ['💵','المطالبات: مش متاح دلوقتي',"goTo('claims')"] : claimN ? ['💵',`${claimN} عميل عليهم مطالبات - فرصة تحصيل`,"goTo('claims')"] : null,
     pend ? ['📨',`${pend} طلب لسه مستني رد الإدارة`,"openRepRequests()"] : null
   ].filter(Boolean);
   return hero+`<div class="hkMotiv" style="display:none">${repMotivationLine(ctx.visitsToday)}</div>
@@ -3871,7 +3859,7 @@ function openAssistant(prefill){
 }
 function closeAssistant(){
   AS.open = false;
-  try{ if(AS.recog) AS.recog.stop(); }catch(e){}
+  try{ if(AS.recog) AS.recog.stop(); }catch(e){ console.warn('closeAssistant', e); }
   document.getElementById('asOverlay')?.remove();
 }
 let _asT; function asOnInput(v){ AS.q = v; AS.expanded = ''; clearTimeout(_asT); _asT = setTimeout(asRender, 140); }
@@ -4785,11 +4773,11 @@ function inventoryFilteredList(){
   return list.slice().sort(by);
 }
 function invLoadView(){
-  let s = {}; try{ s = JSON.parse(localStorage.getItem('crmInvView')||'{}'); }catch(e){}
+  let s = {}; try{ s = JSON.parse(localStorage.getItem('crmInvView')||'{}'); }catch(e){ console.warn('invLoadView', e); }
   const w = window.innerWidth;   // الافتراضي حسب حجم الشاشة، وبعدها اختيار المستخدم هو اللي بيتحفظ
   return {sort:'name', lowOnly:false, hot:false, slow:false, mode:s.mode || (w<420 ? 'list' : w<900 ? 'cards' : 'table'), size:s.size || 'm', comfort:!!s.comfort};
 }
-function invSaveView(){ try{ localStorage.setItem('crmInvView', JSON.stringify({mode:invView.mode, size:invView.size, comfort:invView.comfort})); }catch(e){} }
+function invSaveView(){ try{ localStorage.setItem('crmInvView', JSON.stringify({mode:invView.mode, size:invView.size, comfort:invView.comfort})); }catch(e){ console.warn('invSaveView', e); } }
 let invView = invLoadView();
 function invStockStats(){
   const q = INVENTORY.map(i=>Number(i.quantity)||0).filter(n=>n>0).sort((a,b)=>a-b);
@@ -4819,8 +4807,8 @@ function invDateTxt(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{
 function invDateCell(i,f){ const est = f==='sale' ? invEstSell(i) : invEstBuy(i), iso = f==='sale' ? invLastSell(i) : invLastBuy(i);
   return est ? `<span class="smallMuted" title="مفيش تاريخ مسجل في الملف">${f==='sale'?'متباعش':'-'}</span>` : `<span>${invDateTxt(iso)}</span>`; }
 let invTab = 'list', invAn = {hideEst:false, company:'', pay:'', by:'company'};
-function invSlowDays(){ let n = 60; try{ n = Number(localStorage.getItem('crmSlowDays'))||60; }catch(e){} return n; }
-function setInvSlowDays(n){ try{ localStorage.setItem('crmSlowDays', String(n)); }catch(e){} renderView(); }
+function invSlowDays(){ let n = 60; try{ n = Number(localStorage.getItem('crmSlowDays'))||60; }catch(e){ console.warn('invSlowDays', e); } return n; }
+function setInvSlowDays(n){ try{ localStorage.setItem('crmSlowDays', String(n)); }catch(e){ console.warn('setInvSlowDays', e); } renderView(); }
 const isSlowItem = (i, n)=>(Number(i.quantity)||0)>0 && invDaysSince(invLastSell(i)) >= (n||invSlowDays());
 // القيمة بسعر الشراء: الإجمالي من الشيت، وإلا الكمية × متوسط الشراء، وإلا تقدير من سعر الجمهور بعد خصم الصيدلي
 const invValue = i=>{ const q = Number(i.quantity)||0; if(Number(i.value)>0) return Number(i.value); if(Number(i.avgCost)>0) return q*Number(i.avgCost); return q*(Number(i.publicPrice)||0)*(1-(Number(i.pharmacyDiscount)||0)/100); };
@@ -4878,7 +4866,7 @@ function viewInventoryAnalysis(){
       ${(()=>{ const P = [...new Set(INVENTORY.map(i=>i.paymentStatus).filter(Boolean))]; return P.length ? `<select onchange="invAn.pay=this.value; renderView();"><option value="">كل حالات الدفع</option>${P.map(p=>`<option value="${escapeHTML(p)}" ${invAn.pay===p?'selected':''}>${escapeHTML(p)}</option>`).join('')}</select>` : ''; })()}
       <select onchange="invAn.company=this.value; renderView();"><option value="">كل الشركات</option>${companies.map(c=>`<option value="${escapeHTML(c)}" ${invAn.company===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" ${invAn.hideEst?'checked':''} onchange="invAn.hideEst=this.checked; renderView();"> استبعد الأصناف اللي ملهاش تاريخ بيع حقيقي</label></div>
-      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (بسعر الشراء)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
+      <div class="invKpis">${k(I.all.length.toLocaleString('en-US'),'صنف متاح')}${k(fm(I.totalQty),'إجمالي الكمية')}${k(fm(I.totalVal),'قيمة المخزون (بسعر الشراء)')}${k(I.hot.length,'⚡ بونص وقرب يخلص','k-bonus')}${k(I.slow.length,'🐢 بطيء (بدون بيع '+I.n+' يوم+)','k-low')}${k(fm(I.slowVal),'قيمة البطيء','k-low')}</div>
       ${I.est ? `<div class="smallMuted" style="margin-top:8px;">${I.est} صنف متباعوش (مفيش تاريخ بيع في الملف)، وبيتحسبوا ضمن الأصناف الراكدة. لو عاوز تستبعدهم من الحساب فعّل خيار الاستبعاد.</div>` : ''}</div>
     ${invGroupCardHTML()}
     <div class="card" style="margin-bottom:12px;"><h3 class="hkH">⚡ أصناف عليها بونص وقربت تخلص</h3>${tbl(['الصنف','الشركة','المتاح','البونص','آخر بيع'], hotRows)}</div>
@@ -4999,7 +4987,7 @@ function stockHotTick(){
   if(!INVENTORY.length) return;
   const st = invStockStats(), hot = INVENTORY.filter(i=>isHotItem(i,st)).sort((a,b)=>(Number(a.quantity)||0)-(Number(b.quantity)||0));
   const SK = 'crmHot:'+CURRENT_USER.username, ik = i=>(i.company||'')+'|'+(i.itemName||''); let seen = [];
-  try{ seen = JSON.parse(localStorage.getItem(SK)||'[]'); localStorage.setItem(SK, JSON.stringify(hot.map(ik))); }catch(e){}
+  try{ seen = JSON.parse(localStorage.getItem(SK)||'[]'); localStorage.setItem(SK, JSON.stringify(hot.map(ik))); }catch(e){ console.warn('stockHotTick', e); }
   if(!hot.length) return;
   const line = arr=>arr.slice(0,3).map(i=>`${i.itemName} (${Number(i.quantity)||0} متاح)`).join('، '), fresh = hot.filter(i=>!seen.includes(ik(i))), h = new Date().getHours();
   if(fresh.length){ alertMark('hot-daily'); pushAlert({ic:'⚡', title:`الحق! ${fresh.length} صنف عليه بونص ومخزونه قرب يخلص`, body:line(fresh)+' - اللي يلحقهم الأول يكسب! 🏃‍♂️', go:'openInventoryHot()', sound:true}); }
@@ -5010,7 +4998,7 @@ function invKpisHTML(bonusCount){
   const st = invStockStats(), qs = INVENTORY.map(i=>Number(i.quantity)||0);
   const total = qs.reduce((a,b)=>a+b,0), out = qs.filter(q=>q<=0).length, low = qs.filter(q=>q>0 && q<=st.lowAt).length, hotN = INVENTORY.filter(i=>isHotItem(i,st)).length;
   const k = (cls,v,l)=>`<div class="${cls}"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="invKpis">${k('',INVENTORY.length.toLocaleString('en-US'),'صنف')}${k('',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('k-bonus',bonusCount,'🎁 عليه بونص')}${k('k-low',low,'⚠️ مخزون منخفض')}${k('k-out',out,'⛔ نفد')}${hotN?`<div class="k-hot" onclick="setInvHot(true)" style="cursor:pointer;"><b>${hotN}</b><span>⚡ الحق دول!</span></div>`:''}</div>`;
+  return `<div class="invKpis">${k('',INVENTORY.length.toLocaleString('en-US'),'صنف')}${k('',total.toLocaleString('en-US'),'إجمالي الكمية')}${k('k-bonus',bonusCount,'🎁 عليه بونص')}${k('k-low',low,'⚠️ مخزون منخفض (كمية ≤ '+st.lowAt+')')}${k('k-out',out,'⛔ نفد')}${hotN?`<div class="k-hot" onclick="setInvHot(true)" style="cursor:pointer;"><b>${hotN}</b><span>⚡ الحق دول! (بونص + قرب يخلص)</span></div>`:''}</div>`;
 }
 function updateInventoryResults(){
   const list = inventoryFilteredList();
@@ -5178,12 +5166,12 @@ function notifyPortalOrder(o){
         navigator.serviceWorker.getRegistration().then(r=>{ if(r) r.showNotification('طلبية جديدة من البوابة', opts); else new Notification('طلبية جديدة من البوابة', opts); }).catch(()=>{});
       }else{ new Notification('طلبية جديدة من البوابة', opts); }
     }
-  }catch(e){}
+  }catch(e){ console.warn('notifyPortalOrder', e); }
   try{ // نغمة قصيرة
     const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
     const ac = new AC(), os = ac.createOscillator(), g = ac.createGain();
     os.frequency.value = 880; g.gain.value = 0.08; os.connect(g); g.connect(ac.destination); os.start(); os.stop(ac.currentTime+0.18);
-  }catch(e){}
+  }catch(e){ console.warn('notifyPortalOrder', e); }
 }
 function requestPortalNotif(){
   if(!('Notification' in window)){ toast('المتصفح ده مش بيدعم إشعارات الجهاز','warn'); return; }
@@ -5410,60 +5398,6 @@ function companyCardHTML(){
 
 
 
-let newTemplateState = {name:'', items:[]};
-function onTemplateItemSearch(q){
-  const box = document.getElementById('tplItemResultsBox');
-  q = (q||'').trim();
-  if(!q){ box.innerHTML=''; return; }
-  const ql = q.toLowerCase();
-  const results = INVENTORY.filter(i=>(i.itemName||'').toLowerCase().includes(ql) || (i.company||'').toLowerCase().includes(ql)).slice(0,20);
-  box.innerHTML = results.length ? `<div class="custResults">${results.map(i=>`
-    <div class="row" onclick="addItemToTemplate(${escapeHTML(JSON.stringify(i.itemName))}, ${escapeHTML(JSON.stringify(i.company))})">
-      <div class="nm">${escapeHTML(i.itemName)}</div>
-      <div class="meta">${escapeHTML(i.company||'')}</div>
-    </div>`).join('')}</div>` : `<div class="custResults"><div class="empty">لا توجد نتائج مطابقة</div></div>`;
-}
-function addItemToTemplate(itemName, company){
-  if(newTemplateState.items.some(it=>it.itemName===itemName && it.company===company)){ toast('الصنف مضاف بالفعل','warn'); return; }
-  newTemplateState.items.push({itemName, company, qty:1});
-  const input = document.getElementById('tplItemSearchInput'); if(input) input.value='';
-  const box = document.getElementById('tplItemResultsBox'); if(box) box.innerHTML='';
-  renderView();
-}
-function updateTemplateItemQty(idx, qty){ if(newTemplateState.items[idx]) newTemplateState.items[idx].qty = Math.max(1, Number(qty)||1); }
-function removeTemplateItem(idx){ newTemplateState.items.splice(idx,1); renderView(); }
-async function saveOrderTemplate(){
-  const name = (document.getElementById('tplName')?.value || newTemplateState.name || '').trim();
-  if(!name){ toast('اكتب اسم للنموذج','warn'); return; }
-  if(!newTemplateState.items.length){ toast('أضف صنف واحد على الأقل','warn'); return; }
-  try{
-    const p = db.collection('orderTemplates').add({
-      name, items: newTemplateState.items,
-      createdBy: CURRENT_USER.username, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    trackWrite(p);
-    toast('تم حفظ النموذج ✔','ok');
-    newTemplateState = {name:'', items:[]};
-    renderView();
-  }catch(e){ console.error(e); toast('فشل الحفظ','err'); }
-}
-async function deleteOrderTemplate(id){
-  if(!confirm('حذف هذا النموذج نهائياً؟')) return;
-  try{ await db.collection('orderTemplates').doc(id).delete(); toast('تم الحذف','ok'); }
-  catch(e){ console.error(e); toast('فشل الحذف','err'); }
-}
-function applyOrderTemplate(templateId){
-  if(!templateId) return;
-  const t = ORDER_TEMPLATES.find(x=>x.id===templateId);
-  if(!t) return;
-  (t.items||[]).forEach(it=>{
-    if(!suggOrderState.items.some(ex=>ex.itemName===it.itemName && ex.company===it.company)){
-      suggOrderState.items.push({itemName:it.itemName, company:it.company, qty:it.qty||1});
-    }
-  });
-  toast(`تم إضافة أصناف نموذج "${t.name}"`,'ok');
-  renderView();
-}
 function downloadJSONBackup(name, data){
   const blob = new Blob([JSON.stringify(data,null,1)], {type:'application/json'});
   const a = document.createElement('a');
@@ -7271,7 +7205,7 @@ async function saveUser(id){
       try{
         await db.collection('users').doc(cred.user.uid).set(payload);
       }catch(werr){
-        try{ await cred.user.delete(); }catch(_){}
+        try{ await cred.user.delete(); }catch(_){ console.warn('saveUser', _); }
         throw werr;
       }
     }
@@ -8354,7 +8288,7 @@ function targetBonusCardHTML(){
     const r = repBonusRowsForMonth(month).find(x=>x.repId===CURRENT_USER.repId);
     if(CURRENT_USER.showIncentive===true && r && r.parts.some(p=>p.enabled)) bonusPart = `<div class="goalTop" style="margin-top:10px;"><span>💰 حافزك المتوقع لحد دلوقتي</span><span><b>${fmtMoney(r.bonus)}</b></span></div>
       <div>${r.parts.filter(p=>p.enabled).map(p=>`<span class="iChip">${p.ic} ${escapeHTML(p.label)}: ${escapeHTML(String(p.info||'-'))} → ${fmtMoney(p.amount)}</span>`).join('')}</div>`;
-  }catch(e){}
+  }catch(e){ console.warn('targetBonusCardHTML', e); }
   return (cityPart||bonusPart) ? `<div class="card"><div class="goal" style="margin:0;">${cityPart}${bonusPart}</div></div>` : '';
 }
 
@@ -8705,12 +8639,12 @@ function calendarCardHTML(){
 /* ---------- محرك التنبيهات ---------- */
 const ALERT_KEY = ()=>'crmAlerts:'+((CURRENT_USER&&CURRENT_USER.username)||'');
 function alertStore(){
-  let s = {}; try{ s = JSON.parse(localStorage.getItem(ALERT_KEY())||'{}'); }catch(e){}
+  let s = {}; try{ s = JSON.parse(localStorage.getItem(ALERT_KEY())||'{}'); }catch(e){ console.warn('alertStore', e); }
   const td = todayISO(), mo = td.slice(0,7);
   if(s.d!==td){ const keepM = s.m===mo ? Object.fromEntries(Object.entries(s.k||{}).filter(([k])=>k.startsWith('m:'))) : {}; s = {d:td, m:mo, k:keepM, list:[], sn:{}}; }
   s.k = s.k||{}; s.list = s.list||[]; s.sn = s.sn||{}; return s;
 }
-function alertSave(s){ try{ localStorage.setItem(ALERT_KEY(), JSON.stringify(s)); }catch(e){} }
+function alertSave(s){ try{ localStorage.setItem(ALERT_KEY(), JSON.stringify(s)); }catch(e){ console.warn('alertSave', e); } }
 function alertMark(key){ const s = alertStore(); s.k[key] = 1; alertSave(s); }
 const ALERT_GO_WHITELIST = {
   goTo:()=>window.goTo, openReport:()=>window.openReport, openInventoryHot:()=>window.openInventoryHot, openRepRequests:()=>window.openRepRequests
@@ -8733,12 +8667,12 @@ function beep(){
     const c = beep._c || (beep._c = new C()), o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(.0001,c.currentTime); g.gain.exponentialRampToValueAtTime(.25,c.currentTime+.02); g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.45);
     o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+.5);
-  }catch(e){}
+  }catch(e){ console.warn('beep', e); }
 }
 function deviceNotify(title, body, tag){
   if(!('Notification' in window) || Notification.permission!=='granted' || !document.hidden) return;   // البانر كفاية والتطبيق مفتوح
   const opts = {body, tag, dir:'rtl', lang:'ar', vibrate:[120,60,120]};
-  try{ if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r=>{ if(r) r.showNotification(title, opts); else new Notification(title, opts); }).catch(()=>{}); else new Notification(title, opts); }catch(e){}
+  try{ if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r=>{ if(r) r.showNotification(title, opts); else new Notification(title, opts); }).catch(()=>{}); else new Notification(title, opts); }catch(e){ console.warn('deviceNotify', e); }
 }
 function enableDeviceNotifications(){
   if(!('Notification' in window)){ toast('المتصفح ده مش بيدعم الإشعارات','warn'); return; }
@@ -8760,7 +8694,7 @@ function pushAlert({key, ic='🔔', title, body='', go='', sound=false, actions,
   s.list.push({ic, title, body, go, t:Date.now()}); s.list = s.list.slice(-30); alertSave(s);
   renderAlertBadge(); showAlertBanner(a, actions); deviceNotify(title, body, key||a.id);
   if(confetti) celebrate();
-  if(sound){ beep(); try{ navigator.vibrate && navigator.vibrate([120,60,120]); }catch(e){} }
+  if(sound){ beep(); try{ navigator.vibrate && navigator.vibrate([120,60,120]); }catch(e){ console.warn('pushAlert', e); } }
   return true;
 }
 function initAlertsEngine(){
@@ -8806,7 +8740,7 @@ function celebrate(){
     const box = document.createElement('div'), cols = ['#0f7a6b','#f59e0b','#ef4444','#3b82f6','#a855f7','#22c55e']; box.className = 'confetti';
     for(let i=0;i<44;i++){ const s = document.createElement('i'); s.style.cssText = `left:${Math.random()*100}%;background:${cols[i%cols.length]};animation-delay:${Math.random()*.4}s;animation-duration:${1.6+Math.random()*1.2}s;`; box.appendChild(s); }
     document.body.appendChild(box); setTimeout(()=>box.remove(), 3500);
-  }catch(e){}
+  }catch(e){ console.warn('celebrate', e); }
 }
 function allTasksDoneTick(){
   const today = todayISO(), ts = tasksOn(today); if(ts.length && ts.every(t=>taskDone(t,today))) pushAlert({key:'tasks-all', ic:'🎉', title:'خلصت كل مهام النهارده!', body:V(['إنت منظّم ومحترف بجد 👏','مفيش حاجة وقفت قدامك النهارده 💪','يوم منجز! تستاهل تفخر بنفسك 🌟']), go:"goTo('calendar')", sound:true, confetti:true});
@@ -8842,7 +8776,7 @@ function repSmartTick(){
   if(COMPETITION && me){                                                 // تغيّر الترتيب
     const rows = (COMPETITION.reps||[]).slice().sort((a,b)=>b.visits-a.visits||b.avg-a.avg), idx = rows.findIndex(x=>x.id===me);
     if(idx>=0){
-      const RK = 'crmRank:'+CURRENT_USER.username; let prev = null; try{ const v = (localStorage.getItem(RK)||'').split(':'); if(v[0]===month) prev = Number(v[1]); localStorage.setItem(RK, month+':'+(idx+1)); }catch(e){}
+      const RK = 'crmRank:'+CURRENT_USER.username; let prev = null; try{ const v = (localStorage.getItem(RK)||'').split(':'); if(v[0]===month) prev = Number(v[1]); localStorage.setItem(RK, month+':'+(idx+1)); }catch(e){ console.warn('repSmartTick', e); }
       if(prev && prev!==idx+1){
         if(idx+1<prev) pushAlert({ic:'🚀', title:`طلعت للمركز ${idx+1} في ترتيب الزيارات!`, body:idx===0?'إنت في الصدارة 🥇 حافظ عليها!':'كمّل وهتوصل للأول 💪', go:"openReport('compete')", sound:true, confetti:idx===0});
         else pushAlert({ic:'😮', title:`${rows[idx-1]?rows[idx-1].name:'زميلك'} عدّاك - بس إنت قدها!`, body:rows[idx-1]?`فاضلك ${Math.max(1,rows[idx-1].visits-rows[idx].visits)} زيارة وترجع قدامه 💪`:'', go:"openReport('compete')"});
@@ -9569,7 +9503,7 @@ function mkChart(id,type,data,extraOpts,plugins){
   chartRefs[id] = new Chart(el, {type, data, plugins:plugins||[], options:Object.assign({responsive:true,maintainAspectRatio:false},extraOpts||{})});
 }
 function destroyCharts(ids){
-  ids.forEach(id=>{ if(chartRefs[id]){ try{chartRefs[id].destroy();}catch(e){} delete chartRefs[id]; } });
+  ids.forEach(id=>{ if(chartRefs[id]){ try{chartRefs[id].destroy();}catch(e){ console.warn('destroyCharts', e); } delete chartRefs[id]; } });
 }
 function last14Days(){ return lastNDays(14); }
 function last30Days(){ return lastNDays(30); }
@@ -9677,14 +9611,14 @@ function pwaAfterLogin(){
   try{
     if(IS_STANDALONE || window.innerWidth>860 || !(_installEvt || IS_IOS)) return;
     if(localStorage.getItem('apcInstallHintDismissed')) return;
-    showPwaBar('installBar','📲 ثبّت التطبيق على موبايلك: بيفتح أسرع وبيشتغل بدون نت','تثبيت', installApp, ()=>{ try{ localStorage.setItem('apcInstallHintDismissed','1'); }catch(e){} });
-  }catch(e){}
+    showPwaBar('installBar','📲 ثبّت التطبيق على موبايلك: بيفتح أسرع وبيشتغل بدون نت','تثبيت', installApp, ()=>{ try{ localStorage.setItem('apcInstallHintDismissed','1'); }catch(e){ console.warn('pwaAfterLogin', e); } });
+  }catch(e){ console.warn('pwaAfterLogin', e); }
 }
 async function installApp(){
   if(_installEvt){
     removePwaBar('installBar');
     _installEvt.prompt();
-    try{ await _installEvt.userChoice; }catch(e){}
+    try{ await _installEvt.userChoice; }catch(e){ console.warn('installApp', e); }
     _installEvt = null; refreshInstallUI();
   }else if(IS_IOS){
     removePwaBar('installBar');
@@ -11619,10 +11553,10 @@ function leaderboardRows(){
   return REPS.map(r=>{
     const repVisits = VISITS.filter(v=>v.repId===r.id);
     const monthVisits = repVisits.filter(v=>(v.date||'').startsWith(monthPrefix));
-    const ratings = repVisits.filter(v=>v.rating).map(v=>v.rating);
+    const ratings = monthVisits.filter(v=>v.rating).map(v=>v.rating);   // v3.95: على زيارات الشهر زي باقي الصف
     const avgRating = ratings.length ? (ratings.reduce((a,b)=>a+b,0)/ratings.length) : 0;
-    const successCount = repVisits.filter(v=>ratingGood(v.rating)).length;
-    const conversionRate = repVisits.length ? (successCount/repVisits.length*100) : 0;
+    const successCount = monthVisits.filter(v=>ratingGood(v.rating)).length;
+    const conversionRate = monthVisits.length ? (successCount/monthVisits.length*100) : 0;
     const visitTarget = r.monthlyVisitTarget||0;
     const visitPct = visitTarget>0 ? (monthVisits.length/visitTarget*100) : 0;
     const custTarget = r.monthlyCustomerTarget||0;
@@ -12027,8 +11961,8 @@ function viewCoverageReport(){
    ========================================================================== */
 let T27 = {};
 let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10, t27:0};
-try{ const _t = Number(localStorage.getItem('cityTgt27')); if(_t>0) cityCmpState.t27 = _t; }catch(e){}
-try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){}   // screen: months | summary   // mode: both | sales | cust
+try{ const _t = Number(localStorage.getItem('cityTgt27')); if(_t>0) cityCmpState.t27 = _t; }catch(e){ console.warn('viewCoverageReport', e); }
+try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){ console.warn('viewCoverageReport', e); }   // screen: months | summary   // mode: both | sales | cust
 const MONTH_SHORT = ['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'];
 function fmtK(n){
   n = Number(n)||0; const a = Math.abs(n);
@@ -12049,8 +11983,8 @@ function cityYearData(year){
   return [...map.values()].map(m=>({...m, total:m.sales.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total);
 }
 function setCityCmp(key, val){ cityCmpState[key] = val;
-  if(key==='t27'){ try{ localStorage.setItem('cityTgt27', String(val||0)); }catch(e){} }
-  if(['sPct','sRound','cPct','cRound'].includes(key)){ try{ localStorage.setItem('cityTgtCfg', JSON.stringify({sPct:cityCmpState.sPct,sRound:cityCmpState.sRound,cPct:cityCmpState.cPct,cRound:cityCmpState.cRound})); }catch(e){} } renderView(); setTimeout(drawCityCompareCharts, 40); }
+  if(key==='t27'){ try{ localStorage.setItem('cityTgt27', String(val||0)); }catch(e){ console.warn('setCityCmp', e); } }
+  if(['sPct','sRound','cPct','cRound'].includes(key)){ try{ localStorage.setItem('cityTgtCfg', JSON.stringify({sPct:cityCmpState.sPct,sRound:cityCmpState.sRound,cPct:cityCmpState.cPct,cRound:cityCmpState.cRound})); }catch(e){ console.warn('setCityCmp', e); } } renderView(); setTimeout(drawCityCompareCharts, 40); }
 const MONTH_FULL = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function bestMonthsHTML(year, data){
   const rowsC = visibleCustomerSales().filter(c=>c.year===year).map(c=>{
@@ -12442,7 +12376,7 @@ function viewSAList(kind){
       <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="saListPrint('${kind}')">🖨 طباعة</button><button class="btn btn-outline btn-sm" onclick="saListWhatsApp('${kind}')">📲 واتساب</button></div></div>
     <div class="filterBar" style="margin-bottom:10px;">${sel('city','كل المدن')}${sel('region','كل المناطق')}${sel('pay','كل حالات الدفع')}
       <select onchange="saLFSet('${kind}','sort',this.value)">${sorts.map(x=>`<option value="${x[0]}" ${f.sort===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select>
-      <input placeholder="🔍 اسم أو كود" value="${escapeHTML(f.q)}" oninput="saLF['${kind}'].q=this.value;dbnc('saLQ',()=>{const p=this.selectionStart;renderView();const i=document.querySelector('.filterBar input');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(e){}}})"></div>
+      <input placeholder="🔍 اسم أو كود" value="${escapeHTML(f.q)}" oninput="saLF['${kind}'].q=this.value;dbnc('saLQ',()=>{const p=this.selectionStart;renderView();const i=document.querySelector('.filterBar input');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(e){ console.warn('sel', e); }}})"></div>
     <div class="tableWrap"><table><thead><tr><th>#</th><th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>المنطقة</th>${zero?'':`<th>المبيعات</th><th>الفجوة عن ${thr}</th>`}<th>حالة الدفع</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function saListFilterLine(kind){ const f = saLF[kind]; return [f.city,f.region,f.pay,f.q&&('بحث: '+f.q)].filter(Boolean).join(' · ') || 'كل العملاء'; }
