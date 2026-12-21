@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.11)</title>
+<title>Ziedane CRM (v4.12)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -897,8 +897,20 @@ html,body{overflow-x:clip;}
 .flBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .flA{border-radius:10px;padding:7px 10px;margin-bottom:6px;border-inline-start:4px solid #D68910;background:color-mix(in srgb,#D68910 10%,var(--surface));display:flex;flex-direction:column;font-size:13px}
 .flA.danger{border-color:#C0392B;background:color-mix(in srgb,#C0392B 10%,var(--surface))}.flA.ok{border-color:#0F7A6B;background:color-mix(in srgb,#0F7A6B 10%,var(--surface))}.flA small{color:var(--gray-500)}
-.goalCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 14px}.goalCard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);border-top:4px solid var(--gc,#0F7A6B)}.goalCard h4{margin:0 0 2px;font-size:14px;font-weight:900}.goalCard .gSub{font-size:11px;color:var(--gray-500);margin-bottom:10px}
-.gChip{font-size:9.5px;font-weight:800;color:var(--gray-500);background:var(--gray-100);border-radius:99px;padding:2px 7px;vertical-align:middle;white-space:nowrap}.gBlk{margin:9px 0}.gBlk .gl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--gray-500);font-weight:700}.gBlk .gl b{font-size:17px;font-weight:900}.gBlk .gv{font-size:19px;font-weight:900;margin:2px 0}.gBlk .gv small{font-size:11.5px;color:var(--gray-500);font-weight:700}.gBar{height:8px;background:var(--gray-100);border-radius:6px;overflow:hidden}.gBar i{display:block;height:100%;border-radius:6px}.goalCard .segRow{margin:6px 0 8px}
+.goalCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin:0 0 16px}
+.goalCard{position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--gc,#0F7A6B) 7%,#fff) 0,#fff 90px);border:1px solid color-mix(in srgb,var(--gc,#0F7A6B) 16%,#e6ecea);border-radius:20px;padding:16px 18px 14px;box-shadow:0 6px 20px rgba(15,40,60,.07);overflow:hidden;transition:transform .15s,box-shadow .15s}
+.goalCard:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(15,40,60,.11)}
+.goalCard:before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--gc,#0F7A6B)}
+.goalCard h4{margin:2px 0 3px;font-size:16px;font-weight:900;letter-spacing:-.2px;color:#0f2a26}
+.goalCard .gSub{font-size:11.5px;line-height:1.55;color:#6b7c78;margin-bottom:10px}
+.gChip{font-size:10px;font-weight:800;color:var(--gc,#0F7A6B);background:color-mix(in srgb,var(--gc,#0F7A6B) 12%,#fff);border-radius:99px;padding:2px 8px;vertical-align:middle;white-space:nowrap}
+.gBlk{margin:12px 0 4px}.gBlk .gl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:#51635f;font-weight:800}
+.gBlk .gl b{font-size:13px;font-weight:900;padding:2px 10px;border-radius:99px;font-variant-numeric:tabular-nums}
+.gBlk .gv{font-size:27px;font-weight:900;margin:4px 0 7px;color:#0f2a26;letter-spacing:-.5px;line-height:1.1;font-variant-numeric:tabular-nums}
+.gBlk .gv small{font-size:12px;color:#7a8a86;font-weight:700;letter-spacing:0}
+.gBar{height:10px;background:#e9f0ee;border-radius:99px;overflow:hidden}.gBar i{display:block;height:100%;border-radius:99px;transition:width .5s}
+.goalCard .segRow{margin:4px 0 6px}.goalCard .smallMuted{line-height:1.5}
+.gWarn{display:inline-block;font-size:11px;font-weight:700;color:#92590a;background:#fff4e0;border-radius:8px;padding:3px 9px;margin:2px 0 4px}
 .ceoK{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:0 0 12px}
 .ceoKc{position:relative;overflow:hidden;background:var(--surface);border-radius:16px;padding:12px 14px 8px;box-shadow:0 2px 12px #0001;border-top:4px solid var(--kc,var(--teal));cursor:pointer;display:flex;flex-direction:column;gap:1px}
 .ceoKc span{font-size:12px;color:var(--gray-500)}.ceoKc b{font-size:24px;color:var(--gray-900);line-height:1.3}.ceoKc small{font-size:11px;color:var(--kc,var(--teal-dark));font-weight:700}
@@ -1421,7 +1433,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.11';
+const APP_VERSION = '4.12';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -3616,9 +3628,9 @@ function goalYearData(year, months){
 }
 function homeGoalsHTML(){
   const now = new Date(), year = now.getFullYear(), mo = now.getMonth()+1, q = Math.floor((mo-1)/3), qMonths = [q*3+1,q*3+2,q*3+3], all12 = [1,2,3,4,5,6,7,8,9,10,11,12];
-  const col = p=>p==null ? '#9aa7a5' : p>=100 ? '#0F7A6B' : p>=60 ? '#d97706' : '#dc2626';
+  const col = p=>p==null ? '#8a9a96' : p>=100 ? '#059669' : p>=60 ? '#d97706' : '#dc2626', bgc = p=>p==null ? '#eef2f1' : p>=100 ? '#dcfce7' : p>=60 ? '#fef3c7' : '#fee2e2', grad = p=>p==null ? '#cbd5d1' : p>=100 ? 'linear-gradient(90deg,#10b981,#059669)' : p>=60 ? 'linear-gradient(90deg,#fbbf24,#d97706)' : 'linear-gradient(90deg,#f87171,#dc2626)';
   const fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,'')+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
-  const blk = (lbl, v, t, unit)=>{ const p = t>0 ? v/t*100 : null; return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:${col(p)}">${p==null?'مفيش هدف':p.toFixed(0)+'%'}</b></div><div class="gv">${unit==='م'?fk(v):Math.round(v).toLocaleString('en-US')} <small>من ${t>0?(unit==='م'?fk(t):Math.round(t).toLocaleString('en-US')):'—'}</small></div><div class="gBar"><i style="width:${Math.min(100,p||0)}%;background:${col(p)}"></i></div></div>`; };
+  const blk = (lbl, v, t, unit)=>{ const p = t>0 ? v/t*100 : null; return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:${col(p)};background:${bgc(p)}">${p==null?'مفيش هدف':p.toFixed(0)+'%'}</b></div><div class="gv">${unit==='م'?fk(v):Math.round(v).toLocaleString('en-US')} <small>من ${t>0?(unit==='م'?fk(t):Math.round(t).toLocaleString('en-US')):'—'}</small></div><div class="gBar"><i style="width:${Math.min(100,p||0)}%;background:${grad(p)}"></i></div></div>`; };
   const card = (color, title, sub, sales, tS, cust, tC, extra, note)=>`<div class="goalCard" style="--gc:${color}"><h4>${title}${note?` <span class="gChip" title="الحسابات الداخلية مش داخلة في الأرقام دي">${note}</span>`:''}</h4><div class="gSub">${sub}</div>${extra||''}${blk('💰 '+(String(sub||'').includes('صافي بعد المرتجع')?'صافي المبيعات':'المبيعات'), sales, tS, 'م')}${blk('👥 العملاء المتعاملين', cust, tC, '')}</div>`;
   // الشهر: من مبيعات المدن (فرع / صباحي / مسائي)
   const mRowsRaw = latestCitySalesRows(now.getFullYear()+'-'+String(mo).padStart(2,'0')), hasP = mRowsRaw.some(c=>c.hasPeriods), per = hasP ? homeGoalPeriod : 'br';
@@ -3627,16 +3639,16 @@ function homeGoalsHTML(){
   const mTg = goalTargetsFor(year,[mo]), mS = mRows.length ? sum('netSales') : 0, mT = mRows.length ? (sum('salesTarget')||mTg.ts) : mTg.ts, mC = sum('customersActive'), mTC = mRows.length ? (sum('customerTarget')||mTg.tn) : mTg.tn;
   /* v4.07: سطر صريح تحت الكارت: مبيعات − مرتجع = صافي، أو تنبيه إن المرتجع مش محمّل */
   const retLine = (sales, ret, loaded)=> loaded
-    ? `<div class="smallMuted" style="margin:-2px 0 8px;font-size:11px;">مبيعات ${fk(sales)} − مرتجع ${fk(ret)} = <b>صافي ${fk(sales-ret)}</b></div>`
-    : `<div class="smallMuted" style="margin:-2px 0 8px;font-size:11px;color:#b45309;">⚠️ المرتجع مش محمّل — الرقم إجمالي قبل المرتجع</div>`;
+    ? `<div class="smallMuted" style="margin:0 0 4px;font-size:11.5px;">مبيعات ${fk(sales)} − مرتجع ${fk(ret)} = <b>صافي ${fk(sales-ret)}</b></div>`
+    : `<div class="gWarn">⚠️ المرتجع مش محمّل — الرقم إجمالي قبل المرتجع</div>`;
   const mRet = sum('retSales'), mRetLoaded = mRows.some(c=>c.retLoaded);
   const monthCard = card('#0F7A6B','📅 الشهر الحالي - '+MONTH_FULL[mo-1],
-    (mRows.length?'من مبيعات المدن · حتى '+String(mRows[0].date||'').slice(5).replace('-','/'):'مفيش شيت مبيعات مدن للشهر ده')+(mRows.length?(mRetLoaded?' · صافي بعد المرتجع':' · المرتجع مش محمّل'):''),
+    (mRows.length?'من مبيعات المدن · حتى '+String(mRows[0].date||'').slice(5).replace('-','/'):'مفيش شيت مبيعات مدن للشهر ده')+(mRows.length?(mRetLoaded?' · صافي بعد المرتجع':''):''),
     mS, mT, mC, mTC, segs + (mRows.length ? retLine(mS+mRet, mRet, mRetLoaded) : ''), mRetLoaded?'صافي':'');
   const qD = goalYearData(year,qMonths), qT = goalTargetsFor(year,qMonths), yD = goalYearData(year,all12), yT = goalTargetsFor(year,all12);
   const noY = !qD.has ? 'مفيش ملف "مبيعات العملاء" للسنة دي' : '';
-  const qCard = card('#2E6FA7','📊 الربع '+['الأول','الثاني','الثالث','الرابع'][q], (MONTH_FULL[qMonths[0]-1]+' – '+MONTH_FULL[qMonths[2]-1])+' · الهدف = مجموع أهداف الشهور'+(noY?' · '+noY:'')+(qD.retLoaded?' · صافي بعد المرتجع':' · المرتجع مش محمّل'), qD.net, qT.ts, qD.cust, qT.tn, retLine(qD.sales, qD.ret, qD.retLoaded), 'بدون حسابات داخلية');
-  const yCard = card('#8E6FBF','🗓️ السنة '+year, 'من أول يناير · الهدف = مجموع أهداف 12 شهر'+(noY?' · '+noY:'')+(yD.retLoaded?' · صافي بعد المرتجع':' · المرتجع مش محمّل'), yD.net, yT.ts, yD.cust, yT.tn, retLine(yD.sales, yD.ret, yD.retLoaded), 'بدون حسابات داخلية');
+  const qCard = card('#2E6FA7','📊 الربع '+['الأول','الثاني','الثالث','الرابع'][q], (MONTH_FULL[qMonths[0]-1]+' – '+MONTH_FULL[qMonths[2]-1])+' · الهدف = مجموع أهداف الشهور'+(noY?' · '+noY:'')+(qD.retLoaded?' · صافي بعد المرتجع':''), qD.net, qT.ts, qD.cust, qT.tn, retLine(qD.sales, qD.ret, qD.retLoaded), 'بدون حسابات داخلية');
+  const yCard = card('#8E6FBF','🗓️ السنة '+year, 'من أول يناير · الهدف = مجموع أهداف 12 شهر'+(noY?' · '+noY:'')+(yD.retLoaded?' · صافي بعد المرتجع':''), yD.net, yT.ts, yD.cust, yT.tn, retLine(yD.sales, yD.ret, yD.retLoaded), 'بدون حسابات داخلية');
   return `<div class="ceoSec">🎯 الأهداف: الشهر · الربع · السنة</div><div class="goalCards">${monthCard}${qCard}${yCard}</div>`;
 }
 /* v4.03: كارت المدن والأهداف في الرئيسية + فتح التحليل السنوي */
@@ -3874,9 +3886,6 @@ function viewDashboard(){
   return `
     <div class="pageHead">
       <div><h2>مرحباً، ${escapeHTML(CURRENT_USER.name||CURRENT_USER.username)} 👋</h2><div class="desc">نظرة عامة على نشاط الزيارات</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${(CURRENT_USER.role==='admin'||CURRENT_USER.role==='manager') ? `<button class="btn btn-outline" onclick="shareDailyDigestWhatsApp()">📤 الملخص اليومي</button>` : ''}
-      </div>
     </div>
     ${isAdminLike() ? homeTabsHTML() : ''}
     ${isAdminLike() && homeTab==='main' ? ceoHomeHTML({list, visitsToday, visitsMonth, coveragePctAll, avgRating}) : ''}
@@ -11492,7 +11501,7 @@ function injectTableShare(){
 }
 function injectPdfButton(){
   const main = document.getElementById('mainView'); if(!main || main.querySelector('[data-pdfbtn]')) return;
-  if(['addvisit','teamchat','athkar','users','definitions','announcements'].includes(currentView)) return;
+  if(['dashboard','addvisit','teamchat','athkar','users','definitions','announcements'].includes(currentView)) return;
   const ph = main.querySelector('.pageHead'); if(!ph) return;
   const b = document.createElement('button'); b.className='btn btn-ghost btn-sm'; b.setAttribute('data-pdfbtn','1'); b.setAttribute('data-nopdf','1'); b.title='حفظ الصفحة PDF / طباعة'; b.textContent='📄 PDF'; b.onclick = printCurrentView;
   ph.appendChild(b);
