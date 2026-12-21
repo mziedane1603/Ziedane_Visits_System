@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.04)</title>
+<title>Ziedane CRM (v4.06)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1411,7 +1411,7 @@ setTimeout(()=>{
 const PAYMENT_STATUSES = ['نقدي فوري','نقدي أخر الشهر','اجل'];
 const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LABELS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const APP_VERSION = '4.04';
+const APP_VERSION = '4.06';
 
 function escapeHTML(s){
   if(s===null||s===undefined) return '';
@@ -3165,6 +3165,16 @@ function agrMonths(a){
     return {k, has, vals, total, ok: has && total>=target, pct: target ? Math.round(total/target*100) : 0, discount: has && total>=target ? Math.round(total*pct)/100 : 0, paid};
   });
 }
+// v4.05: مبيعات (مطالبات) آخر 3 فترات للعقد
+function agrLast3HTML(a){
+  const last = agrMonths(a).filter(x=>x.has).slice(-3);
+  if(!last.length) return '<div class="smallMuted" style="margin:6px 0;">آخر 3 فترات: لسه مفيش بيانات مطالبات</div>';
+  const avg = last.reduce((t,x)=>t+x.total,0)/last.length, target = Number(a.amount)||0;
+  const chips = last.map(x=>`<div style="flex:1;min-width:108px;background:${x.ok?'#E8F6F0':'#FDECEA'};border:1px solid ${x.ok?'#9fd8c3':'#f0b8b0'};border-radius:10px;padding:6px 9px;text-align:center;">
+      <div style="font-size:10.5px;color:var(--gray-500);">${periodLabel(x.k)}</div><div style="font-weight:900;font-size:14px;">${fmtMoney(x.total)}</div>
+      <div style="font-size:11px;font-weight:800;color:${x.ok?'#0f6b4f':'#b3261e'};">${x.ok?'✔':'✖'} ${x.pct}% من الهدف</div></div>`).join('');
+  return `<div style="margin:8px 0;"><div class="smallMuted" style="margin-bottom:4px;">📈 مبيعات آخر ${last.length} ${last.length>1?'فترات':'فترة'} · المتوسط <b>${fmtMoney(avg)}</b>${target?' ('+Math.round(avg/target*100)+'% من الهدف)':''}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${chips}</div></div>`;
+}
 function agrProgress(a){ const m = agrMonths(a).filter(x=>x.has); return {done:m.length, ok:m.filter(x=>x.ok).length}; }
 
 function viewAgreements(){
@@ -3178,7 +3188,8 @@ function viewAgreements(){
           <div class="smallMuted">مسحوبات ${fmtMoney(a.amount)} شهرياً ← خصم ${a.discountPct}%</div></div>
         <span class="badge ${act?'badge-teal':'badge-gray'}">${act?'ساري':'منتهي'}</span>
       </div>
-      <div style="margin:8px 0;font-weight:700;">${p.done ? `حقق ${p.ok} من ${p.done} شهر` : 'لسه مفيش بيانات مطالبات للعقد'}</div>
+      <div style="margin:8px 0 2px;font-weight:700;">${p.done ? `حقق ${p.ok} من ${p.done} شهر` : 'لسه مفيش بيانات مطالبات للعقد'}</div>
+      ${agrLast3HTML(a)}
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" onclick="agrOpenTrack('${a.id}')">📊 المتابعة</button>
         <button class="btn btn-outline btn-sm" onclick="agrPrint('${a.id}')">🖨 طباعة</button>
@@ -5193,6 +5204,75 @@ function updateInventoryResults(){
   const tableEl = document.getElementById('inventoryTableWrap');
   if(tableEl) tableEl.innerHTML = inventoryTableHTML(list);
 }
+/* ===== v4.06: مشاركة البونص شركة شركة (واتساب + صورة) ===== */
+function bonusGroups(){
+  const g = {};
+  INVENTORY.filter(i=>invHasBonus(i)).forEach(i=>{ (g[i.company||'أخرى'] = g[i.company||'أخرى'] || []).push(i); });
+  return Object.keys(g).sort((a,b)=>a.localeCompare(b,'ar')).map(n=>({name:n, items:g[n].sort((a,b)=>(a.itemName||'').localeCompare(b.itemName||'','ar',{numeric:true}))}));
+}
+function bonusShareText(groups){
+  let t = `🎁 *عروض البونص* 🎁\n📅 ${fmtDateArabic(todayISO())}\n━━━━━━━━━━━━━━\n\n`;
+  groups.forEach(G=>{
+    t += `🏭 *${G.name}* (${G.items.length} صنف)\n`;
+    G.items.forEach(i=>{ t += `▪️ ${i.itemName}\n     🎁 ${invBonusTiers(i).map(x=>`${x.qty}+${x.bonusQty}`).join(' | ')}\n`; });
+    t += `\n`;
+  });
+  return t + `━━━━━━━━━━━━━━\n📞 للطلب تواصل مع مندوبك\n_شركة الصيادلة العرب_`;
+}
+function openBonusShare(){
+  const gs = bonusGroups(); if(!gs.length){ toast('لا توجد أصناف عليها بونص حالياً','warn'); return; }
+  window._bonusGs = gs; document.getElementById('bonusShareM')?.remove();
+  const total = gs.reduce((a,G)=>a+G.items.length,0);
+  const m = document.createElement('div'); m.className = 'modalBg'; m.id = 'bonusShareM';
+  m.innerHTML = `<div class="modal" style="max-width:560px;max-height:90vh;overflow:auto;">
+    <h3>🎁 مشاركة عروض البونص</h3>
+    <div class="smallMuted" style="margin-bottom:10px;">اختار شركة وابعتها واتساب أو صورة. الصورة بتتقسم تلقائي لو الأصناف كتير.</div>
+    <input type="search" id="bonusQ" placeholder="🔍 ابحث عن شركة..." oninput="bonusFilter(this.value)" style="width:100%;margin-bottom:8px;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn btn-primary btn-sm" onclick="bonusDo(-1,'wa')">📲 الكل واتساب (${total})</button><button class="btn btn-outline btn-sm" onclick="bonusDo(-1,'img')">🖼 الكل صورة</button></div>
+    <div id="bonusList">${gs.map((G,i)=>`<div class="bonusRow" data-n="${escapeHTML(G.name.toLowerCase())}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);">
+      <div><b>🏭 ${escapeHTML(G.name)}</b><div class="smallMuted">${G.items.length} صنف عليه بونص</div></div>
+      <div style="display:flex;gap:6px;"><button class="btn btn-primary btn-sm" onclick="bonusDo(${i},'wa')">📲 واتساب</button><button class="btn btn-outline btn-sm" onclick="bonusDo(${i},'img')">🖼 صورة</button></div></div>`).join('')}</div>
+    <div class="modalActions"><button class="btn btn-ghost" onclick="document.getElementById('bonusShareM').remove()">إغلاق</button></div></div>`;
+  document.body.appendChild(m);
+}
+function bonusFilter(q){ q = String(q||'').trim().toLowerCase(); document.querySelectorAll('#bonusList .bonusRow').forEach(r=>{ r.style.display = !q || r.dataset.n.includes(q) ? '' : 'none'; }); }
+async function bonusDo(i, mode){
+  const gs = i<0 ? window._bonusGs : [window._bonusGs[i]]; if(!gs || !gs[0]) return;
+  if(mode==='wa'){ window.open('https://wa.me/?text='+encodeURIComponent(bonusShareText(gs)),'_blank'); return; }
+  try{
+    toast('بجهّز الصورة...','info');
+    const files = []; for(const G of gs){ (await bonusCardBlobs(G)).forEach((b,k,arr)=>files.push(new File([b],`bonus-${G.name.replace(/[^\w\u0600-\u06FF]+/g,'_')}${arr.length>1?'-'+(k+1):''}.png`,{type:'image/png'}))); }
+    if(navigator.canShare && navigator.canShare({files})){ await navigator.share({files, text:'🎁 عروض البونص - شركة الصيادلة العرب'}); }
+    else { files.forEach((f,k)=>setTimeout(()=>{ const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); }, k*400)); toast('اتحفظت '+files.length+' صورة - ابعتها واتساب 📷','ok'); }
+  }catch(e){ if(e && e.name==='AbortError') return; console.error(e); toast('تعذّر عمل الصورة','err'); }
+}
+async function bonusCardBlobs(G){
+  const PER = 12, W = 1080, pages = Math.ceil(G.items.length/PER), out = [], FONT = 'Tahoma,"Segoe UI",Arial,sans-serif';
+  const rr = (x,X,y,w,h,r)=>{ X.beginPath(); X.moveTo(x+r,y); X.arcTo(x+w,y,x+w,y+h,r); X.arcTo(x+w,y+h,x,y+h,r); X.arcTo(x,y+h,x,y,r); X.arcTo(x,y,x+w,y,r); X.closePath(); };
+  for(let pg=0; pg<pages; pg++){
+    const items = G.items.slice(pg*PER,(pg+1)*PER), H = 250 + items.length*96 + 120, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.direction = 'rtl'; x.textAlign = 'right';
+    x.fillStyle = '#F2F7F5'; x.fillRect(0,0,W,H);
+    const gr = x.createLinearGradient(0,0,W,230); gr.addColorStop(0,'#0B5E48'); gr.addColorStop(1,'#1D9E75'); x.fillStyle = gr; x.fillRect(0,0,W,230);
+    x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.arc(110,40,150,0,7); x.fill(); x.beginPath(); x.arc(W-60,220,110,0,7); x.fill();
+    x.fillStyle = '#fff'; x.font = `bold 34px ${FONT}`; x.fillText('🎁 عروض البونص', W-44, 66);
+    x.font = `bold 58px ${FONT}`; let nm = G.name; while(x.measureText(nm).width > W-90 && nm.length>4) nm = nm.slice(0,-1); x.fillText(nm, W-44, 142);
+    x.font = `26px ${FONT}`; x.globalAlpha = .92; x.fillText(`${G.items.length} صنف · ${fmtDateArabic(todayISO())}${pages>1?` · صفحة ${pg+1} من ${pages}`:''}`, W-44, 192); x.globalAlpha = 1;
+    let y = 258;
+    items.forEach((it,k)=>{
+      x.fillStyle = '#fff'; x.shadowColor = 'rgba(15,40,80,.08)'; x.shadowBlur = 10; rr(24,x,y,W-48,84,18); x.fill(); x.shadowBlur = 0;
+      x.fillStyle = '#1D9E75'; rr(W-34,x,y+14,6,56,3); x.fill();
+      const tiers = invBonusTiers(it); let cx = 52; x.textAlign = 'center';
+      tiers.slice(0,4).forEach(t=>{ const txt = `${t.qty} + ${t.bonusQty}`; x.font = `bold 28px ${FONT}`; const w = x.measureText(txt).width + 36; x.fillStyle = '#E8F6F0'; rr(cx,x,y+20,w,44,22); x.fill(); x.strokeStyle = '#9fd8c3'; x.lineWidth = 1.5; x.stroke(); x.fillStyle = '#0B5E48'; x.direction = 'ltr'; x.fillText(txt, cx+w/2, y+52); x.direction = 'rtl'; cx += w + 10; });
+      x.textAlign = 'right'; x.fillStyle = '#111827'; x.font = `bold 29px ${FONT}`; let n = String(it.itemName||''), maxW = W-70-cx-30; while(x.measureText(n).width > maxW && n.length>3) n = n.slice(0,-1); if(n !== it.itemName) n += '…';
+      x.fillText(n, W-56, y+52);
+      y += 96;
+    });
+    x.fillStyle = '#0B5E48'; rr(24,x,H-96,W-48,72,36); x.fill(); x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `bold 26px ${FONT}`; x.fillText('📞 للطلب تواصل مع مندوبك · شركة الصيادلة العرب', W/2, H-50);
+    out.push(await new Promise(res=>c.toBlob(res,'image/png')));
+  }
+  return out;
+}
 function shareBonusOffersWhatsApp(){
   const withBonus = INVENTORY.filter(i=>invHasBonus(i));
   if(!withBonus.length){ toast('لا توجد أصناف عليها بونص حالياً','warn'); return; }
@@ -5505,7 +5585,7 @@ function viewInventory(){
   return `
     <div class="pageHead">
       <div><h2>المخزون</h2><div class="desc">${INVENTORY.length} صنف · ${bonusCount} صنف عليه بونص حالياً</div></div>
-      ${bonusCount ? `<button class="btn btn-primary btn-sm" onclick="shareBonusOffersWhatsApp()">مشاركة عروض البونص</button>` : ''}
+      ${bonusCount ? `<button class="btn btn-primary btn-sm" onclick="openBonusShare()">📤 مشاركة عروض البونص</button>` : ''}
     </div>
     ${invAlertsCardHTML()}
     ${isSimpleUser() ? '' : invKpisHTML(bonusCount)}
