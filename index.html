@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.10)</title>
+<title>Ziedane CRM (v4.11)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1421,7 +1421,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.10';
+const APP_VERSION = '4.11';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -3215,6 +3215,7 @@ function viewAgreements(){
   return `<div class="pageHead"><div><h2>📑 عقود الاتفاق</h2><div class="desc">${list.length} عقد · المتابعة من شيت المطالبات (شهر المطالبة من 14 لـ 13)</div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">${agrTab==='report' ? `<button class="btn btn-outline" onclick="agrReportPrint()">🖨 طباعة</button><button class="btn btn-outline" onclick="agrReportImage()">📷 صورة</button><button class="btn btn-primary" onclick="agrReportWhatsApp()">📲 واتساب</button>` : ''}${isAdminLike() ? `<button class="btn ${agrTab==='report'?'btn-ghost':'btn-primary'}" onclick="agrOpenEdit()">+ عقد جديد</button>` : ''}</div></div>
     ${tabs}
+    ${agrTab==='list' ? agrAlertsHTML() : ''}
     ${agrTab==='report' ? viewAgreementsReport() : cards || `<div class="card"><div class="emptyState"><div class="ic">📑</div><div class="t">مفيش عقود لسه</div><div class="desc">اضغط "+ عقد جديد"، اكتب كود العميل والبيانات هتظهر لوحدها.</div></div></div>`}`;
 }
 function agrOpenEdit(id){
@@ -3371,6 +3372,39 @@ function agrReportRows(){
   const S = {pct:(x,y)=>y.pct-x.pct, total:(x,y)=>y.total-x.total, gap:(x,y)=>y.gap-x.gap, name:(x,y)=>String(x.a.pharmacist).localeCompare(String(y.a.pharmacist),'ar'), city:(x,y)=>String(x.a.city).localeCompare(String(y.a.city),'ar')||String(x.a.area).localeCompare(String(y.a.area),'ar'), months:(x,y)=>y.okMonths-x.okMonths};
   rows.sort(S[agrRep.sort]||S.pct);
   return {rows, mk};
+}
+/* v4.11: تنبيهات العقود + "الحق قبل ما الفترة تقفل" */
+function agrPhoneOf(a){ const c = (a.codes||[]).map(x=>agrCustomer(x.code)).find(x=>x && (x.phone||x.mobile)); return c ? (c.phone||c.mobile) : ''; }
+function agrAlertsData(){
+  const curK = periodStartKey(todayISO()), alerts = [], chase = [];
+  const end = new Date(Number(periodNextKey(curK).slice(0,4)), Number(periodNextKey(curK).slice(5,7))-1, 13, 23, 59), daysLeft = Math.max(0, Math.ceil((end - new Date())/86400000));
+  AGREEMENTS.filter(agrActive).forEach(a=>{
+    const ms = agrMonths(a), closed = ms.filter(x=>x.has && x.k<curK), target = Number(a.amount)||0;
+    const l3 = closed.slice(-3);
+    if(l3.length===3 && l3.every(x=>!x.ok)) alerts.push({a, kind:'streak', txt:`ناقص 3 فترات ورا بعض (آخرها ${l3[2].pct}%)`});
+    else if(l3.length===3 && l3[0].ok && l3[1].ok && !l3[2].ok) alerts.push({a, kind:'drop', txt:`كان محقق فترتين وبعدين نزل لـ ${l3[2].pct}% في ${periodLabel(l3[2].k)}`});
+    const cur = ms.find(x=>x.k===curK);
+    if(cur && target>0 && !cur.ok && daysLeft>=0){ const total = cur.has ? cur.total : 0; chase.push({a, total, gap: target-total, pct: Math.round(total/target*100), has:cur.has, k:curK}); }
+  });
+  chase.sort((x,y)=>y.pct-x.pct);
+  return {alerts, chase, curK, daysLeft};
+}
+function agrChaseSend(id){
+  const D = agrAlertsData(), r = D.chase.find(x=>x.a.id===id); if(!r) return;
+  const a = r.a, msg = `السلام عليكم د. ${a.pharmacist} 🌹
+باقي *${Math.round(r.gap).toLocaleString('en-US')} ج.م* على مسحوبات *${Number(a.amount).toLocaleString('en-US')}* علشان تاخد خصم إضافي *${Number(a.discountPct)}%* عن فترة ${periodLabel(r.k)}${D.daysLeft?` (باقي ${D.daysLeft} يوم)`:''}.
+السداد النقدي الكامل قبل يوم 27 🙏
+_${APP_NAME}_`;
+  const ph = agrPhoneOf(a), num = ph ? toWhatsAppNumber(ph) : '';
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+}
+function agrAlertsHTML(){
+  if(!isAdminLike() || !AGREEMENTS.length) return '';
+  const D = agrAlertsData(); if(!D.alerts.length && !D.chase.length) return '';
+  const row = (a,txt,btn)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-100);flex-wrap:wrap;"><div><b>د. ${escapeHTML(a.pharmacist)}</b> <span class="smallMuted">${escapeHTML(a.area||a.city||'')}</span><div class="smallMuted">${txt}</div></div>${btn||''}</div>`;
+  const al = D.alerts.length ? `<div style="font-weight:800;margin:6px 0 2px;color:#b3261e;">🔔 عقود محتاجة تدخل (${D.alerts.length})</div>${D.alerts.slice(0,8).map(x=>row(x.a,x.txt,`<button class="btn btn-outline btn-sm" onclick="agrOpenTrack('${x.a.id}')">📊 المتابعة</button>`)).join('')}` : '';
+  const ch = D.chase.length ? `<div style="font-weight:800;margin:10px 0 2px;color:#0f6b4f;">⏳ الحق قبل ما الفترة تقفل ${periodLabel(D.curK)} · باقي ${D.daysLeft} يوم (${D.chase.length})</div>${D.chase.slice(0,8).map(x=>row(x.a,`${x.has?'المطالبة '+fmtMoney(x.total)+' ('+x.pct+'%)':'لسه مفيش مطالبة'} · ناقص <b>${fmtMoney(x.gap)}</b>`,`<button class="btn btn-primary btn-sm" onclick="agrChaseSend('${x.a.id}')">📲 ذكّره</button>`)).join('')}${D.chase.length>8?`<div class="smallMuted" style="padding-top:4px;">… و ${D.chase.length-8} عقد تاني في التقرير المجمع</div>`:''}` : '';
+  return `<div class="card" style="margin:10px 0;"><h3 class="hkH" style="margin:0 0 4px;">🛎️ تنبيهات عقود الاتفاق</h3>${al}${ch}</div>`;
 }
 // v4.10: آخر 3 فترات (تنتهي بالشهر المختار) لكل عقد في التقرير المجمع
 function periodPrevKey(k){ let y=Number(k.slice(0,4)), m=Number(k.slice(5,7))-1; if(m<1){ m=12; y--; } return y+'-'+String(m).padStart(2,'0'); }
@@ -3656,6 +3690,7 @@ function ceoHomeHTML(ctx){
     <div class="ceoG">${cv('chCeoClaims','💵 المطالبات حسب حالة الدفع',1)}${I?cv('chCeoInv','📦 المخزون حسب الشركة (بسعر الشراء)',1):''}</div>
     ${I?invHomeCardHTML():''}
     ${AGREEMENTS.length ? agrHomeCardHTML() : ''}
+    ${agrAlertsHTML()}
     <details id="ceoMore" class="card hkDet"><summary>🔔 تنبيهات وطلبات وتقويم ${(pend+al)?`<span class="hkBadge">${pend+al}</span>`:''} <small>اضغط للفتح</small></summary>
       ${repReqCardHTML()}${homeExtrasHTML()}${dashboardAttentionHTML(ctx.list)}${topRepsCardHTML()}
     </details>`;
@@ -9399,6 +9434,24 @@ async function saveCityTargets(){
     logAudit('edit','appConfig','تحديث أهداف المدن لشهر '+tgMonth); toast('✅ تم حفظ أهداف '+monthLabelAr(tgMonth),'ok'); renderView();
   }catch(e){ console.error(e); toast('فشل الحفظ: '+(e.code||e.message),'warn'); }
 }
+/* v4.11: اعتماد الهدف المقترح (مبيعات/شهر + عملاء/شهر لكل مدينة) كأهداف شهر - الفرع بس، والصباحي/المسائي بيفضلوا زي ما هم */
+async function applySuggestedTargets(){
+  if(CURRENT_USER.role!=='admin') return;
+  const rows = (SUG_TGT||[]).filter(x=>x.s>0 || x.n>0); if(!rows.length){ toast('مفيش أهداف مقترحة','warn'); return; }
+  const def = shiftMonth(todayISO().slice(0,7),1), month = (prompt('اعتماد الأهداف لأي شهر؟ (YYYY-MM)', def)||'').trim();
+  if(!month) return; if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){ toast('الشهر لازم يكون بالشكل 2027-01','warn'); return; }
+  const totS = rows.reduce((a,x)=>a+x.s,0), totN = rows.reduce((a,x)=>a+x.n,0);
+  if(!confirm(`هتتسجل أهداف ${monthLabelAr(month)} لـ ${rows.length} مدينة:\nمبيعات ${totS.toLocaleString('en-US')} ج.م\nعملاء (مجموع المدن) ${totN.toLocaleString('en-US')}\n\nالأهداف الحالية للشهر ده للفرع هتتبدل (الصباحي والمسائي زي ما هم). متأكد؟`)) return;
+  const base = cloneT(targetsForMonth(month).t), br = base.br || [];
+  rows.forEach(x=>{ const r = br.find(y=>normCity(y[0])===normCity(x.city)); if(r){ r[1] = x.s; r[2] = x.n; } else br.push([x.city, x.s, x.n]); });
+  base.br = br; ['am','pm'].forEach(k=>{ base[k] = base[k]||[]; br.forEach(r=>{ if(!base[k].some(y=>normCity(y[0])===normCity(r[0]))) base[k].push([r[0],0,0]); }); });
+  const conv = a=>a.map(r=>({c:r[0], s:Number(r[1])||0, n:Number(r[2])||0}));
+  try{
+    await db.collection('appConfig').doc('cityTargets').set({months:{[monthKey(month)]:{am:conv(base.am), pm:conv(base.pm), br:conv(base.br)}}, updatedAt:firebase.firestore.FieldValue.serverTimestamp(), updatedBy:CURRENT_USER.username}, {merge:true});
+    CITY_TARGETS_STORE.months[month] = cloneT(base); if(typeof rebuildCitySales==='function') rebuildCitySales();
+    logAudit('edit','appConfig','اعتماد أهداف مقترحة لشهر '+month); toast('✅ اتحفظت أهداف '+monthLabelAr(month)+' - راجعها من التعريفات','ok'); renderView();
+  }catch(e){ console.error(e); toast('فشل الحفظ: '+(e.code||e.message),'warn'); }
+}
 function resetCityTargets(){ if(!confirm('الرجوع للأهداف الأصلية لهذا الشهر؟')) return; tgDraft = cloneT(TARGET_DEFAULTS); saveCityTargets(); }
 function cityTargetsEditorHTML(canEdit){
   if(!tgDraft) tgLoad();
@@ -11870,7 +11923,7 @@ function viewCoverageReport(){
    📊 مقارنة المدن سنوياً: المبيعات + عدد العملاء المتعاملين فعلياً (عميل مبيعاته في الشهر > 0)
    المصدر: "مبيعات العملاء" (ملف السنة بالشهور)
    ========================================================================== */
-let T27 = {};
+let T27 = {}, SUG_TGT = [];
 let cityCmpState = {year:null, city:'', mode:'both', screen:'months', bq:'', bcity:'', sPct:70, sRound:1000, cPct:80, cRound:10, t27:0};
 try{ const _t = Number(localStorage.getItem('cityTgt27')); if(_t>0) cityCmpState.t27 = _t; }catch(e){ console.warn('viewCoverageReport', e); }
 try{ const _sv = JSON.parse(localStorage.getItem('cityTgtCfg')||'null'); if(_sv) ['sPct','sRound','cPct','cRound'].forEach(k=>{ if(_sv[k]>0) cityCmpState[k]=_sv[k]; }); }catch(e){ console.warn('viewCoverageReport', e); }   // screen: months | summary   // mode: both | sales | cust
@@ -12014,9 +12067,9 @@ function viewCityYearCompare(){
         <label>تقريب المبيعات <input type="number" min="1" step="1" value="${cityCmpState.sRound}" style="width:90px;" onchange="setCityCmp('sRound', Number(this.value)||1000)"></label>
         <label>العملاء % <input type="number" min="1" max="500" step="1" value="${cityCmpState.cPct}" style="width:62px;" onchange="setCityCmp('cPct', Number(this.value)||80)"></label>
         <label>تقريب العملاء <input type="number" min="1" step="1" value="${cityCmpState.cRound}" style="width:70px;" onchange="setCityCmp('cRound', Number(this.value)||10)"></label>
-        <label style="font-weight:800;color:var(--teal-dark);">🎯 إجمالي هدف 2027 الشهري <input type="number" min="0" step="1000" placeholder="مثلاً 22000000" value="${cityCmpState.t27||''}" style="width:130px;" onchange="setCityCmp('t27', Math.max(0,Number(this.value)||0))"></label></div>
+        <label style="font-weight:800;color:var(--teal-dark);">🎯 إجمالي هدف 2027 الشهري <input type="number" min="0" step="1000" placeholder="مثلاً 22000000" value="${cityCmpState.t27||''}" style="width:130px;" onchange="setCityCmp('t27', Math.max(0,Number(this.value)||0))"></label>${CURRENT_USER.role==='admin' ? `<button class="btn btn-primary btn-sm" onclick="applySuggestedTargets()">✅ اعتمد الأهداف دي لشهر…</button>` : ''}</div>
       <div class="tableWrap"><table><thead><tr><th>المدينة</th><th style="${tdc}">الإجمالي</th><th style="${tdc}">عملاء السنة</th><th style="${tdc}">متوسط/عميل</th><th style="${tdc}">عملاء/شهر</th><th style="${tdc}">مبيعات/شهر</th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th><th style="${tdc}">الهدف المتوقع<div style="font-size:10px;font-weight:600;">عملاء/شهر</div></th><th style="${tdc};color:var(--teal-dark);">🎯 هدف 2027<div style="font-size:10px;font-weight:600;">مبيعات/شهر</div></th></tr></thead>
-        <tbody>${(()=>{ T27 = {}; const exp = d=>d.total>0?tgtAvg(d.total/monthsDiv):0, sum = data.reduce((a,d)=>a+exp(d),0); data.forEach(d=>{ const sh = sum>0 ? exp(d)/sum : 0; T27[d.city] = {sh, v: Math.round(sh*(cityCmpState.t27||0))}; }); return ''; })()}${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
+        <tbody>${(()=>{ T27 = {}; const exp = d=>d.total>0?tgtAvg(d.total/monthsDiv):0, sum = data.reduce((a,d)=>a+exp(d),0); data.forEach(d=>{ const sh = sum>0 ? exp(d)/sum : 0; T27[d.city] = {sh, v: Math.round(sh*(cityCmpState.t27||0))}; }); SUG_TGT = data.map(d=>({city:d.city, s: cityCmpState.t27>0 ? T27[d.city].v : exp(d), n: avgCust(d) ? tgtCust(avgCust(d)) : 0})); return ''; })()}${data.map(d=>{ const pa = d.yearCust? d.total/d.yearCust:0, ac = avgCust(d);
           const t27 = T27[d.city], c27 = cityCmpState.t27>0 && t27 ? `<b>${t27.v.toLocaleString('en-US')}</b><div style="font-size:10px;color:var(--gray-500);">${(t27.sh*100).toFixed(1)}% · سنوي ${(t27.v*12).toLocaleString('en-US')}</div>` : '<span class="smallMuted">اكتب الإجمالي فوق</span>';
           return `<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(d.city)}</td><td style="${tdc}font-weight:800;">${fmtK(d.total)}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${d.yearCust}<div style="font-size:10px;color:var(--gray-500);font-weight:600;">من ${d.totalCust}</div></td><td style="${tdc}">${pa?fmtK(pa):'-'}</td><td style="${tdc}font-weight:800;color:var(--teal-dark);">${ac.toFixed(1)}</td><td style="${tdc}">${fmtK(d.total/monthsDiv)}</td><td style="${tdc}font-weight:800;">${d.total>0?tgtAvg(d.total/monthsDiv).toLocaleString('en-US'):'-'}</td><td style="${tdc}font-weight:800;">${ac?tgtCust(ac):'-'}</td><td style="${tdc}color:var(--teal-dark);">${c27}</td></tr>`; }).join('')}
         <tr style="font-weight:800;background:var(--teal-lighter);"><td>الإجمالي</td><td style="${tdc}">${fmtK(yearTotal)}</td><td style="${tdc}">${yearCustTotal}</td><td style="${tdc}">${yearCustTotal?fmtK(yearTotal/yearCustTotal):'-'}</td><td style="${tdc}">${(totCust.reduce((a,b)=>a+b,0)/monthsDiv).toFixed(1)}</td><td style="${tdc}">${fmtK(yearTotal/monthsDiv)}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+(d.total>0?tgtAvg(d.total/monthsDiv):0),0); return t>0?t.toLocaleString('en-US'):'-'; })()}</td><td style="${tdc}">${(()=>{ const t = data.reduce((a,d)=>a+tgtCust(avgCust(d)),0); return t||'-'; })()}</td><td style="${tdc}">${cityCmpState.t27>0 ? (()=>{ const s = data.reduce((a,d)=>a+(T27[d.city]?T27[d.city].v:0),0); return s.toLocaleString('en-US'); })() : '-'}</td></tr></tbody></table></div>
