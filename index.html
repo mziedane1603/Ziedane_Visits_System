@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.16)</title>
+<title>Ziedane CRM (v4.17)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1451,7 +1451,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.16';
+const APP_VERSION = '4.17';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -7139,7 +7139,7 @@ function repCardsHTML(){
       const last = {};
       mine.forEach(v=>{ const k=String(v.customerCode||''); if(!k) return; const d=v.date||''; if(d>(last[k]||'')) last[k]=d; });
       const myCusts = CUSTOMERS.filter(c=>cities.includes(c.city));
-      stale = myCusts.filter(c=>{ const d = last[String(c.code)]||''; return !d || daysSinceISO(d) >= REP_CARD_STALE_DAYS; }).length;
+      stale = myCusts.filter(c=>{ const d = last[String(c.code)]||''; return !d || daysSince(d) >= REP_CARD_STALE_DAYS; }).length;
     }
     const row = B.map[r.id];
     // ربط حساب المستخدم بالمندوب: users.repId === reps.id (مفيش username على مستند المندوب)
