@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.12)</title>
+<title>Ziedane CRM (v4.14)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1193,6 +1193,24 @@ html[data-mode=dark] .smallMuted{color:var(--gray-500);}
 .rcFt{display:flex;gap:6px;flex-wrap:wrap;}
 .rcFt .btn{flex:1;}
 @media(max-width:520px){.rcGrid{grid-template-columns:repeat(2,1fr);}}
+
+/* ===== v4.13: صقل الشكل الاحترافي (ألوان هادئة + ظلال موحّدة) ===== */
+:root{--shadow-soft:0 1px 2px rgba(15,40,60,.05),0 4px 14px rgba(15,40,60,.06)}
+.card{border:1px solid var(--line);box-shadow:var(--shadow-soft)}
+.ceoKc{border-top:0;border:1px solid var(--line);box-shadow:var(--shadow-soft);border-radius:14px;padding:13px 14px 9px;transition:transform .15s,box-shadow .15s}
+.ceoKc:before{content:"";position:absolute;inset-inline-start:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--kc,var(--teal))}
+.ceoKc:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,40,60,.10)}
+.ceoKc b{font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.goalCard{background:#fff;box-shadow:var(--shadow-soft);border-color:var(--line)}
+.goalCard:before{height:3px;opacity:.9}
+.gBar{height:8px;background:#eaf1ef}
+.hkCard,.hkTile{border:1px solid var(--line);box-shadow:var(--shadow-soft)}
+.hkTile{border-radius:14px}
+.ceoSec{font-weight:800;font-size:14.5px;color:var(--gray-900);display:flex;align-items:center;gap:8px}
+.ceoSec:after{content:"";flex:1;height:1px;background:var(--line)}
+table thead th{background:var(--surface2);color:var(--gray-700);font-weight:700;letter-spacing:.1px}
+table tbody tr:hover td{background:color-mix(in srgb,var(--teal) 5%,transparent)}
+canvas{max-width:100%}
 </style>
 
 <script>
@@ -1433,7 +1451,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.12';
+const APP_VERSION = '4.14';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -5023,6 +5041,11 @@ function invMergePreservedBonus(rows, prevDocs){
   (rows || []).forEach(r=>{
     const c = String(r.itemCode != null ? r.itemCode : '').trim();
     const old = (c ? byCode.get(c) : null) || byName.get(normalizeArabicKey(r.itemName || '') + '|' + normalizeArabicKey(r.company || '')) || null;
+    if(old){   // v4.14: التواريخ والكود مش بتتمسح لو الملف الجديد مفيهوش الأعمدة دي
+      if(!('lastSale' in r) && old.lastSale) r.lastSale = old.lastSale;
+      if(!('lastPurchase' in r) && old.lastPurchase) r.lastPurchase = old.lastPurchase;
+      if(!('itemCode' in r) && old.itemCode) r.itemCode = old.itemCode;
+    }
     if(old && !('bonusTiers' in r)){
       if(Array.isArray(old.bonusTiers)){ r.bonusTiers = old.bonusTiers.slice(); if(old.bonusTiers.length) keptTiers++; }   // v4.01: حتى لو فاضية صريحة تفضل فاضية
       else { const one = invParseTier(old.bonus); if(one){ r.bonusTiers = [one.qty + '+' + one.bonusQty]; keptTiers++; } }
@@ -5709,6 +5732,7 @@ async function handleInventoryExcelImport(file){
     const ci = {code:codeI, name:nm>=0?nm:(nm2>=0?nm2:0+o), co:colIdx(hd,['الشركه'],1+o), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['سعر الجمهور','الجمهور'],2+o),
       disc:colIdx(hd,['خصم'],3+o), val:colIdx(hd,['الاجمالي','القيمه'],-1), cost:colIdx(hd,['متوسط الشراء','سعر الشراء'],-1), qty:colIdx(hd,['الكميه','كميه','الرصيد','رصيد'],4+o),
       buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5+o), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6+o), bns:colIdx(hd,['البونص','بونص','شرائح البونص'],-1)};
+    ['buy','sell'].forEach(k=>{ if(ci[k]>=hd.length) ci[k] = -1; });   // v4.14: الملف مفيهوش عمود التاريخ أصلاً
     const hasHeads = hd.some(x=>normHead(x).includes('الصنف'));
     const g = (r,k)=>ci[k]>=0 ? r[ci[k]] : '';
     const rows = sh.rows.filter(r=>r && r[ci.name] && !isTotalRowLabel(r[ci.name])).map(r=>({
@@ -5722,14 +5746,14 @@ async function handleInventoryExcelImport(file){
       ...(ci.val>=0 && parseNum(g(r,'val'))>0 ? {value: parseNum(g(r,'val'))} : {}),
       ...(ci.cost>=0 && parseNum(g(r,'cost'))>0 ? {avgCost: parseNum(g(r,'cost'))} : {}),
       ...(ci.bns>=0 ? invBonusCellPatch(String(g(r,'bns')??'')) : {}),
-      lastPurchase: parseXlDate(g(r,'buy')) || '',
-      lastSale: parseXlDate(g(r,'sell')) || ''
+      ...(ci.buy>=0 ? {lastPurchase: parseXlDate(g(r,'buy')) || ''} : {}),   // v4.14: لو الملف مفيهوش عمود التاريخ منلمسش التاريخ القديم
+      ...(ci.sell>=0 ? {lastSale: parseXlDate(g(r,'sell')) || ''} : {})
     }));
-    const noDates = rows.filter(r=>!r.lastSale).length;
+    const noDates = ci.sell>=0 ? rows.filter(r=>!r.lastSale).length : 0;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
     showImportPreview('المخزون', ['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر بيع','آخر شراء','البونص'],
-      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',r.lastSale?invDateTxt(r.lastSale):'متباعش',r.lastPurchase?invDateTxt(r.lastPurchase):'',Array.isArray(r.bonusTiers)?r.bonusTiers.join(' · '):'']),
+      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',ci.sell<0 ? '—' : (r.lastSale?invDateTxt(r.lastSale):'متباعش'),ci.buy<0 ? '—' : (r.lastPurchase?invDateTxt(r.lastPurchase):''),Array.isArray(r.bonusTiers)?r.bonusTiers.join(' · '):'']),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
         // v3.98: بنقرا المستندات الحالية الأول وبنرجّع لها البونص قبل الاستبدال
@@ -5766,6 +5790,16 @@ async function handleBonusExcelImport(file){
     }));
     { const z = rows.filter(r=>!r.qty || !r.bonusQty).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} كميتهم أو البونص صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
+    /* v4.14: مطابقة العروض مع المخزون الحالي (بالاسم + الشركة) */
+    let bnNote = '';
+    try{
+      const invKeys = new Set((INVENTORY||[]).map(x=>normalizeArabicKey(x.itemName)+'|'+normalizeArabicKey(x.company)));
+      if(invKeys.size){
+        const hit = rows.filter(r=>invKeys.has(normalizeArabicKey(r.itemName)+'|'+normalizeArabicKey(r.company))).length;
+        const items = new Set(rows.map(r=>normalizeArabicKey(r.itemName)+'|'+normalizeArabicKey(r.company))).size;
+        bnNote = `<div style="background:#E8F6F0;border:1px solid #9fd8c3;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">✔ ${rows.length} شريحة بونص لـ ${items} صنف · <b>${hit}</b> شريحة مطابقة لأصناف موجودة في المخزون${rows.length-hit?` · ${rows.length-hit} مش موجودة في المخزون الحالي (هتظهر أول ما الصنف يتضاف)`:''}.</div>`;
+      }
+    }catch(e){ console.warn('bonus note', e); }
     showImportPreview('عروض البونص', ['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'],
       rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.qty,r.bonusQty]),
       async ()=>{
@@ -5774,7 +5808,7 @@ async function handleBonusExcelImport(file){
     autoRefreshTicker();
         logAudit('import','bonusOffers', `استيراد ${rows.length} عرض بونص من ملف ${file.name}`);
         toast('تم تحديث عروض البونص بنجاح ✔','ok');
-      });
+      }, bnNote);
   }catch(e){
     console.error(e);
     toast('فشل استيراد الملف - تأكد من أسماء الأعمدة (كود الصنف، اسم الصنف، اسم الشركة، الكمية، البونص)','err');
@@ -9828,6 +9862,18 @@ function drawReportCharts(){
   const dailyData = days.map(d=>VISITS.filter(v=>v.date===d).length);
   mkChart('chTrend','line',{labels:days.map(d=>d.slice(5)),datasets:[{label:'زيارات',data:dailyData,borderColor:'#0F7A6B',backgroundColor:'rgba(15,122,107,.12)',tension:.3,fill:true}]},{plugins:{legend:{display:false}}});
 }
+/* v4.13: ثيم موحّد لكل الرسوم البيانية (يتطبّق على كل الرسوم تلقائياً) */
+if(window.Chart){ try{
+  const D=Chart.defaults; D.font.family="'Segoe UI',Tahoma,Arial,sans-serif"; D.font.size=12;
+  D.animation={duration:450,easing:'easeOutQuart'};
+  D.elements.bar.borderRadius=6; D.elements.bar.borderSkipped=false;
+  D.elements.line.tension=.35; D.elements.line.borderWidth=2.5;
+  D.elements.point.radius=0; D.elements.point.hoverRadius=5; D.elements.point.hitRadius=14;
+  D.datasets.bar.maxBarThickness=44;
+  D.plugins.legend.labels.usePointStyle=true; D.plugins.legend.labels.boxWidth=8; D.plugins.legend.labels.padding=14;
+  const T=D.plugins.tooltip; T.backgroundColor='rgba(15,42,38,.94)'; T.padding=10; T.cornerRadius=10; T.boxPadding=4; T.usePointStyle=true; T.titleFont={weight:'700',size:12}; T.bodyFont={size:12}; T.rtl=true; T.textDirection='rtl';
+  D.scale.grid.color='rgba(120,140,140,.14)'; D.scale.grid.tickLength=0; D.scale.border.display=false;
+}catch(e){ console.warn('chart theme', e); } }
 if(window.Chart && !Chart.registry.plugins.get('pctLbl')) Chart.register({id:'pctLbl', afterDatasetsDraw(ch){
   if(!['chCityShare','chSAPay'].includes(ch.canvas.id)) return;
   const m = ch.getDatasetMeta(0), d = ch.data.datasets[0].data, t = d.reduce((a,b)=>a+b,0), x = ch.ctx; if(!t) return;
@@ -10296,9 +10342,16 @@ async function handleCustomerSalesExcelImport(file){
     /* v4.07: بنقرا الأعمدة بأسمائها: مبيعات يناير…ديسمبر + مرتجع يناير…ديسمبر (اختياري) */
     const sh = await parseExcelSheet(file), rawRows = sh.rows || [];
     const hd = (sh.head||[]).map(normName);
-    const monthCol = i=>{ const L = normName(MONTH_LABELS[i]); const j = hd.indexOf(L); return j>=0 ? j : hd.findIndex(h=>h.includes(L) && !h.includes('مرتجع')); };
-    const retCol = i=>{ const L = normName(MONTH_LABELS[i]); for(const c of ['مرتجع '+MONTH_LABELS[i], MONTH_LABELS[i]+' مرتجع', 'مرتجع'+MONTH_LABELS[i]]){ const j = hd.indexOf(normName(c)); if(j>=0) return j; } return hd.findIndex(h=>h.includes('مرتجع') && h.includes(L)); };
+    /* v4.14: أسماء الشهور بتتقرا بكل الصيغ المعروفة (يونبو/يونيه/يونية…) + الإنجليزي، والشهر الناقص بيتستنتج من مكانه بين جيرانه */
+    const MALIAS = [['يناير','jan','january'],['فبراير','feb','february'],['مارس','mar','march'],['ابريل','apr','april','ابرايل'],['مايو','may','ماي'],['يونيو','يونبو','يونيه','يونية','يوني','jun','june','يونو'],['يوليو','يوليه','يولية','jul','july','يولو'],['اغسطس','aug','august'],['سبتمبر','sep','sept','september','سبتبمر'],['اكتوبر','oct','october','اكتبر'],['نوفمبر','nov','november'],['ديسمبر','dec','december','ديسبمر']].map(a=>a.map(x=>normName(x)));
+    const isRetH = h=>h.includes('مرتجع');
+    const monthCol = i=>{ for(const L of MALIAS[i]){ const j = hd.findIndex(h=>h===L && !isRetH(h)); if(j>=0) return j; } for(const L of MALIAS[i]){ const j = hd.findIndex(h=>h.length>2 && h.includes(L) && !isRetH(h)); if(j>=0) return j; } return -1; };
+    const retCol = i=>{ for(const L of MALIAS[i]){ for(const c of ['مرتجع '+L, L+' مرتجع', 'مرتجع'+L]){ const j = hd.indexOf(normName(c)); if(j>=0) return j; } const j = hd.findIndex(h=>isRetH(h) && h.includes(L)); if(j>=0) return j; } return -1; };
     let mIdx = MONTH_LABELS.map((_,i)=>monthCol(i));
+    const inferredMonths = [];
+    for(let i=0;i<12;i++){ if(mIdx[i]<0 && mIdx.some(j=>j>=0)){ const a = i>0 ? mIdx[i-1] : -1, b = i<11 ? mIdx[i+1] : -1; if(a>=0 && b>=0 && b-a===2 && !hd[a+1].includes('مرتجع')){ mIdx[i] = a+1; inferredMonths.push(i); } } }
+    const missingMonths = mIdx.map((j,i)=>j<0?i:-1).filter(i=>i>=0);
+    if(missingMonths.length && missingMonths.length<12) throw new Error('شهور ملقيتهاش في عناوين الأعمدة: '+missingMonths.map(i=>MONTH_LABELS[i]).join('، '));
     const headerless = mIdx.every(j=>j<0);
     if(headerless) mIdx = MONTH_LABELS.map((_,i)=>5+i);                       // الشكل القديم: الأعمدة 6..17
     const rIdx = headerless ? MONTH_LABELS.map(()=>-1) : MONTH_LABELS.map((_,i)=>retCol(i));
@@ -10325,7 +10378,9 @@ async function handleCustomerSalesExcelImport(file){
     });
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
     const sumS = rows.reduce((a,r)=>a+r.total,0), sumR = rows.reduce((a,r)=>a+r.retTotal,0);
-    const noteHTML = `<div style="background:${hasRet?'#E8F6F0':'#FFF4E0'};border:1px solid ${hasRet?'#9fd8c3':'#E0A030'};border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
+    const mTot = MONTH_KEYS.map(k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0));
+    const mStrip = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin-bottom:10px;">${MONTH_LABELS.map((l,i)=>`<div style="background:${mTot[i]===0?'#FDECEA':'#F1F7F5'};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:11px;color:#6b7c78;">${l}${inferredMonths.includes(i)?' ⚠️':''}</div><div style="font-weight:800;font-size:13px;">${Math.round(mTot[i]).toLocaleString('en-US')}</div></div>`).join('')}</div>${inferredMonths.length?`<div style="background:#FFF4E0;border:1px solid #E0A030;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">⚠️ عنوان عمود ${inferredMonths.map(i=>MONTH_LABELS[i]).join('، ')} مش مكتوب صح في الملف — اتقرا من مكانه بين الشهور اللي جنبه. راجع الرقم فوق.</div>`:''}`;
+    const noteHTML = mStrip + `<div style="background:${hasRet?'#E8F6F0':'#FFF4E0'};border:1px solid ${hasRet?'#9fd8c3':'#E0A030'};border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
       ${hasRet ? `✔ الملف فيه أعمدة مرتجع · مبيعات ${fmtMoney(sumS)} − مرتجع ${fmtMoney(sumR)} = <b>صافي ${fmtMoney(sumS-sumR)}</b>` : `⚠️ الملف مفيهوش أعمدة مرتجع (مرتجع يناير … مرتجع ديسمبر) — كل المرتجع هيتسجل صفر، والأرقام هتفضل إجمالي قبل المرتجع.`}
       ${retNeg?`<br>⚠️ ${retNeg} عميل فيهم إجمالي مرتجع سالب (اتسجل زي ما هو في الملف).`:''}
       ${retOver?`<br>⚠️ ${retOver} حالة مرتجع أكبر من المبيعات في نفس الشهر (الصافي بيطلع سالب).`:''}
