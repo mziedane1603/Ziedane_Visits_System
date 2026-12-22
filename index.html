@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.14)</title>
+<title>Ziedane CRM (v4.15)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1451,7 +1451,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.14';
+const APP_VERSION = '4.15';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -3658,7 +3658,7 @@ function homeGoalsHTML(){
   /* v4.07: سطر صريح تحت الكارت: مبيعات − مرتجع = صافي، أو تنبيه إن المرتجع مش محمّل */
   const retLine = (sales, ret, loaded)=> loaded
     ? `<div class="smallMuted" style="margin:0 0 4px;font-size:11.5px;">مبيعات ${fk(sales)} − مرتجع ${fk(ret)} = <b>صافي ${fk(sales-ret)}</b></div>`
-    : `<div class="gWarn">⚠️ المرتجع مش محمّل — الرقم إجمالي قبل المرتجع</div>`;
+    : '';
   const mRet = sum('retSales'), mRetLoaded = mRows.some(c=>c.retLoaded);
   const monthCard = card('#0F7A6B','📅 الشهر الحالي - '+MONTH_FULL[mo-1],
     (mRows.length?'من مبيعات المدن · حتى '+String(mRows[0].date||'').slice(5).replace('-','/'):'مفيش شيت مبيعات مدن للشهر ده')+(mRows.length?(mRetLoaded?' · صافي بعد المرتجع':''):''),
@@ -5265,13 +5265,13 @@ function inventoryTableHTML(list){
   const hot = d=>d.hot ? '<span class="invHot">الحق</span>' : '', price = d=>invNumTxt(d.i.publicPrice), nm = d=>escapeHTML(d.i.itemName||''), co = d=>d.i.company ? `<span class="invCo">${escapeHTML(d.i.company)}</span>` : '';
   let body;
   if(!rows.length) body = `<div class="emptyState"><div class="t">لا توجد أصناف مطابقة</div></div>`;
-  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap invTableWrap"><table class="invTbl"><thead><tr><th class="c-code">الكود</th><th class="c-name">الاسم</th><th class="c-co">الشركة</th><th class="c-qty">الرصيد</th><th class="c-price">سعر الجمهور</th><th class="c-disc">خصم الصيدلي</th><th class="c-bonus">البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td class="c-code">${invCodeCell(d.i)}</td><td class="c-name"><span class="invNm">${nm(d)}</span> ${hot(d)}</td><td class="c-co">${d.i.company?`<span class="invCo">${escapeHTML(d.i.company)}</span>`:invDash()}</td><td class="c-qty">${invHas(d.i.quantity)?`<span class="invQtyCell"><b>${invNumTxt(d.i.quantity)}</b><span class="invMini"><i style="width:${d.pct}%"></i></span></span>`:invDash()}</td><td class="c-price">${invHas(d.i.publicPrice)?`<span class="invNum">${invNumTxt(d.i.publicPrice)}</span>`:invDash()}</td><td class="c-disc">${invHas(d.i.pharmacyDiscount)?`<span class="invPct">${Number(d.i.pharmacyDiscount)}%</span>`:invDash()}</td><td class="c-bonus">${d.tiers.length?tiers(d):invDash()}</td></tr>`).join('')}</tbody></table></div>`;
+  else if(invView.mode==='table' && !isSimpleUser()) body = `<div class="tableWrap invTableWrap"><table class="invTbl"><thead><tr><th class="c-name">الاسم</th><th class="c-co">الشركة</th><th class="c-qty">الرصيد</th><th class="c-price">سعر الجمهور</th><th class="c-disc">خصم الصيدلي</th><th class="c-bonus">البونص</th></tr></thead><tbody>${rows.map(d=>`<tr class="${LV[d.lv][0]} ${d.hot?'isHot':''}"><td class="c-name"><span class="invNm">${nm(d)}</span> ${hot(d)}</td><td class="c-co">${d.i.company?`<span class="invCo">${escapeHTML(d.i.company)}</span>`:invDash()}</td><td class="c-qty">${invHas(d.i.quantity)?`<span class="invQtyCell"><b>${invNumTxt(d.i.quantity)}</b><span class="invMini"><i style="width:${d.pct}%"></i></span></span>`:invDash()}</td><td class="c-price">${invHas(d.i.publicPrice)?`<span class="invNum">${invNumTxt(d.i.publicPrice)}</span>`:invDash()}</td><td class="c-disc">${invHas(d.i.pharmacyDiscount)?`<span class="invPct">${Number(d.i.pharmacyDiscount)}%</span>`:invDash()}</td><td class="c-bonus">${d.tiers.length?tiers(d):invDash()}</td></tr>`).join('')}</tbody></table></div>`;
   else if(isSimpleUser() && invView.mode==='full') body = `<div class="invFull">${rows.map(d=>{
       const pr = Number(d.i.publicPrice), dc = Number(d.i.pharmacyDiscount), net = (pr>0 && dc>0) ? pr*(1-dc/100) : null;
       const f = (l,v)=>`<div class="ifCell"><span>${l}</span><b>${v}</b></div>`;
       return `<div class="invFullItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
         <div class="ifHead"><span class="invName">${nm(d)} ${hot(d)}</span>${co(d)}</div>
-        <div class="ifGrid">${f('الكود', escapeHTML(invCodeTxt(d.i)))}${f('سعر الجمهور', invHas(d.i.publicPrice) ? fm(pr)+' ج' : invDash())}${f('خصم الصيدلي', invHas(d.i.pharmacyDiscount) ? dc+'%' : invDash())}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('الرصيد', invNumTxt(d.i.quantity))}${f('الحالة', LV[d.lv][1])}</div>
+        <div class="ifGrid">${f('سعر الجمهور', invHas(d.i.publicPrice) ? fm(pr)+' ج' : invDash())}${f('خصم الصيدلي', invHas(d.i.pharmacyDiscount) ? dc+'%' : invDash())}${net!=null ? f('بعد الخصم', fm(Math.round(net*100)/100)+' ج') : ''}${f('الرصيد', invNumTxt(d.i.quantity))}${f('الحالة', LV[d.lv][1])}</div>
         ${d.tiers.length ? `<div class="ifBonus"><span>البونص:</span> ${tiers(d)}</div>` : ''}</div>`; }).join('')}</div>`;
   else if(invView.mode==='list' || isSimpleUser()) body = `<div class="invList">${rows.map(d=>`<div class="invRow ${LV[d.lv][0]} ${d.hot?'isHot':''}"><div class="invRowTop"><span class="invName">${nm(d)} ${hot(d)}</span><span class="invPrice">${invHas(d.i.publicPrice)?invNumTxt(d.i.publicPrice)+'<small>ج</small>':invDash()}</span></div><div class="invRowBot">${!invHas(d.i.pharmacyDiscount)?invDash():(Number(d.i.pharmacyDiscount)!==0?'<span class="invDiscChip">خصم <bdi>'+d.i.pharmacyDiscount+'%</bdi></span>':'')}<span class="invMini"><i style="width:${d.pct}%"></i></span><span class="invQty"><b>${invNumTxt(d.i.quantity)}</b> ${LV[d.lv][1]}</span>${d.tiers.length?tiers(d):invDash()}${co(d)}</div></div>`).join('')}</div>`;
   else body = `<div class="invGrid">${rows.map(d=>`<div class="invItem ${LV[d.lv][0]} ${d.hot?'isHot':''}">
@@ -5726,17 +5726,16 @@ async function handleInventoryExcelImport(file){
     toast('جاري قراءة ملف المخزون...','warn');
     const sh = await parseExcelSheet(file), hd = sh.head;
     const codeI = hd.findIndex(x=>/^(كود|رقم)\s*(ال)?صنف|^كود$/.test(normHead(x)));
-    const o = codeI>=0 ? 1 : 0; // لو فيه عمود كود بنزق الترتيب الاحتياطي عمود
+    const o = codeI>=0 ? 1 : 0; // v4.15: الكود مش بيتخزن ولا بيتعرض - بس لو الملف فيه عمود كود بنتخطاه
     const nm = hd.findIndex(x=>{const h=normHead(x); return h.includes('اسم الصنف');});
     const nm2 = hd.findIndex((x,i)=>i!==codeI && normHead(x).includes('الصنف'));
-    const ci = {code:codeI, name:nm>=0?nm:(nm2>=0?nm2:0+o), co:colIdx(hd,['الشركه'],1+o), pay:colIdx(hd,['حاله الدفع','الدفع'],-1), price:colIdx(hd,['سعر الجمهور','الجمهور'],2+o),
-      disc:colIdx(hd,['خصم'],3+o), val:colIdx(hd,['الاجمالي','القيمه'],-1), cost:colIdx(hd,['متوسط الشراء','سعر الشراء'],-1), qty:colIdx(hd,['الكميه','كميه','الرصيد','رصيد'],4+o),
-      buy:colIdx(hd,['اخر شراء','اخر تاريخ شراء','تاريخ شراء'],5+o), sell:colIdx(hd,['اخر تاريخ بيع','اخر بيع','تاريخ بيع'],6+o), bns:colIdx(hd,['البونص','بونص','شرائح البونص'],-1)};
+    const ci = {code:codeI, name:nm>=0?nm:(nm2>=0?nm2:0+o), co:colIdx(hd,['الشركه'],1+o), pay:-1, price:colIdx(hd,['سعر الجمهور','الجمهور'],2+o),
+      disc:colIdx(hd,['خصم'],3+o), val:-1, cost:-1, qty:colIdx(hd,['الكميه','كميه','الرصيد','رصيد'],4+o),
+      buy:-1, sell:-1, bns:colIdx(hd,['البونص','بونص','شرائح البونص'],-1)};
     ['buy','sell'].forEach(k=>{ if(ci[k]>=hd.length) ci[k] = -1; });   // v4.14: الملف مفيهوش عمود التاريخ أصلاً
     const hasHeads = hd.some(x=>normHead(x).includes('الصنف'));
     const g = (r,k)=>ci[k]>=0 ? r[ci[k]] : '';
     const rows = sh.rows.filter(r=>r && r[ci.name] && !isTotalRowLabel(r[ci.name])).map(r=>({
-      ...(ci.code>=0 && String(g(r,'code')??'').trim() ? {itemCode: String(g(r,'code')).trim()} : {}),
       itemName: String(g(r,'name')??'').trim(),
       company: String(g(r,'co')??'').trim(),
       ...(hasHeads && ci.pay>=0 && String(g(r,'pay')).trim() ? {paymentStatus: String(g(r,'pay')).trim()} : {}),
@@ -5752,8 +5751,8 @@ async function handleInventoryExcelImport(file){
     const noDates = ci.sell>=0 ? rows.filter(r=>!r.lastSale).length : 0;
     { const z = rows.filter(r=>!r.publicPrice || !r.quantity).length; if(rows.length && z/rows.length>0.3) toast(`تنبيه: ${z} صف من ${rows.length} سعرهم أو كميتهم صفر - راجع الأعمدة`,'warn'); }
     if(!rows.length){ toast('لم يتم العثور على بيانات صالحة في الملف','err'); return; }
-    showImportPreview('المخزون', ['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر بيع','آخر شراء','البونص'],
-      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.paymentStatus||'',r.publicPrice,r.pharmacyDiscount,r.quantity,r.value||'',r.avgCost||'',ci.sell<0 ? '—' : (r.lastSale?invDateTxt(r.lastSale):'متباعش'),ci.buy<0 ? '—' : (r.lastPurchase?invDateTxt(r.lastPurchase):''),Array.isArray(r.bonusTiers)?r.bonusTiers.join(' · '):'']),
+    showImportPreview('المخزون', ['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','البونص'],
+      rows.map(r=>[r.itemName,r.company,r.publicPrice,r.pharmacyDiscount,r.quantity,Array.isArray(r.bonusTiers)?r.bonusTiers.join(' · '):'']),
       async ()=>{
         toast(`جاري استبدال بيانات المخزون (${rows.length} صنف)...`,'warn');
         // v3.98: بنقرا المستندات الحالية الأول وبنرجّع لها البونص قبل الاستبدال
@@ -5782,7 +5781,6 @@ async function handleBonusExcelImport(file){
     const hasCode = /^(كود|رقم)/.test(normHead(sh.head[0]));
     const o = hasCode ? 1 : 0;
     const rows = rawRows.filter(r=>r && r[o] && !isTotalRowLabel(r[o])).map(r=>({
-      ...(hasCode && String(r[0]??'').trim() ? {itemCode: String(r[0]).trim()} : {}),
       itemName: String(r[o]??'').trim(),
       company: String(r[1+o]??'').trim(),
       qty: parseNum(r[2+o])||0,
@@ -5800,8 +5798,8 @@ async function handleBonusExcelImport(file){
         bnNote = `<div style="background:#E8F6F0;border:1px solid #9fd8c3;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">✔ ${rows.length} شريحة بونص لـ ${items} صنف · <b>${hit}</b> شريحة مطابقة لأصناف موجودة في المخزون${rows.length-hit?` · ${rows.length-hit} مش موجودة في المخزون الحالي (هتظهر أول ما الصنف يتضاف)`:''}.</div>`;
       }
     }catch(e){ console.warn('bonus note', e); }
-    showImportPreview('عروض البونص', ['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'],
-      rows.map(r=>[r.itemCode||'',r.itemName,r.company,r.qty,r.bonusQty]),
+    showImportPreview('عروض البونص', ['اسم الصنف','اسم الشركة','الكمية','البونص'],
+      rows.map(r=>[r.itemName,r.company,r.qty,r.bonusQty]),
       async ()=>{
         toast(`جاري استبدال بيانات البونص (${rows.length} عرض)...`,'warn');
         await replaceCollectionData('bonusOffers', rows);
@@ -5811,7 +5809,7 @@ async function handleBonusExcelImport(file){
       }, bnNote);
   }catch(e){
     console.error(e);
-    toast('فشل استيراد الملف - تأكد من أسماء الأعمدة (كود الصنف، اسم الصنف، اسم الشركة، الكمية، البونص)','err');
+    toast('فشل استيراد الملف - تأكد من أسماء الأعمدة (اسم الصنف، اسم الشركة، الكمية، البونص)','err');
   }
 }
 
@@ -9394,7 +9392,7 @@ async function importSalesSheet(file){
     const warns = salesSheetWarnings(P);
     const importDate = todayISO(), noTarget = P.cities.filter(c=>!targetFor('br',c.city) && !targetFor('am',c.city) && !targetFor('pm',c.city)).map(c=>c.city);
     const pctTxt = c=>{ const b = targetFor('br',c.city); return b && b.s>0 ? Math.round(c.netSales/b.s*100)+'%' : '-'; };
-    showImportPreview(`شيت المبيعات - ${P.customers.length} عميل في ${P.cities.length} مدينة · ${P.diag.retLoaded?'صافي '+fmtMoney(P.diag.sumCities)+' (مرتجع '+fmtMoney(P.diag.retTotal)+')':'إجمالي '+fmtMoney(P.diag.sumCities)+' · مفيش مرتجع في الشيت'}${warns.length?' ⚠️ '+warns.length+' ملاحظة (اتعرضت فوق)':' ✔ مفيش ملاحظات'}${noTarget.length?' ⚠️ مدن بدون هدف: '+noTarget.join('، '):''}`,
+    showImportPreview(`شيت المبيعات - ${P.customers.length} عميل في ${P.cities.length} مدينة · ${P.diag.retLoaded?'صافي '+fmtMoney(P.diag.sumCities)+' (مرتجع '+fmtMoney(P.diag.retTotal)+')':'صافي '+fmtMoney(P.diag.sumCities)}${warns.length?' ⚠️ '+warns.length+' ملاحظة (اتعرضت فوق)':' ✔ مفيش ملاحظات'}${noTarget.length?' ⚠️ مدن بدون هدف: '+noTarget.join('، '):''}`,
       ['المدينة','صباحي','عملاء','مسائي','عملاء',P.diag.retLoaded?'مرتجع':null,'الصافي','عملاء','% الهدف'].filter(x=>x!==null),
       P.cities.map(c=>[c.city,c.amSales,c.amCustomers,c.pmSales,c.pmCustomers].concat(P.diag.retLoaded?[c.retSales]:[], [c.netSales,c.customersActive,pctTxt(c)])),
       async ()=>{
@@ -9403,7 +9401,7 @@ async function importSalesSheet(file){
         const cityDocs = P.cities.map(c=>{ const b = targetFor('br',c.city); return {...c, salesTarget:b?b.s:0, customerTarget:b?b.n:0, retSales:c.retSales||0, retLoaded:!!P.diag.retLoaded}; });
         await replaceCollectionDataByDate('citySales', cityDocs, importDate);
         logAudit('import','salesAnalytics', `استيراد شيت المبيعات ${file.name}: ${P.customers.length} عميل، ${P.cities.length} مدينة (تحليل المبيعات + مبيعات المدن ليوم ${importDate})`);
-        toast(P.diag.retLoaded?'تم تحديث تحليل المبيعات ومبيعات المدن (صافي بعد المرتجع) ✔':'تم تحديث تحليل المبيعات ومبيعات المدن من نفس الشيت ✔ (مفيش مرتجع)','ok');
+        toast(P.diag.retLoaded?'تم تحديث تحليل المبيعات ومبيعات المدن (صافي بعد المرتجع) ✔':'تم تحديث تحليل المبيعات ومبيعات المدن من نفس الشيت ✔','ok');
         setTimeout(()=>pruneCitySalesHistory(true), 3000);
       }, warns.length ? `<div style="background:#FFF4E0;border:1px solid #E0A030;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;"><b>⚠️ راجع قبل التأكيد:</b><ul style="margin:6px 18px 0;">${warns.map(w=>`<li>${escapeHTML(w)}</li>`).join('')}</ul></div>` : `<div style="background:#E8F6F0;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">✔ فحص الشيت: مفيش مدن فاضية ولا أكواد مكررة، ومجموع العملاء = مجموع المدن.</div>`);
   }catch(e){
@@ -10380,8 +10378,8 @@ async function handleCustomerSalesExcelImport(file){
     const sumS = rows.reduce((a,r)=>a+r.total,0), sumR = rows.reduce((a,r)=>a+r.retTotal,0);
     const mTot = MONTH_KEYS.map(k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0));
     const mStrip = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin-bottom:10px;">${MONTH_LABELS.map((l,i)=>`<div style="background:${mTot[i]===0?'#FDECEA':'#F1F7F5'};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:11px;color:#6b7c78;">${l}${inferredMonths.includes(i)?' ⚠️':''}</div><div style="font-weight:800;font-size:13px;">${Math.round(mTot[i]).toLocaleString('en-US')}</div></div>`).join('')}</div>${inferredMonths.length?`<div style="background:#FFF4E0;border:1px solid #E0A030;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">⚠️ عنوان عمود ${inferredMonths.map(i=>MONTH_LABELS[i]).join('، ')} مش مكتوب صح في الملف — اتقرا من مكانه بين الشهور اللي جنبه. راجع الرقم فوق.</div>`:''}`;
-    const noteHTML = mStrip + `<div style="background:${hasRet?'#E8F6F0':'#FFF4E0'};border:1px solid ${hasRet?'#9fd8c3':'#E0A030'};border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
-      ${hasRet ? `✔ الملف فيه أعمدة مرتجع · مبيعات ${fmtMoney(sumS)} − مرتجع ${fmtMoney(sumR)} = <b>صافي ${fmtMoney(sumS-sumR)}</b>` : `⚠️ الملف مفيهوش أعمدة مرتجع (مرتجع يناير … مرتجع ديسمبر) — كل المرتجع هيتسجل صفر، والأرقام هتفضل إجمالي قبل المرتجع.`}
+    const noteHTML = mStrip + `<div style="background:#E8F6F0;border:1px solid #9fd8c3;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
+      ${hasRet ? `✔ الملف فيه أعمدة مرتجع · مبيعات ${fmtMoney(sumS)} − مرتجع ${fmtMoney(sumR)} = <b>صافي ${fmtMoney(sumS-sumR)}</b>` : `✔ ${rows.length} عميل · صافي المبيعات <b>${fmtMoney(sumS)}</b>`}
       ${retNeg?`<br>⚠️ ${retNeg} عميل فيهم إجمالي مرتجع سالب (اتسجل زي ما هو في الملف).`:''}
       ${retOver?`<br>⚠️ ${retOver} حالة مرتجع أكبر من المبيعات في نفس الشهر (الصافي بيطلع سالب).`:''}
       ${hasRet?`<br><span class="smallMuted">${rows.filter(r=>r.retTotal===0).length} عميل من ${rows.length} مرتجعهم صفر.</span>`:''}
@@ -10394,7 +10392,7 @@ async function handleCustomerSalesExcelImport(file){
         await replaceCollectionDataByYear('customerSales', rows, year);
         customerSalesFilters.year = year;
         logAudit('import','customerSales', `استيراد مبيعات سنة ${year} - ${rows.length} عميل · مبيعات ${Math.round(sumS*100)/100} · مرتجع ${Math.round(sumR*100)/100} · صافي ${Math.round((sumS-sumR)*100)/100} من ملف ${file.name}`);
-        toast(hasRet?'تم تحديث مبيعات العملاء (صافي بعد المرتجع) ✔':'تم تحديث مبيعات العملاء ✔ (مفيش مرتجع في الملف)','ok');
+        toast('تم تحديث مبيعات العملاء ✔','ok');
         await addMissingCustomersFromSales(rows);
       }, noteHTML);
   }catch(e){
@@ -11005,7 +11003,7 @@ function viewAuditLog(){
   `;
 }
 
-const IMPORT_KINDS = [['customers','👥 قاعدة العملاء'],['customerSales','📈 مبيعات العملاء'],['salesAnalytics','🔬 شيت المبيعات (تحليل)'],['citySales','🏙️ مبيعات المدن'],['claims','💵 المطالبات'],['inventory','📦 المخزون'],['bonusOffers','🎁 البونص'],['plannedVisits','🗺️ خطة الزيارات']];
+const IMPORT_KINDS = [['customers','👥 قاعدة العملاء'],['customerSales','📈 مبيعات العملاء'],['salesAnalytics','🔬 شيت المبيعات (تحليل)'],['citySales','🏙️ مبيعات المدن'],['claims','💵 المطالبات'],['inventory','📦 المخزون'],['bonusOffers','🎁 البونص']];
 async function loadImportSummary(){
   const w = document.getElementById('importSummaryWrap'); if(!w) return;
   try{
@@ -11020,63 +11018,12 @@ async function loadImportSummary(){
 /* ---------- مركز الرفع: كل شيتات الاستيراد في مكان واحد (أدمن) ---------- */
 const IMPORT_CENTER = [
   {k:'salesAnalytics', ic:'🔬', t:'شيت المبيعات اليومي', d:'تحليل المبيعات + مبيعات المدن (نفس الشيت)', h:'handleCitySalesExcelImport', exp:"impExport('citysales')", tpl:null},
-  {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر + مرتجع يناير…مرتجع ديسمبر (اختياري) · الصافي = مبيعات − مرتجع', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
+  {k:'customerSales', ic:'📈', t:'مبيعات العملاء (السنوي)', d:'كود، اسم، مدينة، منطقة، حالة الدفع + يناير…ديسمبر (صافي المبيعات)', h:'handleCustomerSalesExcelImport', exp:"impExport('custsales')", tpl:"impTemplate('custsales')"},
   {k:'claims', ic:'💵', t:'المطالبات', d:'أعمدة الفترات (14-11 ← 13-12 …)', h:'handleClaimsExcelImport', exp:"impExport('claims')", tpl:"impTemplate('claims')"},
   {k:'customers', ic:'👥', t:'قاعدة العملاء', d:'بيدمج مع الموجود ومفيش حذف لأي عميل', h:'handleCustomersExcelImport', exp:'exportCustomersFiltered()', tpl:'exportCustomersTemplate()'},
-  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · بيقرا الأعمدة بأسمائها (كود الصنف أول عمود، حالة الدفع، الإجمالي، متوسط الشراء، آخر بيع، آخر شراء)', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
-  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة · الأعمدة: كود الصنف، اسم الصنف، الشركة، الكمية، البونص', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"},
-  {k:'plannedVisits', ic:'🗺️', t:'خطة الزيارات', d:'التاريخ، المندوب، كود العميل، (ترتيب) · بيستبدل خطة نفس المندوب والتاريخ بس', h:'handlePlanExcelImport', exp:'planExport()', tpl:'planTemplate()'}
+  {k:'inventory', ic:'📦', t:'المخزون', d:'بيستبدل المخزون بالكامل · الأعمدة: اسم الصنف، اسم الشركة، سعر الجمهور، خصم الصيدلي، الكمية، (البونص اختياري)', h:'handleInventoryExcelImport', exp:"impExport('inventory')", tpl:"impTemplate('inventory')"},
+  {k:'bonusOffers', ic:'🎁', t:'البونص', d:'بيستبدل عروض البونص القديمة · الأعمدة: اسم الصنف، اسم الشركة، الكمية، البونص', h:'handleBonusExcelImport', exp:"impExport('bonus')", tpl:"impTemplate('bonus')"}
 ];
-/* ---------- رفع خطة الزيارات من إكسيل: التاريخ، المندوب، كود العميل، (ترتيب) ---------- */
-async function handlePlanExcelImport(file){
-  if(!file) return;
-  try{
-    toast('جاري قراءة ملف الخطة...','warn');
-    const sh = await parseExcelSheet(file), H = sh.head;
-    const iDate = colIdx(H,['تاريخ','يوم'],0), iRep = colIdx(H,['مندوب'],1), iCode = colIdx(H,['كود العميل','كود'],2), iOrd = colIdx(H,['ترتيب','تسلسل'],-1);
-    const nr = x=>normHead(x).toLowerCase();
-    const yr = new Date().getFullYear();
-    const parseD = v=>{ let d = parseXlDate(v); if(d) return d; const m = String(v==null?'':v).trim().match(/^(\d{1,2})[-\/.](\d{1,2})$/); return m ? yr+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : ''; };
-    const repOf = v=>{ const k = nr(v); if(!k) return null; return REPS.find(r=>r.id===String(v).trim() || nr(r.name)===k || nr(r.username||'')===k || (r.code!=null && nr(r.code)===k)) || REPS.find(r=>nr(r.name).includes(k)); };
-    const good = [], bad = {date:0, rep:0, cust:0, dup:0}, seen = new Set(), ordCount = {};
-    sh.rows.forEach(r=>{
-      if(!r || (r[iDate]==='' && r[iRep]==='' && r[iCode]==='')) return;
-      const date = parseD(r[iDate]); if(!date){ bad.date++; return; }
-      const rp = repOf(r[iRep]); if(!rp){ bad.rep++; return; }
-      const code = String(r[iCode]??'').trim(), c = code && findCustomer(code); if(!c){ bad.cust++; return; }
-      const key = rp.id+'|'+date+'|'+c.code; if(seen.has(key)){ bad.dup++; return; } seen.add(key);
-      const gk = rp.id+'|'+date; ordCount[gk] = (ordCount[gk]||0)+1;
-      const ord = iOrd>=0 ? (parseNum(r[iOrd])||ordCount[gk]) : ordCount[gk];
-      good.push({repId:rp.id, repName:rp.name, date, order:ord, customerCode:c.code, customerName:c.name, city:c.city, area:c.area||''});
-    });
-    if(!good.length){ toast(`مفيش صفوف صالحة (تاريخ غلط ${bad.date}، مندوب مش معروف ${bad.rep}، عميل مش موجود ${bad.cust})`,'err'); return; }
-    const days = new Set(good.map(x=>x.repId+'|'+x.date)).size;
-    const note = `<div class="smallMuted" style="margin-bottom:8px;line-height:1.8;">هيتحدّث <b>${days}</b> يوم/مندوب: الخطة القديمة لنفس المندوب والتاريخ بتتستبدل، وباقي الأيام مبتتمسش.${(bad.date||bad.rep||bad.cust||bad.dup)?`<br>⏭ صفوف متجاهلة: تاريخ غلط ${bad.date} · مندوب مش معروف ${bad.rep} · عميل مش موجود ${bad.cust} · مكرر ${bad.dup}`:''}</div>`;
-    showImportPreview('خطة الزيارات', ['التاريخ','المندوب','كود العميل','العميل','الترتيب'], good.map(x=>[invDateTxt(x.date),x.repName,x.customerCode,x.customerName,x.order]),
-      async ()=>{
-        toast(`جاري رفع الخطة (${good.length} زيارة)...`,'warn');
-        try{
-          const ops = [], groups = new Map();
-          good.forEach(x=>{ const k = x.repId+'|'+x.date; if(!groups.has(k)) groups.set(k,[x.repId,x.date]); });
-          for(const [rid,d] of groups.values()){
-            const old = await db.collection('plannedVisits').where('repId','==',rid).where('date','==',d).get();
-            old.docs.forEach(o=>ops.push(b=>b.delete(o.ref)));
-          }
-          good.forEach(x=>{ const ref = db.collection('plannedVisits').doc(); ops.push(b=>b.set(ref, {repId:x.repId, date:x.date, order:x.order, customerCode:x.customerCode, customerName:x.customerName, city:x.city, area:x.area, createdBy:CURRENT_USER.username, createdAt:firebase.firestore.FieldValue.serverTimestamp()})); });
-          await commitOps(ops, 'رفع الخطة');
-          logAudit('import','plannedVisits', `رفع خطة زيارات: ${good.length} زيارة في ${days} يوم من ملف ${file.name}`);
-          toast('تم رفع خطة الزيارات ✔','ok');
-        }catch(e){ console.error(e); toast('⚠️ فشل رفع الخطة - راجع الاتصال وحاول تاني','err'); }
-      }, note);
-  }catch(e){ console.error(e); toast('فشل قراءة الملف - الأعمدة: التاريخ، المندوب، كود العميل، (ترتيب)','err'); }
-}
-function planTemplate(){ return xlsxDownload('plan-template.xlsx','plan',['التاريخ','المندوب','كود العميل','ترتيب'],[['2026-12-20',(REPS[0]&&REPS[0].name)||'اسم المندوب','1001',1]]); }
-async function planExport(){
-  const snap = await db.collection('plannedVisits').get();
-  const nm = id=>(REPS.find(r=>r.id===id)||{}).name||id;
-  const rows = snap.docs.map(d=>d.data()).sort((a,b)=>String(a.date).localeCompare(String(b.date))||nm(a.repId).localeCompare(nm(b.repId),'ar')||(a.order||0)-(b.order||0));
-  return xlsxDownload('plan-'+todayISO()+'.xlsx','plan',['التاريخ','المندوب','كود العميل','ترتيب','العميل'], rows.map(x=>[x.date,nm(x.repId),x.customerCode,x.order||'',x.customerName||'']));
-}
 function viewImports(){
   if(CURRENT_USER.role!=='admin') return '<div class="card smallMuted">الصفحة دي للأدمن بس</div>';
   return `<div class="pageHead"><div><h2>📥 مركز الرفع</h2><div class="desc">كل شيتات الاستيراد في مكان واحد، ومعاها آخر مرة اتحدّثت</div></div><button class="btn btn-outline btn-sm" onclick="loadImportCenter()">⟳ تحديث</button></div>
@@ -11576,15 +11523,15 @@ function impExpBtns(kind){
 function claimPeriodKeys(){ const set = new Set(); CLAIMS.forEach(c=>Object.keys(c.periods||{}).forEach(k=>{ const v=c.periods[k]; if(/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && v!=null && v!=='' && !isNaN(Number(v))) set.add(k); })); return [...set].sort(); }
 function impExport(kind){
   const d = todayISO();
-  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء','البونص'], INVENTORY.map(x=>[x.itemCode||'',x.itemName,x.company,x.paymentStatus||'',invHas(x.publicPrice)?x.publicPrice:'',invHas(x.pharmacyDiscount)?x.pharmacyDiscount:'',invHas(x.quantity)?x.quantity:'',x.value||'',x.avgCost||'',x.lastSale||'',x.lastPurchase||'',invBonusTiers(x).map(t=>t.qty+'+'+t.bonusQty).join(' · ')]));
-  if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemCode||'',x.itemName,x.company,x.qty,x.bonusQty]));
+  if(kind==='inventory') return xlsxDownload('inventory-'+d+'.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','البونص'], INVENTORY.map(x=>[x.itemName,x.company,invHas(x.publicPrice)?x.publicPrice:'',invHas(x.pharmacyDiscount)?x.pharmacyDiscount:'',invHas(x.quantity)?x.quantity:'',invBonusTiers(x).map(t=>t.qty+'+'+t.bonusQty).join(' · ')]));
+  if(kind==='bonus') return xlsxDownload('bonus-'+d+'.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'], BONUS_OFFERS.map(x=>[x.itemName,x.company,x.qty,x.bonusQty]));
   if(kind==='claims'){ const pk = claimPeriodKeys(); return xlsxDownload('claims-'+d+'.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(pk.length?pk.map(k=>periodLabel(k)):['صافي المبيعات']), scopeByCity(CLAIMS).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(pk.length?pk.map(k=>(c.periods||{})[k]??''):[c.netSales]))); }
   if(kind==='custsales') return xlsxDownload('customer-sales-'+customerSalesFilters.year+'.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,RET_LABELS,['مبيعات السنة','مرتجع السنة','صافي']), visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year).map(c=>[c.code,c.name,c.city,c.area,c.paymentStatus].concat(MONTH_KEYS.map(k=>c[k]||0),RET_KEYS.map(k=>c[k]||0),[c.total||0,custRetTotal(c),custNetTotal(c)])));
   if(kind==='citysales'){ const dates=[...new Set(visibleCitySales().map(c=>c.date))].sort(), last=dates[dates.length-1]; return xlsxDownload('city-sales-'+(last||d)+'.xlsx','cities',['المدينة','صباحي','عملاء صباحي','مسائي','عملاء مسائي','مرتجع','صافي المبيعات','عملاء نشطين','هدف المبيعات','هدف العملاء'], visibleCitySales().filter(c=>c.date===last).map(c=>[c.city,c.amSales||0,c.amCustomers||0,c.pmSales||0,c.pmCustomers||0,c.retSales||0,c.netSales||0,c.customersActive||0,c.salesTarget||0,c.customerTarget||0])); }
 }
 function impTemplate(kind){
-  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['كود الصنف','اسم الصنف','اسم الشركة','حالة الدفع','سعر الجمهور','خصم الصيدلي','الكمية','الإجمالي','متوسط الشراء','آخر تاريخ بيع','تاريخ آخر شراء','البونص'],[['1001','اسم الصنف','اسم الشركة','أجل',100,20,50,3000,60,'2026-12-01','2026-11-20','10+1 · 20+3']]);
-  if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['كود الصنف','اسم الصنف','اسم الشركة','الكمية','البونص'],[['1001','اسم الصنف','اسم الشركة',10,1]]);
+  if(kind==='inventory') return xlsxDownload('inventory-template.xlsx','inventory',['اسم الصنف','اسم الشركة','سعر الجمهور','خصم الصيدلي','الكمية','البونص'],[['اسم الصنف','اسم الشركة',100,20,50,'10+1 · 20+3']]);
+  if(kind==='bonus') return xlsxDownload('bonus-template.xlsx','bonus',['اسم الصنف','اسم الشركة','الكمية','البونص'],[['اسم الصنف','اسم الشركة',10,1]]);
   if(kind==='claims') return xlsxDownload('claims-template.xlsx','claims',['كود','اسم','مدينة','منطقة','حالة الدفع','14-11 ← 13-12'],[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر',0]]);
   if(kind==='custsales') return xlsxDownload('customer-sales-template.xlsx','sales',['كود','اسم','مدينة','منطقة','حالة الدفع'].concat(MONTH_LABELS,RET_LABELS),[['1001','اسم العميل','المدينة','المنطقة','نقدي أخر الشهر'].concat(MONTH_LABELS.map(()=>0),RET_LABELS.map(()=>0))]);
 }
