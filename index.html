@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.19)</title>
+<title>Ziedane CRM (v4.20)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -83,8 +83,15 @@ a{color:inherit;}
 }
 #loadOverlay .spin{width:46px;height:46px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 0.9s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
-#toastBox{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;gap:8px;width:min(420px,92vw);}
-.toast{background:var(--gray-900);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:14px;text-align:center;animation:toastIn .25s ease;}
+/* v4.20: التنبيهات في ركن تحت الشمال (اليمين فيه شريط التنقّل في RTL) - ثابتة، مبتزقّش المحتوى ومبتغطّيش الكروت/الجداول */
+#toastBox{position:fixed;left:16px;bottom:16px;z-index:99999;display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100vw - 32px));pointer-events:none;}
+@media(max-width:860px){
+  /* موبايل: تنبيه واحد بس، سطر واحد بارتفاع 44px، فوق شريط التنقّل السفلي بـ8px، والنقر بيقفله */
+  #toastBox{bottom:calc(84px + env(safe-area-inset-bottom,0px));}
+  #toastBox .toast{height:44px;line-height:44px;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;}
+}
+.toast{background:var(--gray-900);color:#fff;padding:9px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12.5px;line-height:1.5;text-align:start;animation:toastInLeft .22s ease;}
+@keyframes toastInLeft{from{opacity:0;transform:translateX(-14px);}to{opacity:1;transform:translateX(0);}}
 .toast.ok{background:var(--teal-dark);}
 .toast.err{background:var(--red);}
 .toast.warn{background:var(--amber);}
@@ -777,8 +784,8 @@ button,.btn,.seg,.navItem,select,input{touch-action:manipulation;}
 .tkChk{width:26px;height:26px;border-radius:50%;border:2px solid var(--teal,var(--teal));background:var(--white,#fff);cursor:pointer;flex:none;font-size:14px;line-height:1;color:#fff;padding:0;}
 .tkItem.done .tkChk{background:var(--teal,var(--teal));}.tkItem.done .tkTitle{text-decoration:line-through;opacity:.55;}
 .tkTitle{font-weight:800;font-size:14px;}.tkTime{font-size:11.5px;background:var(--teal-light,#e6f4f1);color:var(--teal-dark,#0f5d52);border-radius:999px;padding:1px 8px;margin-inline-start:6px;font-weight:700;}
-#alertBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translate(-50%,-150%);width:min(94vw,460px);z-index:3000;display:flex;align-items:center;gap:10px;background:#0b3d36;color:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);font-size:13px;}
-#alertBanner.show{transform:translate(-50%,0);}
+/* v4.20: بانر التنبيهات جوه الصفحة فوق المحتوى (مش عايم فوقه) - نفس فكرة شريط التوست */
+#alertBanner{display:flex;align-items:center;gap:10px;background:#0b3d36;color:#fff;border-radius:16px;padding:10px 12px;box-shadow:var(--shadow-lg);font-size:13px;margin:0 0 10px;animation:toastIn .22s ease;}
 .abIc{font-size:24px;}.abTx{flex:1;cursor:pointer;}.abTx b{display:block;font-size:13.5px;}.abTx div{opacity:.88;font-size:12px;}
 .abBtn{background:var(--surface);color:#0b3d36;border:none;border-radius:10px;padding:6px 9px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;}.abX{background:none;border:none;color:#fff;opacity:.7;font-size:16px;cursor:pointer;}
 /* ---------- v2.78: المخزون (طرق العرض) + الحماس ---------- */
@@ -1470,7 +1477,12 @@ let db, auth, secondaryAuth;
 try{
   firebase.initializeApp(firebaseConfig);
   // App Check (reCAPTCHA v3): بيثبّت إن الطلبات جاية من التطبيق ده. لسه في وضع المراقبة لحد ما تفعّل Enforce من Firebase Console
-  try{ if(firebase.appCheck) firebase.appCheck().activate('6LfizkAuAAAAAJmUHAwYT-xMKmbElgwvo_Q7TI_k', true); }catch(e){ console.warn('AppCheck', e); }
+  /* v4.20: مفتاح reCAPTCHA مسجّلش على دومين github.io، فكل طلب كان بيرجع appCheck/recaptcha-error في الكونسول.
+     بنفعّل App Check على دومينات المشروع المسجّلة بس، وعلى أي دومين تاني بنتخطاه (مش Enforce أصلاً فمفيش حاجة بتتقفل). */
+  try{
+    const APPCHECK_HOSTS = ['visits-system-306d3.web.app','visits-system-306d3.firebaseapp.com'];
+    if(firebase.appCheck && APPCHECK_HOSTS.includes(location.hostname)) firebase.appCheck().activate('6LfizkAuAAAAAJmUHAwYT-xMKmbElgwvo_Q7TI_k', true);
+  }catch(e){ console.warn('AppCheck', e); }
   db = firebase.firestore();
   auth = firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err=>console.warn('Auth persistence:', err.code));
@@ -1535,7 +1547,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.19';
+const APP_VERSION = '4.20';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1567,13 +1579,18 @@ function isTotalRowLabel(name){
   if(words.some(w=>totalWords.has(w) && (/^[a-z]+$/.test(w) ? words.length===1 : true))) return true;
   return words.length===2 && words[0]==='grand' && words[1]==='total';
 }
+/* v4.20: التنبيهات في ركن ثابت تحت الشمال - مش فوق المحتوى في وسطه، ومش بتزق الصفحة */
 function toast(msg,type){
-  const box=document.getElementById('toastBox');
-  const el=document.createElement('div');
-  el.className='toast '+(type||'');
-  el.textContent=msg;
+  const box = document.getElementById('toastBox');
+  if(!box) return;
+  const mobile = !!(window.matchMedia && window.matchMedia('(max-width:860px)').matches);
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type||'');
+  el.textContent = String(msg);
+  while(box.children.length >= (mobile ? 1 : 2)) box.removeChild(box.firstElementChild);   // موبايل: واحد بس | ديسكتوب: اتنين
+  if(mobile) el.addEventListener('click', ()=>el.remove());   // نقرة واحدة تقفله
   box.appendChild(el);
-  setTimeout(()=>{el.remove();},3200);
+  setTimeout(()=>{ el.remove(); }, 3200);
 }
 
 /* ---------- بحث صوتي عام (Web Speech API) - قابل للاستخدام في أي مربع بحث بالنظام ---------- */
@@ -1640,6 +1657,7 @@ let currentView = 'dashboard';
 let chartRefs = {};
 let ALERTS = [];
 let visitsFirstLoad = true;
+let visitsSyncedOnce = false;   // v4.20: استلمنا لقطة سيرفر حقيقية قبل كده (مش كاش) - التنبيهات مش بتطلع قبلها
 let CHAT_MESSAGES = [];
 let chatUnread = 0;
 let PLANNED_VISITS = [];
@@ -2374,10 +2392,50 @@ lazyListen('complaints', ()=>{
 });
 const _trimDoc = d=>{ for(const k in d){ if(k!=='id' && typeof d[k]==='string') d[k] = d[k].replace(/\s+/g,' ').trim(); } return d; };   // مسافات زيادة في الأسماء/المدن/حالات الدفع
 const _trimList = l=>l.map(_trimDoc);
+/* v4.20: مبيعات العملاء - سجل واحد لكل عميل في السنة.
+   لو نفس العميل/السنة اتكرر (استيراد قديم لسه في كاش Firestore، أو استيراد جديد قبل ما القديم يتمسح)
+   بناخد أحدث سجل (updatedAt ثم createdAt) بدل ما نجمعهم - الجمع كان بيطلّع رقم مضاعف على الرئيسية. */
+const _custSalesTs = r=>{ const v=[r.updatedAt,r.createdAt].find(x=>x && (typeof x.toMillis==='function' || typeof x.seconds==='number')); if(!v) return null; return typeof v.toMillis==='function' ? v.toMillis() : (Number(v.seconds)||0)*1000; };
+function dedupeCustomerSales(list){
+  const out = new Map();
+  /* مفتاح التجميع: كود العميل بعد تطبيعه + السنة. الكود هو هوية العميل في النظام كله
+     (findCustomer / addMissingCustomersFromSales / التقارير بتتعامل بيه كـID)، وسجل واحد بس لكل عميل في السنة،
+     فمفيش احتمال إن سجلين مختلفين لعملاء مختلفين يتدمجوا. الصفوف اللي ملهاش كود مابتتدمجش خالص (بتاخد id الملف). */
+  const normYear = y=> (y==null || y==='') ? '' : (isNaN(Number(y)) ? String(y) : String(Number(y)));
+  list.forEach(r=>{
+    const code = acctCode(r.code);
+    const k = (code || ('#'+(r.id||'')))+'|'+normYear(r.year);
+    const cur = out.get(k);
+    if(!cur){ out.set(k, r); return; }
+    /* "الأحدث" = updatedAt وإلا createdAt (أول تاريخ متاح في السجل).
+       - الجديد مالوش تاريخ خالص؟ نسيب اللي عندنا (مش بنبدّل على العمياني).
+       - اللي عندنا مالوش تاريخ والجديد له تاريخ؟ الجديد بيفوز.
+       - الاتنين مالهمش تواريخ؟ أول سجل في الترتيب بيفضل (ثابت مع كل رسم، مش بيتقلب). */
+    const a = _custSalesTs(r), b = _custSalesTs(cur);
+    if(a==null) return;
+    if(b==null || a>=b) out.set(k, r);
+  });
+  return [...out.values()].map(r=>{
+    /* توحيد السنة لأرقام لو جاية نص رقمي - عشان فلتر c.year===2026 ما يستبعدش سجل صح */
+    const y = r.year;
+    return (typeof y==='string' && y.trim()!=='' && !isNaN(Number(y))) ? {...r, year:Number(y)} : r;
+  });
+}
+let CUSTOMER_SALES_LOADED = false, CITY_SALES_LOADED = false;   // v4.20: الكارت بيعرض "جاري التحميل" لحد ما الداتا توصل
+/* v4.20: لو الداتا اتأخرت أو فشل تحميلها، الكارت ما يفضلش "جاري التحميل" للأبد -
+   بعد 12 ثانية بنعرض "تعذر التحميل" مع زرار إعادة المحاولة. */
+const SALES_LOAD_TIMEOUT_MS = 12000;
+let SALES_TIMED_OUT = false, _salesTimeoutT = null;
+function armSalesTimeout(){
+  if(_salesTimeoutT) return;
+  _salesTimeoutT = setTimeout(()=>{ _salesTimeoutT = null; SALES_TIMED_OUT = true; try{ softRender(); }catch(e){ console.warn('sales timeout', e); } }, SALES_LOAD_TIMEOUT_MS);
+}
+function clearSalesTimeout(){ if(_salesTimeoutT){ clearTimeout(_salesTimeoutT); _salesTimeoutT = null; } SALES_TIMED_OUT = false; }
+function retrySalesData(){ clearSalesTimeout(); location.reload(); }
 lazyScoped('claims', 'claims', l=>{ CLAIMS = _trimList(l); });
 lazyScoped('agreements', 'agreements', l=>{ AGREEMENTS = l; });
-lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = _trimList(l).filter(c=>!isInternalAccount(c.code)); });   // v4.06: بدون الحسابات الداخلية
-lazyScoped('citySales', 'citySales', l=>{ CITY_SALES_RAW = _trimList(l); rebuildCitySales(); });
+lazyScoped('customerSales', 'customerSales', l=>{ CUSTOMER_SALES = dedupeCustomerSales(_trimList(l).filter(c=>!isInternalAccount(c.code))); CUSTOMER_SALES_LOADED = true; clearSalesTimeout(); });   // v4.06: بدون الحسابات الداخلية // v4.20: بدون تكرار العميل/السنة
+lazyScoped('citySales', 'citySales', l=>{ CITY_SALES_RAW = _trimList(l); rebuildCitySales(); CITY_SALES_LOADED = true; clearSalesTimeout(); });
 lazyListen('salesAnalytics', ()=>db.collection('salesAnalytics'), snap=>{ SALES_ANALYTICS = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(c=>!isInternalAccount(c.code)); renderIfNeeds('salesAnalytics'); });   // v4.06: بدون الحسابات الداخلية
 lazyListen('plannedVisits', ()=>(CURRENT_USER && CURRENT_USER.role==='rep' && CURRENT_USER.repId) ? db.collection('plannedVisits').where('repId','==',CURRENT_USER.repId) : db.collection('plannedVisits'), snap=>{ PLANNED_VISITS = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('plannedVisits'); });
 lazyListen('inventory', ()=>db.collection('inventory'), snap=>{ INVENTORY = snap.docs.map(d=>({id:d.id, ...d.data()})); renderIfNeeds('inventory'); });
@@ -2517,7 +2575,12 @@ function attachVisitsListener(){
   const q = (isRep && visitsFallback) ? vq : vq.where('date','>=',visitsFromISO).orderBy('date','desc');
   visitsUnsub = q.onSnapshot(snap=>{
     if(bulkWriting){ visitsDirty = true; return; }   // أثناء الحذف الجماعي منعالجش كل لقطة (كانت بتجمّد الصفحة)
-    if(!visitsFirstLoad && isAdminLike()){
+    /* v4.20: التنبيهات تطلع بس بعد ما نكون استلمنا لقطة سيرفر قبل كده.
+       أول لقطة بتيجي من كاش المتصفح وممكن تكون ناقصة، فلما لقطة السيرفر توصل كل الزيارات القديمة
+       بتظهر كـ"مضافة" وكل تقييم منخفض قديم كان بيطلّع توست لوحده - 5 توستات مكدسة مع أول تحميل. */
+    const _fromCache = !!(snap.metadata && snap.metadata.fromCache), _alertsReady = visitsSyncedOnce;
+    if(!_fromCache) visitsSyncedOnce = true;
+    if(_alertsReady && !visitsFirstLoad && isAdminLike()){
       snap.docChanges().forEach(ch=>{
         if(ch.type==='added'){
           const v = {id:ch.doc.id, ...ch.doc.data()};
@@ -2755,6 +2818,7 @@ function renderView(){
     else if(currentView==='inventory') main.innerHTML = '<div class="invScreen">' + viewInventory() + '</div>';
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
     { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){ console.warn('renderView', e); } }
+    try{ paintBanner(); }catch(e){ console.warn('renderView', e); }   // v4.20: بانر التنبيهات جزء من الصفحة (التوستات ركن ثابت ومش محتاجة إعادة رسم)
 
     if(currentView==='dashboard') [drawDashboardCharts,drawReportCharts,drawClaimsChart,drawSalesReportCharts,drawCoverageChart].forEach(f=>setTimeout(f,30));
     if((currentView==='dashboard' && reportsTab==='analytics') || (currentView==='citysales' && MERGE_STATE.citysales!=='customersales' && isAdminLike() && salesHubTab!=='cities')) setTimeout(drawSalesAnalyticsCharts, 30);
@@ -3732,8 +3796,11 @@ function homeGoalsHTML(){
   const now = new Date(), year = now.getFullYear(), mo = now.getMonth()+1, q = Math.floor((mo-1)/3), qMonths = [q*3+1,q*3+2,q*3+3], all12 = [1,2,3,4,5,6,7,8,9,10,11,12];
   const col = p=>p==null ? '#8a9a96' : p>=100 ? '#059669' : p>=60 ? '#d97706' : '#dc2626', bgc = p=>p==null ? '#eef2f1' : p>=100 ? '#dcfce7' : p>=60 ? '#fef3c7' : '#fee2e2', grad = p=>p==null ? '#cbd5d1' : p>=100 ? 'linear-gradient(90deg,#10b981,#059669)' : p>=60 ? 'linear-gradient(90deg,#fbbf24,#d97706)' : 'linear-gradient(90deg,#f87171,#dc2626)';
   const fk = n=>{ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,'')+' م' : n>=1e3 ? Math.round(n/1e3)+' ألف' : String(Math.round(n)); };
-  const blk = (lbl, v, t, unit)=>{ const p = t>0 ? v/t*100 : null; return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:${col(p)};background:${bgc(p)}">${p==null?'مفيش هدف':p.toFixed(0)+'%'}</b></div><div class="gv">${unit==='م'?fk(v):Math.round(v).toLocaleString('en-US')} <small>من ${t>0?(unit==='م'?fk(t):Math.round(t).toLocaleString('en-US')):'—'}</small></div><div class="gBar"><i style="width:${Math.min(100,p||0)}%;background:${grad(p)}"></i></div></div>`; };
-  const card = (color, title, sub, sales, tS, cust, tC, extra, note)=>`<div class="goalCard" style="--gc:${color}"><h4>${title}${note?` <span class="gChip" title="الحسابات الداخلية مش داخلة في الأرقام دي">${note}</span>`:''}</h4><div class="gSub">${sub}</div>${extra||''}${blk('💰 '+(String(sub||'').includes('صافي بعد المرتجع')?'صافي المبيعات':'المبيعات'), sales, tS, 'م')}${blk('👥 العملاء المتعاملين', cust, tC, '')}</div>`;
+  const blk = (lbl, v, t, unit, state)=>{
+    if(state==='pending') return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:#8a9a96;background:#eef2f1">—</b></div><div class="gv">… <small>جاري التحميل</small></div><div class="gBar"><i style="width:0%;background:#cbd5d1"></i></div></div>`;
+    if(state==='failed') return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:#9C4335;background:#FBEDEA">—</b></div><div class="gv" style="font-size:13px;color:#9C4335;">تعذر التحميل</div><div class="gBar"><i style="width:0%;background:#e8cdc7"></i></div></div>`;
+    const p = t>0 ? v/t*100 : null; return `<div class="gBlk"><div class="gl"><span>${lbl}</span><b style="color:${col(p)};background:${bgc(p)}">${p==null?'مفيش هدف':p.toFixed(0)+'%'}</b></div><div class="gv">${unit==='م'?fk(v):Math.round(v).toLocaleString('en-US')} <small>من ${t>0?(unit==='م'?fk(t):Math.round(t).toLocaleString('en-US')):'—'}</small></div><div class="gBar"><i style="width:${Math.min(100,p||0)}%;background:${grad(p)}"></i></div></div>`; };
+  const card = (color, title, sub, sales, tS, cust, tC, extra, note, state)=>`<div class="goalCard" style="--gc:${color}"><h4>${title}${note?` <span class="gChip" title="الحسابات الداخلية مش داخلة في الأرقام دي">${note}</span>`:''}</h4><div class="gSub">${sub}</div>${extra||''}${blk('💰 '+(String(sub||'').includes('صافي بعد المرتجع')?'صافي المبيعات':'المبيعات'), sales, tS, 'م', state)}${blk('👥 العملاء المتعاملين', cust, tC, '', state)}</div>`;
   // الشهر: من مبيعات المدن (فرع / صباحي / مسائي)
   const mRowsRaw = latestCitySalesRows(now.getFullYear()+'-'+String(mo).padStart(2,'0')), hasP = mRowsRaw.some(c=>c.hasPeriods), per = hasP ? homeGoalPeriod : 'br';
   const mRows = mRowsRaw.map(c=>periodRec(c,per)), sum = f=>mRows.reduce((a,c)=>a+(Number(c[f])||0),0);
@@ -3744,13 +3811,19 @@ function homeGoalsHTML(){
     ? `<div class="smallMuted" style="margin:0 0 4px;font-size:11.5px;">مبيعات ${fk(sales)} − مرتجع ${fk(ret)} = <b>صافي ${fk(sales-ret)}</b></div>`
     : '';
   const mRet = sum('retSales'), mRetLoaded = mRows.some(c=>c.retLoaded);
+  /* v4.20: لحد ما الداتا توصل الكارت بيعرض "جاري التحميل"، ولو اتأخرت/فشلت بيعرض "تعذر التحميل" مع إعادة المحاولة */
+  const _need = dataNeededForView('dashboard');
+  const salesState = !_need.includes('customerSales') || CUSTOMER_SALES_LOADED ? null : (SALES_TIMED_OUT ? 'failed' : 'pending');
+  const cityState = !_need.includes('citySales') || CITY_SALES_LOADED ? null : (SALES_TIMED_OUT ? 'failed' : 'pending');
+  if(salesState==='pending' || cityState==='pending') armSalesTimeout();
+  const retryLink = `<a href="#" onclick="retrySalesData();return false;" style="color:var(--teal-dark);font-weight:800;text-decoration:underline;">إعادة المحاولة</a>`;
   const monthCard = card('#0F7A6B','📅 الشهر الحالي - '+MONTH_FULL[mo-1],
-    (mRows.length?'من مبيعات المدن · حتى '+String(mRows[0].date||'').slice(5).replace('-','/'):'مفيش شيت مبيعات مدن للشهر ده')+(mRows.length?(mRetLoaded?' · صافي بعد المرتجع':''):''),
-    mS, mT, mC, mTC, segs + (mRows.length ? retLine(mS+mRet, mRet, mRetLoaded) : ''), mRetLoaded?'صافي':'');
+    (cityState==='failed' ? 'تعذر تحميل بيانات مبيعات المدن — '+retryLink : cityState==='pending' ? 'جاري تحميل بيانات مبيعات المدن…' : (mRows.length?'من مبيعات المدن · حتى '+String(mRows[0].date||'').slice(5).replace('-','/'):'مفيش شيت مبيعات مدن للشهر ده'))+(mRows.length&&!cityState?(mRetLoaded?' · صافي بعد المرتجع':''):''),
+    mS, mT, mC, mTC, segs + (mRows.length ? retLine(mS+mRet, mRet, mRetLoaded) : ''), mRetLoaded?'صافي':'', cityState);
   const qD = goalYearData(year,qMonths), qT = goalTargetsFor(year,qMonths), yD = goalYearData(year,all12), yT = goalTargetsFor(year,all12);
-  const noY = !qD.has ? 'مفيش ملف "مبيعات العملاء" للسنة دي' : '';
-  const qCard = card('#2E6FA7','📊 الربع '+['الأول','الثاني','الثالث','الرابع'][q], (MONTH_FULL[qMonths[0]-1]+' – '+MONTH_FULL[qMonths[2]-1])+' · الهدف = مجموع أهداف الشهور'+(noY?' · '+noY:'')+(qD.retLoaded?' · صافي بعد المرتجع':''), qD.net, qT.ts, qD.cust, qT.tn, retLine(qD.sales, qD.ret, qD.retLoaded), 'بدون حسابات داخلية');
-  const yCard = card('#8E6FBF','🗓️ السنة '+year, 'من أول يناير · الهدف = مجموع أهداف 12 شهر'+(noY?' · '+noY:'')+(yD.retLoaded?' · صافي بعد المرتجع':''), yD.net, yT.ts, yD.cust, yT.tn, retLine(yD.sales, yD.ret, yD.retLoaded), 'بدون حسابات داخلية');
+  const noY = salesState==='failed' ? 'تعذر تحميل بيانات المبيعات — '+retryLink : salesState==='pending' ? 'جاري تحميل بيانات المبيعات…' : (!qD.has ? 'مفيش ملف "مبيعات العملاء" للسنة دي' : '');
+  const qCard = card('#2E6FA7','📊 الربع '+['الأول','الثاني','الثالث','الرابع'][q], (MONTH_FULL[qMonths[0]-1]+' – '+MONTH_FULL[qMonths[2]-1])+' · الهدف = مجموع أهداف الشهور'+(noY?' · '+noY:'')+(qD.retLoaded?' · صافي بعد المرتجع':''), qD.net, qT.ts, qD.cust, qT.tn, retLine(qD.sales, qD.ret, qD.retLoaded), 'بدون حسابات داخلية', salesState);
+  const yCard = card('#8E6FBF','🗓️ السنة '+year, 'من أول يناير · الهدف = مجموع أهداف 12 شهر'+(noY?' · '+noY:'')+(yD.retLoaded?' · صافي بعد المرتجع':''), yD.net, yT.ts, yD.cust, yT.tn, retLine(yD.sales, yD.ret, yD.retLoaded), 'بدون حسابات داخلية', salesState);
   return `<div class="ceoSec">🎯 الأهداف: الشهر · الربع · السنة</div><div class="goalCards">${monthCard}${qCard}${yCard}</div>`;
 }
 /* v4.03: كارت المدن والأهداف في الرئيسية + فتح التحليل السنوي */
@@ -8971,13 +9044,28 @@ function enableDeviceNotifications(){
   if(!('Notification' in window)){ toast('المتصفح ده مش بيدعم الإشعارات','warn'); return; }
   Notification.requestPermission().then(p=>{ toast(p==='granted' ? '✅ تم تفعيل إشعارات الجهاز' : 'الإشعارات متوقفة من إعدادات المتصفح', p==='granted'?'ok':'warn'); renderAlertsPanel(); }).catch(()=>{});
 }
-function hideAlertBanner(){ const el = document.getElementById('alertBanner'); if(el) el.className = ''; }
+/* v4.20: البانر بقى جزء من الصفحة (فوق شريط التوستات) - مش عنصر عايم فوق المحتوى.
+   بنحفظ محتواه عشان أي إعادة رسم للصفحة ترجّعه في مكانه. */
+let ACTIVE_BANNER = null;
+function paintBanner(){
+  const host = document.getElementById('mainView'), app = document.getElementById('app');
+  const inApp = !!(host && app && app.classList.contains('show'));
+  let el = document.getElementById('alertBanner');
+  if(!ACTIVE_BANNER || !inApp){ if(el) el.remove(); return; }
+  if(!el || !host.contains(el)){
+    el = el || document.createElement('div');
+    el.id = 'alertBanner';
+    el.innerHTML = ACTIVE_BANNER.html;
+    host.insertBefore(el, host.firstChild);
+  }else if(el.innerHTML !== ACTIVE_BANNER.html){ el.innerHTML = ACTIVE_BANNER.html; }
+}
+function hideAlertBanner(){ ACTIVE_BANNER = null; const el = document.getElementById('alertBanner'); if(el) el.remove(); }
 function alertBannerGo(id){ const a = ALERTS.find(x=>x.id===id); hideAlertBanner(); if(a){ a.read = true; renderAlertBadge(); runAlertGo(a.go); } }
 function showAlertBanner(a, actions){
-  let el = document.getElementById('alertBanner'); if(!el){ el = document.createElement('div'); el.id = 'alertBanner'; document.body.appendChild(el); }
-  clearTimeout(el._t);
-  el.innerHTML = `<div class="abIc">${a.ic}</div><div class="abTx" onclick="alertBannerGo('${safeId(a.id)}')"><b>${escapeHTML(a.title)}</b>${a.body?`<div>${escapeHTML(a.body)}</div>`:''}</div>${(actions||[]).map(x=>`<button class="abBtn" onclick="${x.fn};hideAlertBanner()">${x.label}</button>`).join('')}<button class="abX" onclick="hideAlertBanner()">✕</button>`;
-  el.className = 'show'; el._t = setTimeout(hideAlertBanner, (actions&&actions.length) ? 20000 : 8000);
+  ACTIVE_BANNER = {html: `<div class="abIc">${a.ic}</div><div class="abTx" onclick="alertBannerGo('${safeId(a.id)}')"><b>${escapeHTML(a.title)}</b>${a.body?`<div>${escapeHTML(a.body)}</div>`:''}</div>${(actions||[]).map(x=>`<button class="abBtn" onclick="${x.fn};hideAlertBanner()">${x.label}</button>`).join('')}<button class="abX" onclick="hideAlertBanner()">✕</button>`};
+  clearTimeout(window._bannerT);
+  try{ paintBanner(); }catch(e){ console.warn('showAlertBanner', e); }
+  window._bannerT = setTimeout(hideAlertBanner, (actions&&actions.length) ? 20000 : 8000);
 }
 // key = بيمنع تكرار نفس التنبيه (يومياً، أو شهرياً لو بدأ بـ m:)
 function pushAlert({key, ic='🔔', title, body='', go='', sound=false, actions, confetti=false}){
@@ -10544,8 +10632,11 @@ async function autoBackupIfNeeded(){
     const metaRef = db.collection('systemBackups').doc(today);
     // نسخة احتياطية أسبوعية بدل يومية (توفير في عدد القراءات/الكتابات على الحد المجاني) -
     // نتأكد إن آخر نسخة موجودة عمرها أسبوع على الأقل قبل ما ناخد نسخة جديدة
-    const recentSnap = await db.collection('systemBackups').orderBy(firebase.firestore.FieldPath.documentId(),'desc').limit(1).get();
-    if(!recentSnap.empty && daysSince(recentSnap.docs[0].id) < 7) return;
+    const recentSnap = await db.collection('systemBackups').get();
+    /* v4.20: من غير orderBy على معرّف المستند - الترتيب على __name__ محتاج فهرس مركّب في Firestore
+       (auto backup failed: The query requires an index). بنقرا المستندات وبنرتّب المعرّفات في الجافاسكريبت. */
+    const latestId = recentSnap.docs.map(d=>d.id).sort().pop() || '';
+    if(latestId && daysSince(latestId) < 7) return;
 
     const meta = {exportedAt: new Date().toISOString(), collections: BACKUP_COLLECTIONS};
     for(const coll of BACKUP_COLLECTIONS){
@@ -10564,8 +10655,8 @@ async function autoBackupIfNeeded(){
     // حذف النسخ الأقدم من 60 يوم (تقريباً آخر 8 نسخ أسبوعية) للحفاظ على المساحة
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-60);
     const cutoffStr = localISO(cutoff);
-    const oldSnap = await db.collection('systemBackups').where(firebase.firestore.FieldPath.documentId(),'<',cutoffStr).get();
-    for(const d of oldSnap.docs){
+    const oldSnap = recentSnap.docs.filter(d=>d.id < cutoffStr);
+    for(const d of oldSnap){
       const chunksSnap = await d.ref.collection('chunks').get();
       const batch = db.batch();
       chunksSnap.docs.forEach(ch=>batch.delete(ch.ref));
