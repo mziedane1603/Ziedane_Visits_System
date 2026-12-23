@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.28)</title>
+<title>Ziedane CRM (v4.29)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1605,7 +1605,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.28';
+const APP_VERSION = '4.29';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -3675,9 +3675,10 @@ function viewAgreementsReport(){
       <select onchange="agrSet('sort',this.value)">${[['pct','ترتيب: % تحقيق'],['total','المطالبة'],['gap','الأكتر نقصاً'],['months','شهور محققة'],['name','الاسم'],['city','المدينة/المنطقة']].map(x=>`<option value="${x[0]}" ${agrRep.sort===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select>
       <input placeholder="🔍 اسم أو كود" value="${escapeHTML(agrRep.q)}" oninput="agrRep.q=this.value;dbnc('agrRepQ',()=>{const p=this.selectionStart;renderView();const i=document.querySelector('.filterBar input');if(i){i.focus();try{i.setSelectionRange(p,p)}catch(e){ console.warn('sel', e); }}})"></div></div>
     <div id="agrRepBody"><div class="qrStats">${qrStat('عقود',rows.length)}${qrStat('🟢 محقق',ok)}${qrStat('🔴 لم يحقق',bad)}${qrStat('⏳ لسه',none)}${qrStat('إجمالي المطالبة',fmtMoney(tot))}${qrStat('خصم مستحق (مسدد)',fmtMoney(due))}</div>
-    <div class="grid grid-2" style="margin:10px 0;"><div class="card"><h3 style="font-size:14px;margin:0 0 6px;">نتيجة الشهر</h3><div style="height:230px;"><canvas id="agC1"></canvas></div></div>
+    ${!mk ? `<div class="card" style="margin:10px 0;"><div class="emptyState">مفيش بيانات مطالبات للعقود دي لسه. ارفع ملف المطالبات (أعمدة الفترات زي: 14-11 ← 13-12) من صفحة المطالبات، وبعدها التقرير هيتملي لوحده.</div></div>` : ''}
+    <div class="grid grid-2" style="margin:10px 0;${!mk?'display:none;':''}"><div class="card"><h3 style="font-size:14px;margin:0 0 6px;">نتيجة الشهر</h3><div style="height:230px;"><canvas id="agC1"></canvas></div></div>
       <div class="card"><h3 style="font-size:14px;margin:0 0 6px;">أعلى/أقل 10 عقود (% من الهدف)</h3><div style="height:230px;"><canvas id="agC2"></canvas></div></div></div>
-    <div class="card" style="margin-bottom:10px;"><h3 style="font-size:14px;margin:0 0 6px;">التحقيق شهر بشهر (عدد العقود)</h3><div style="height:210px;"><canvas id="agC3"></canvas></div></div>
+    <div class="card" style="margin-bottom:10px;${!mk?'display:none;':''}"><h3 style="font-size:14px;margin:0 0 6px;">التحقيق شهر بشهر (عدد العقود)</h3><div style="height:210px;"><canvas id="agC3"></canvas></div></div>
     <div class="card"><div class="tableWrap"><table><thead><tr><th>الصيدلي / الأكواد</th><th>المدينة / المنطقة</th><th>الهدف</th>${agrP3Keys(mk).map((k,i)=>`<th>${i===2?'المطالبة · ':''}<span style="font-size:10.5px;font-weight:700;">${periodLabel(k)}</span></th>`).join('')}<th>% تحقيق</th><th>الحالة</th><th>شهور محققة</th></tr></thead><tbody>${tr||'<tr><td colspan="9" class="smallMuted">مفيش نتائج بالفلاتر دي</td></tr>'}</tbody></table></div></div></div>`;
 }
 function agrDrawCharts(){
@@ -8591,7 +8592,7 @@ async function parseExcelWithHeader(file){
 }
 // عنوان عمود فترة مطالبة → {m: شهر البداية}. بيقبل: "14-11 ل 13-12" أو "مطالبة 14/11 الى 13/12"
 function parsePeriodHeader(h){
-  const m = String(h||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/(\d{1,2})\s*[-\/]\s*(\d{1,2})\s*(?:ل|لـ|الى|إلى|الي|حتى|حتي|to|-|–)\s*(\d{1,2})\s*[-\/]\s*(\d{1,2})/i);
+  const m = String(h||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/(\d{1,2})\s*[-\/]\s*(\d{1,2})\s*(?:ل|لـ|الى|إلى|الي|حتى|حتي|to|-|–|—|[←→⟵⟶⬅➡➔➜⇐⇒<>=]+)\s*(\d{1,2})\s*[-\/]\s*(\d{1,2})/i);
   return m ? Number(m[2]) : null;
 }
 async function handleClaimsExcelImport(file){
