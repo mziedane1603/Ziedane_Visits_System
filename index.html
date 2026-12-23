@@ -3687,12 +3687,13 @@ function agrDrawCharts(){
   const {rows} = agrReportRows(); const G='#2e8b6f', R='#d2563f', Y='#c9a24a';
   const ok = rows.filter(r=>r.state==='ok').length, bad = rows.filter(r=>r.state==='bad').length, none = rows.filter(r=>r.state==='none').length;
   const base = {responsive:true, maintainAspectRatio:false, animation:{duration:600}, font:{size:12}};
-  agrCharts.push(new Chart('agC1',{type:'doughnut',data:{labels:['محقق','لم يحقق','لسه'],datasets:[{data:[ok,bad,none],backgroundColor:[G,R,'#b8c2bd']}]},options:{...base,plugins:{legend:{position:'bottom'}}}}));
+  const _mk = (id,cfg)=>{ try{ agrCharts.push(new Chart(id,cfg)); }catch(e){ console.error('agrDrawCharts '+id, e); } };
+  _mk('agC1',{type:'doughnut',data:{labels:['محقق','لم يحقق','لسه'],datasets:[{data:[ok,bad,none],backgroundColor:[G,R,'#b8c2bd']}]},options:{...base,plugins:{legend:{position:'bottom'}}}});
   const w = rows.filter(r=>r.state!=='none').sort((x,y)=>y.pct-x.pct); const pick = w.length>20 ? [...w.slice(0,10),...w.slice(-10)] : w;
-  agrCharts.push(new Chart('agC2',{type:'bar',data:{labels:pick.map(r=>String(r.a.pharmacist).slice(0,16)),datasets:[{data:pick.map(r=>r.pct),backgroundColor:pick.map(r=>r.state==='ok'?G:R)}]},options:{...base,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>v+'%'}}}}}));
+  _mk('agC2',{type:'bar',data:{labels:pick.map(r=>String(r.a.pharmacist).slice(0,16)),datasets:[{data:pick.map(r=>r.pct),backgroundColor:pick.map(r=>r.state==='ok'?G:R)}]},options:{...base,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>v+'%'}}}}});
   const ks = agrMonthOptions().slice().reverse(), vis = new Set(rows.map(r=>r.a.id));
   const per = ks.map(k=>{ let o=0,b=0; AGREEMENTS.filter(a=>vis.has(a.id)).forEach(a=>{ const m = agrMonths(a).find(x=>x.k===k); if(m&&m.has){ if(m.ok)o++; else b++; } }); return [o,b]; });
-  agrCharts.push(new Chart('agC3',{type:'bar',data:{labels:ks.map(k=>periodLabel(k)),datasets:[{label:'محقق',data:per.map(x=>x[0]),backgroundColor:G},{label:'لم يحقق',data:per.map(x=>x[1]),backgroundColor:R}]},options:{...base,plugins:{legend:{position:'bottom'}},scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0}}}}}));
+  _mk('agC3',{type:'bar',data:{labels:ks.map(k=>periodLabel(k)),datasets:[{label:'محقق',data:per.map(x=>x[0]),backgroundColor:G},{label:'لم يحقق',data:per.map(x=>x[1]),backgroundColor:R}]},options:{...base,plugins:{legend:{position:'bottom'}},scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0}}}}});
 }
 function agrReportText(){
   const {rows, mk} = agrReportRows(); const ok = rows.filter(r=>r.state==='ok'), bad = rows.filter(r=>r.state==='bad'), none = rows.filter(r=>r.state==='none');
@@ -10157,6 +10158,15 @@ if(window.Chart){ try{
   const T=D.plugins.tooltip; T.backgroundColor='rgba(15,42,38,.94)'; T.padding=10; T.cornerRadius=10; T.boxPadding=4; T.usePointStyle=true; T.titleFont={weight:'700',size:12}; T.bodyFont={size:12}; T.rtl=true; T.textDirection='rtl';
   D.scale.grid.color='rgba(120,140,140,.14)'; D.scale.grid.tickLength=0; D.scale.border.display=false;
 }catch(e){ console.warn('chart theme', e); } }
+/* v4.29: حارس الرسوم - لو رسم اتعمل وفضل فاضي (متصفح بطّأ الـ animation أو الحاوية اتحجّمت) نعيد رسمه مرة واحدة */
+if(window.Chart && !Chart.registry.plugins.get('blankGuard')){ try{ Chart.register({id:'blankGuard',
+  afterInit(ch){ try{
+    setTimeout(()=>{ try{
+      const cv = ch.canvas; if(!cv || !cv.isConnected || ch._bgDone || !cv.width || !cv.height || cv.width*cv.height>2.5e6) return; ch._bgDone = true;
+      const d = cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; let n = 0; for(let i=3;i<d.length;i+=64){ if(d[i]>0){ n++; break; } }
+      if(!n){ console.warn('blankGuard: chart was blank, redrawing', cv.id); ch.resize(); ch.update('none'); }
+    }catch(e){ console.warn('blankGuard', e); } }, 1200);
+  }catch(e){ console.warn('blankGuard init', e); } } }); }catch(e){ console.warn('blankGuard reg', e); } }
 /* v4.25: لمسات الرسوم - تدرّج للمساحات والأعمدة + دونات بخانة وسط وإجمالي */
 if(window.Chart){ try{
   Chart.overrides.doughnut.cutout='66%';
