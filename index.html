@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.27)</title>
+<title>Ziedane CRM (v4.28)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1605,7 +1605,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.27';
+const APP_VERSION = '4.28';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -4066,6 +4066,17 @@ function repCalmHTML(ctx){
   const goal = dailyGoalNow(), remain = tgt ? Math.max(0, tgt - ctx.visitsMonth) : 0, perDay = tgt && daysLeft ? Math.ceil(remain/daysLeft) : 0;
   const verdict = !tgt ? 'مفيش هدف شهري متسجل ليك.' : remain===0 ? '🏆 كسرت هدف الشهر!' : perDay<=goal ? `✅ ماشي كويس: محتاج ${perDay} زيارة في اليوم بس (${daysLeft} يوم شغل فاضل)` : `⚠️ محتاج ${perDay} زيارة في اليوم لحد آخر الشهر (${daysLeft} يوم شغل فاضل)، وهدفك اليومي ${goal}`;
   const claimN = (()=>{ try{ return crmIntel().list.filter(x=>x.claim>0).length; }catch(e){ console.warn('rep home claimN', e); return null; } })();   // v3.95: null = مش متاح
+  let paceLine = '', rankLine = '', fuCard = '';
+  try{
+    const d0 = new Date(), pm = new Date(d0.getFullYear(), d0.getMonth()-1, 1), pmKey = localISO(pm).slice(0,7), dd = String(d0.getDate()).padStart(2,'0');
+    const lastSame = ctx.list.filter(v=>(v.date||'').startsWith(pmKey) && (v.date||'').slice(8,10)<=dd).length;
+    if(lastSame>0){ const diff = ctx.visitsMonth-lastSame; paceLine = `<div class="smallMuted" style="margin-top:6px;">قارن بنفس الوقت الشهر اللي فات: ${lastSame} زيارة ${diff>=0?'← إنت أحسن بـ <b style="color:#059669">'+diff+'</b> 📈':'← ناقص <b style="color:#dc2626">'+(-diff)+'</b> 📉'}</div>`; }
+    const R = topRepsData(todayISO().slice(0,7)).rows.filter(r=>r.salesPct!=null).sort((a,b)=>b.salesPct-a.salesPct), i = R.findIndex(r=>r.id===CURRENT_USER.repId);
+    if(i>=0 && R.length>1) rankLine = `<div class="smallMuted" style="margin-top:4px;">🏅 ترتيبك في تحقيق مبيعات مدنك: <b>${i+1}</b> من ${R.length} (${Math.round(R[i].salesPct)}%)</div>`;
+    const od = new Date(); od.setDate(od.getDate()-7); const odISO = localISO(od);
+    const fu = REP_TASKS.filter(t=>t.customerCode && ((t.repeat||'none')==='none' ? (t.date<=today && t.date>=odISO && !taskDone(t,t.date)) : (tasksOn(today).includes(t) && !taskDone(t,today)))).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,5);
+    if(fu.length) fuCard = `<div class="card" style="margin-top:12px;"><h3 class="hkH">⏰ متابعات مستنياك</h3>${fu.map(t=>{ const cu = findCustomer(t.customerCode); return `<div style="display:flex;align-items:center;gap:6px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);"><div style="min-width:0;"><b>${escapeHTML(t.customerName||t.title)}</b><div class="smallMuted">${t.date<today?'⚠️ متأخرة · ':''}${escapeHTML(t.note||'')}</div></div><div style="display:flex;gap:4px;align-items:center;">${cu&&cu.phone?callWhatsAppButtonsHTML(cu.phone):''}<button class="btn btn-ghost btn-sm" onclick="openCustomerCard(${escapeHTML(JSON.stringify(String(t.customerCode)))})">📇</button><button class="btn btn-outline btn-sm" onclick="completeTask('${t.id}','${t.date<today?t.date:today}')" title="خلصت">✔</button></div></div>`; }).join('')}</div>`;
+  }catch(e){ console.warn('rep home extras', e); }
   const needs = [
     tasks.length ? ['📌',`${tasks.length} مهمة مفتوحة النهارده`,"goTo('calendar')"] : null,
     claimN==null ? ['💵','المطالبات: مش متاح دلوقتي',"goTo('claims')"] : claimN ? ['💵',`${claimN} عميل عليهم مطالبات - فرصة تحصيل`,"goTo('claims')"] : null,
@@ -4074,7 +4085,7 @@ function repCalmHTML(ctx){
   return hero+`<div class="hkMotiv" style="display:none">${repMotivationLine(ctx.visitsToday)}</div>
     <div class="card" style="margin-top:12px;"><h3 class="hkH">📈 ماشي إزاي؟</h3>
       <div class="qrStats">${qrStat('📝 النهارده',ctx.visitsToday+' / '+goal)}${qrStat('🗓️ الشهر',ctx.visitsMonth+(tgt?' / '+tgt:''))}${qrStat('⭐ تقييمي',avg)}</div>
-      <div style="margin-top:8px;font-weight:700;">${verdict}</div></div>
+      <div style="margin-top:8px;font-weight:700;">${verdict}</div>${paceLine}${rankLine}</div>${fuCard}
     <div class="hkShort">${T.map(t=>`<button class="hkTile" onclick="goTo('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}${act.map(t=>`<button class="hkTile" onclick="repHomeAct('${t[0]}')"><i>${t[1]}</i><span>${t[2]}</span></button>`).join('')}</div>
     ${(top.length||needs.length) ? `<div class="card" style="margin-top:12px;"><h3 class="hkH">🎯 محتاج إيه النهارده؟</h3>${needs.map(n=>`<div class="iAlert" onclick="${n[2]}"><b>${n[0]} ${n[1]}</b></div>`).join('')}${top.length?`<div class="smallMuted" style="margin:8px 0 4px;">🔥 ابدأ بالعملاء دول:</div>`+top.map(x=>asstRow(x, escapeHTML((x.reasons||[]).slice(0,2).join(' · ')||'أولوية عادية'))).join(''):''}</div>` : ''}
     <details class="card hkDet"><summary>➕ المزيد: نصيحة وتنبيهات وأعلى المناديب <small>اضغط للفتح</small></summary>
@@ -4596,7 +4607,7 @@ function currentResultDefs(){ return VISIT_RESULT_DEFS.slice().sort((a,b)=>(a.or
 const CC_TYPES = {return:'↩️ مرتجع', complaint:'⚠️ شكوى', other:'📌 أخرى'};
 let cc = {code:'', form:false};
 function ccEnsureData(){
-  ['claims','customerSales','complaints','followups'].forEach(n=>{ if(!attachedData.has(n) && DATA_ATTACHERS[n]){ attachedData.add(n); DATA_ATTACHERS[n](); } });
+  ['claims','customerSales','complaints','followups','inventory'].forEach(n=>{ if(!attachedData.has(n) && DATA_ATTACHERS[n]){ attachedData.add(n); DATA_ATTACHERS[n](); } });
 }
 function ccCustomer(code){ return CUSTOMERS.find(c=>String(c.code)===String(code)) || {code, name:'', city:''}; }
 function openCustomerCard(code){
@@ -4634,6 +4645,7 @@ function ccRender(){
       ${kp('زيارات آخر 90 يوم', v90)}
       ${kp('متوسط شهري فعلي', avg?fmtK(avg):'-', tgt?('هدف '+fmtK(tgt)):'')}
       ${kp('شكاوى مفتوحة', openN)}</div>
+    ${ccPreVisitHTML(code, c, mv, last)}
     ${l3.length?`<div class="smallMuted" style="margin-bottom:4px;">مبيعات آخر شهور</div><div style="display:flex;gap:8px;margin-bottom:10px;">${l3.map(x=>kp(x.m, x.v>0?fmtK(x.v):'0')).join('')}</div>`:''}
     ${claimInfoHTML(code)}
     ${orders.length?`<div style="font-weight:800;margin:12px 0 4px;">🧾 آخر طلبيات مقترحة</div>${orders.map(o=>`<div class="smallMuted" style="padding:5px 0;border-bottom:1px solid #eef2f2;">${o.createdAt&&o.createdAt.toDate?fmtDate(localISO(o.createdAt.toDate())):''} · ${(o.items||[]).slice(0,6).map(it=>itName(it)+(itQty(it)?' ×'+itQty(it):'')).join('، ')}${(o.items||[]).length>6?' ...':''}</div>`).join('')}`:''}
@@ -4650,6 +4662,54 @@ function ccRender(){
     ${comps.slice(0,8).map(x=>`<div style="padding:8px 0;border-bottom:1px solid #eef2f2;"><div style="display:flex;justify-content:space-between;gap:6px;"><b>${CC_TYPES[x.type]||''} ${escapeHTML(x.item||'')}${x.qty?' ×'+Number(x.qty):''}</b><span class="badge ${x.status==='open'?'badge-amber':'badge-green'}">${x.status==='open'?'مفتوحة':'تم الحل'}</span></div>
       <div class="smallMuted">${x.createdAt&&x.createdAt.toDate?fmtDate(localISO(x.createdAt.toDate())):''}${x.note?' · '+escapeHTML(x.note):''}${x.resolution?'<br>✅ '+escapeHTML(x.resolution):''}</div></div>`).join('') || (cc.form?'':'<div class="smallMuted">مفيش مرتجعات أو شكاوى مسجلة</div>')}
     ${CURRENT_USER.role==='rep'||isAdminLike()?`<div style="margin-top:12px;"><button class="btn btn-outline btn-block" onclick="closeCustomerCard();ccStartVisit('${escapeHTML(code)}')">📝 تسجيل زيارة للعميل ده</button></div>`:''}`;
+}
+/* v4.28: قبل الزيارة - المطلوب + اتجاه المبيعات + أصناف عليها بونص + تسجيل سريع بضغطة */
+function ccPreVisitHTML(code, c, mv, last){
+  let out = '';
+  try{
+    const x = (typeof crmIntel==='function') ? crmIntel().byCode[code] : null;
+    if(x && x.reasons && x.reasons.length) out += `<div class="goal" style="margin:0 0 8px;"><div class="goalSub" style="margin:0;"><b>💡 كلّمه في:</b> ${escapeHTML(x.reasons.join(' · '))}</div></div>`;
+    const nowM = new Date().getMonth(), six = mv && mv.length ? mv.slice(Math.max(0,nowM-5), nowM+1) : [];
+    if(six.length>=3 && six.some(v=>v>0)) out += `<div style="display:flex;align-items:center;gap:10px;margin:0 0 8px;"><div class="smallMuted" style="white-space:nowrap;">اتجاه ${six.length} شهور</div><div class="gSpark" style="flex:1;margin:0;">${sparkSVG(six,'#0F7A6B')}</div></div>`;
+    const bonus = (typeof INVENTORY!=='undefined' && INVENTORY.length && typeof bonusTiersFor==='function') ? INVENTORY.filter(i=>(Number(i.qty)||0)>0 && bonusTiersFor(i.itemName,i.company).length).slice(0,4) : [];
+    if(bonus.length) out += `<div style="margin:0 0 8px;"><div class="smallMuted" style="margin-bottom:3px;">🎁 أصناف عليها بونص تعرضها:</div>${bonus.map(i=>{ const t = bonusTiersFor(i.itemName,i.company)[0]; return `<span class="badge badge-teal" style="margin:2px 0 2px 4px;display:inline-block;white-space:normal;">${escapeHTML(i.itemName||'')} · ${t.qty}+${t.bonusQty}</span>`; }).join('')}</div>`;
+    if(CURRENT_USER.role==='rep'){
+      const defs = (typeof currentResultDefs==='function') ? currentResultDefs() : [];
+      const done = VISITS.some(v=>v.repId===CURRENT_USER.repId && v.date===todayISO() && String(v.customerCode)===String(code));
+      if(done) out += `<div class="smallMuted" style="margin:0 0 8px;color:var(--green,#059669);">✅ اتسجلت زيارة للعميل ده النهارده</div>`;
+      else if(defs.length) out += `<div style="margin:0 0 10px;"><div class="smallMuted" style="margin-bottom:4px;">⚡ تسجيل سريع (ضغطة واحدة):</div><div class="resChips">${defs.map(d=>`<button type="button" class="resChip" onclick="ccQuick(${escapeHTML(JSON.stringify(String(code)))},'${d.id}')">${escapeHTML(d.name)}</button>`).join('')}</div></div>`;
+    }
+  }catch(e){ console.warn('ccPreVisit', e); }
+  return out;
+}
+async function ccQuick(code, resultId){
+  const cu = findCustomer(code), def = VISIT_RESULT_DEFS.find(d=>d.id===resultId); if(!cu || !def) return;
+  if(!confirm('تسجيل زيارة «'+(cu.name||code)+'» بنتيجة «'+def.name+'»؟')) return;
+  addVisitState = {customer:cu, rating:Number(def.rating)||0, resultId, date:null};
+  closeCustomerCard();
+  await saveVisit();
+}
+/* v4.28: بعد حفظ الزيارة - اسأل لو عاوز تفكير بمتابعة (بيتسجل كمهمة في "مهامي") */
+function askFollowUp(payload){
+  try{
+    document.getElementById('fuAsk')?.remove();
+    const el = document.createElement('div'); el.id = 'fuAsk';
+    el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9999;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 34px rgba(0,0,0,.22);padding:12px 14px;max-width:460px;margin:0 auto;';
+    const nm = escapeHTML(payload.customerName||payload.customerCode);
+    el.innerHTML = `<div style="font-weight:800;margin-bottom:8px;">⏰ فكّرني أتابع «${nm}»؟</div><div style="display:flex;gap:6px;flex-wrap:wrap;">
+      ${[[1,'بكرة'],[3,'بعد 3 أيام'],[7,'بعد أسبوع']].map(([d,l])=>`<button class="btn btn-outline btn-sm" data-d="${d}">${l}</button>`).join('')}
+      <button class="btn btn-ghost btn-sm" data-d="0">مش محتاج</button></div>`;
+    document.body.appendChild(el);
+    const kill = setTimeout(()=>el.remove(), 12000);
+    el.querySelectorAll('button').forEach(b=>b.onclick = async ()=>{
+      clearTimeout(kill); const d = Number(b.dataset.d); el.remove(); if(!d) return;
+      const t = new Date(); t.setDate(t.getDate()+d); if(t.getDay()===5) t.setDate(t.getDate()+1);
+      try{
+        await db.collection('repTasks').add({title:'📝 متابعة '+(payload.customerName||payload.customerCode), note:payload.visitResult||'', date:localISO(t), time:'', remind:-1, repeat:'none', customerCode:String(payload.customerCode||''), customerName:payload.customerName||'', owner:CURRENT_USER.username, doneDates:[], createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+        toast('✅ هفكّرك '+fmtDMY(localISO(t)),'ok');
+      }catch(e){ console.error(e); toast('تعذّر حفظ التذكير','warn'); }
+    });
+  }catch(e){ console.warn('askFollowUp', e); }
 }
 function ccStartVisit(code){
   const c = CUSTOMERS.find(x=>String(x.code)===String(code)); if(!c) return;
@@ -4960,6 +5020,7 @@ async function saveVisit(){
     trackWrite(p);
     toast(backdated ? '✔ اتسجلت الزيارة بتاريخ '+fmtDMY(today) : navigator.onLine ? 'تم حفظ الزيارة بنجاح ✔' : 'تم الحفظ محلياً 📡 - سيتم الرفع تلقائياً عند توفر الاتصال', navigator.onLine?'ok':'warn');
     addVisitState = {customer:null, rating:0, resultId:null, date:null};
+    if(!backdated) askFollowUp(payload);
     if(routePlanInlineCode){
       // الزيارة دي اتسجلت من جوه خطة الزيارات نفسها - نقفل الفورم الصغير ونفضل في نفس الصفحة بدل ما نتنقل بعيد
       routePlanInlineCode = null;
@@ -5003,7 +5064,8 @@ function viewRoutePlan(){
         ${REPS.filter(r=>r.active!==false).map(r=>`<option value="${r.id}" ${repId===r.id?'selected':''}>${escapeHTML(r.name)}</option>`).join('') || '<option value="">لا يوجد مناديب</option>'}
       </select>`;
 
-  const plan = PLANNED_VISITS.filter(p=>p.repId===repId && p.date===date).sort((a,b)=>(a.order||0)-(b.order||0));
+  let plan = PLANNED_VISITS.filter(p=>p.repId===repId && p.date===date).sort((a,b)=>(a.order||0)-(b.order||0));
+  if(routePlanState.byArea) plan = plan.slice().sort((a,b)=>String(a.city||'').localeCompare(String(b.city||''),'ar') || String(a.area||'').localeCompare(String(b.area||''),'ar') || (a.order||0)-(b.order||0));
   const doneCount = plan.filter(isPlanItemDone).length;
   const pct = plan.length ? Math.round(doneCount/plan.length*100) : 0;
   const canManage = canManageRoutePlan(repId);
@@ -5073,6 +5135,7 @@ function viewRoutePlan(){
     <div class="card">
       <div class="filterBar">
         ${repSelector}
+        <button class="btn ${routePlanState.byArea?'btn-primary':'btn-outline'} btn-sm" onclick="routePlanState.byArea=!routePlanState.byArea;renderView();" title="ترتيب العرض بس - مش بيغيّر الخطة المحفوظة">🗺️ ${routePlanState.byArea?'مرتبة حسب المنطقة':'رتّب حسب المنطقة'}</button>
         <input type="date" value="${date}" onchange="routePlanState.date=this.value; renderView();">
       </div>
       <div class="grid grid-3" style="margin:14px 0;">
