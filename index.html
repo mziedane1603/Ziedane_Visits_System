@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.29)</title>
+<title>Ziedane CRM (v4.31)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1243,7 +1243,11 @@ table thead th{background:var(--surface2);color:var(--gray-700);font-weight:700;
 table tbody tr:hover td{background:color-mix(in srgb,var(--teal) 5%,transparent)}
 canvas{max-width:100%}
 
-html,body{background:#F3F0E7 !important;}
+html:not([data-mode=dark]),html:not([data-mode=dark]) body{background:#F3F0E7 !important;}
+html[data-mode=dark],html[data-mode=dark] body{background:var(--bg1) !important;}
+html[data-mode=dark] .hmT td.hmC{color:var(--gray-900)}
+html[data-mode=dark] .btn-outline{background:var(--surface2) !important;color:var(--gray-900) !important;border-color:var(--line) !important}
+html[data-mode=dark] .btn-outline:hover{background:var(--surface) !important}
 .ceoKc:before{display:none !important;}
 .ceoKc{border-top:0 !important;}
 #app,.main,.content{background:transparent !important;}
@@ -1443,15 +1447,17 @@ table tbody tr:hover td{background:#FBF8F0;}
     <p class="sub" style="margin-bottom:2px;">نظام إدارة المناديب والعملاء</p>
     <p class="sub">شركة الصيادلة العرب - Arab Pharmacists Company</p>
     <div class="smallMuted" id="verTagLogin" style="margin:-8px 0 14px;"></div>
-    <div class="field">
-      <label>اسم المستخدم</label>
-      <input id="lgUser" type="text" placeholder="اسم المستخدم" autocomplete="username">
-    </div>
-    <div class="field">
-      <label>كلمة المرور</label>
-      <input id="lgPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
-    </div>
-    <button class="btn btn-primary btn-block" id="lgBtn" onclick="doLogin()">تسجيل الدخول</button>
+    <form id="loginForm" name="login" method="post" action="#" autocomplete="on" onsubmit="doLogin(); return false;">
+      <div class="field">
+        <label for="lgUser">اسم المستخدم</label>
+        <input id="lgUser" name="username" type="text" placeholder="اسم المستخدم" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr">
+      </div>
+      <div class="field">
+        <label for="lgPass">كلمة المرور</label>
+        <input id="lgPass" name="password" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary btn-block" id="lgBtn" type="submit">تسجيل الدخول</button>
+    </form>
     <div class="loginErr" id="lgErr"></div>
   </div>
 </div>
@@ -1605,7 +1611,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.29';
+const APP_VERSION = '4.31';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1772,6 +1778,9 @@ const ALL_PAGES = [
   {id:'visits',    label:'الزيارات', ic:'📋'},
   {id:'customers', label:'العملاء', ic:'🏥'},
   {id:'inventory', label:'المخزون', ic:'📦'},
+  {id:'suggestedorders', label:'الطلبيات المقترحة', ic:'🧾'},
+  {id:'portalorders', label:'طلبيات بوابة العملاء', ic:'🛒'},
+  {id:'portalaccounts', label:'حسابات البوابة', ic:'🔑'},
   {id:'athkar', label:'الأذكار', ic:'🕌'},
   {id:'reps',      label:'المناديب', ic:'🧑‍💼'},
   {id:'definitions', label:'التعريفات', ic:'⚙️'},
@@ -1793,7 +1802,7 @@ function defaultPermissionsForRole(role){
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
   if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.usage=false; p.imports=false; return p; }
   if(role==='rep'){
-    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','claims','agreements','customerstatement','citysales'].forEach(id=>p[id]=true);
+    ['dashboard','teamchat','routeplan','calendar','addvisit','visits','inventory','claims','agreements','customerstatement','citysales','suggestedorders'].forEach(id=>p[id]=true);
     return p;
   }
   if(role==='telesales'){
@@ -1818,7 +1827,8 @@ function userPermissions(user){
 function navItemsFor(user){
   const perms = userPermissions(user);
   // مستلم إشعارات البوابة بيشوف صفحة الطلبيات حتى لو دوره مفيهوش الصلاحية دي
-  return ALL_PAGES.filter(p=>perms[p.id]===true || p.id==='athkar');   // الأذكار متاحة لكل المستخدمين
+  return ALL_PAGES.filter(p=>perms[p.id]===true || p.id==='athkar'
+    || (p.id==='portalorders' && typeof isPortalNotifyUser==='function' && isPortalNotifyUser()));
 }
 function bottomNavItemsFor(user){
   const perms = userPermissions(user);
@@ -1891,6 +1901,7 @@ function setDefTab(k){ definitionsTab = k; renderView(); }
 const NAV_GROUPS = [
   {id:'g_sales',  label:'المبيعات',        ic:'📈',   members:['citysales','customersales','customerstatement']},
   {id:'g_claims', label:'المطالبات والعقود', ic:'💵', members:['claims','agreements']},
+  {id:'g_orders', label:'الطلبيات',        ic:'🧾',   members:['suggestedorders','portalorders']},
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'الزيارات والخطة', ic:'🗺️',   members:['visits','addvisit','routeplan','calendar']},
@@ -1939,7 +1950,8 @@ const PAGE_SECTION = {
   routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily',
   inventory:'sales', customersales:'sales', citysales:'sales', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
-  reps:'admin', definitions:'admin', users:'admin', auditlog:'admin', imports:'admin',
+  suggestedorders:'sales', portalorders:'sales',
+  reps:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -2077,6 +2089,14 @@ async function doLogin(){
   const errBox = document.getElementById('lgErr');
   errBox.textContent='';
   if(!u || !p){ errBox.textContent='من فضلك ادخل اسم المستخدم وكلمة المرور'; return; }
+  if(/[\u0600-\u06FF]/.test(u)){
+    errBox.innerHTML = 'اسم المستخدم لازم يكون بحروف إنجليزي وأرقام بس (من غير مسافات).<br>اللي كتبته فيه حروف عربية: <bdi dir="ltr">'+escapeHTML(u)+'</bdi> — راجع الاسم مع الأدمن.';
+    return;
+  }
+  if(!/^[A-Za-z0-9_.-]+$/.test(u)){
+    errBox.innerHTML = 'اسم المستخدم فيه رموز مش مسموحة. المسموح: حروف إنجليزي وأرقام و . _ - فقط.';
+    return;
+  }
   const btn = document.getElementById('lgBtn');
   btn.disabled = true; btn.textContent='جاري الدخول...';
   try{
@@ -2382,6 +2402,9 @@ function dataNeededForView(view){
     case 'customerstatement': return ['claims','customerSales','followups'];
     case 'routeplan': return ['plannedVisits'];
     case 'inventory': return ['inventory','bonusOffers'];
+    case 'suggestedorders': return ['suggestedOrders'];
+    case 'portalorders': return ['portalOrders'];
+    case 'portalaccounts': return ['portalOrders'];
     case 'definitions': return ['companyCfg'].concat(definitionsTab==='ticker' ? ['inventory','bonusOffers'] : []);
     case 'users': return ['users'];
     default: return [];
@@ -2874,6 +2897,9 @@ function renderView(){
     else if(currentView==='calendar') main.innerHTML = viewCalendar();
     else if(currentView==='athkar'){ if(!document.getElementById('athkarFrame')) main.innerHTML = viewAthkar(); }   // مبنعيدش رسمها عشان العدّاد جواها ميتصفرش مع تحديثات الخلفية
     else if(currentView==='inventory') main.innerHTML = '<div class="invScreen">' + viewInventory() + '</div>';
+    else if(currentView==='suggestedorders') main.innerHTML = viewSuggestedOrders();
+    else if(currentView==='portalorders') main.innerHTML = viewPortalOrders();
+    else if(currentView==='portalaccounts') main.innerHTML = viewPortalAccounts();
     else main.innerHTML = '<div class="emptyState">صفحة غير موجودة</div>';
     { const gt = groupTabsHTML(); if(gt) main.insertAdjacentHTML('afterbegin', gt); const mb = mergeBarHTML(currentView); if(mb) main.insertAdjacentHTML('afterbegin', mb); try{ injectPdfButton(); injectTableShare(); }catch(e){ console.warn('renderView', e); } }
     try{ paintBanner(); }catch(e){ console.warn('renderView', e); }   // v4.20: بانر التنبيهات جزء من الصفحة (التوستات ركن ثابت ومش محتاجة إعادة رسم)
@@ -7606,7 +7632,8 @@ function viewUsers(){
     return `
     <tr>
       <td><div class="rowFlex"><div class="avatarSm">${escapeHTML((u.name||u.username||'?').trim()[0]||'?')}</div>
-        <div><div style="font-weight:700;">${escapeHTML(u.name||u.username)}</div><div class="smallMuted">@${escapeHTML(u.username)}</div></div></div></td>
+        <div><div style="font-weight:700;">${escapeHTML(u.name||u.username)}</div><div class="smallMuted"><bdi dir="ltr">@${escapeHTML(u.username)}</bdi></div></div>
+        <button class="btn btn-ghost btn-sm" title="باسورد مؤقت" onclick="openTempPasswordModal('${u.id}')">🔑</button></div></td>
       <td>${roleBadge(u.role)}</td>
       <td>${u.repId ? escapeHTML(repName(u.repId)) : '-'}</td>
       <td>${u.active===false?'<span class="badge badge-red">موقوف</span>':'<span class="badge badge-teal">نشط</span>'}</td>
@@ -7635,12 +7662,14 @@ function viewUsers(){
       <div class="smallMuted" style="margin-bottom:14px;">نزّلي نسخة كاملة من بيانات النظام بصيغة JSON بشكل يدوي وقت ما تحتاجي، أو استخدمي النسخ التلقائية اللي بتتكوّن كل يوم أول ما الأدمن يسجّل دخول.</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" onclick="downloadBackup()">⬇ تنزيل نسخة احتياطية الآن</button>
+        <button class="btn btn-outline btn-sm" onclick="downloadLatestAutoBackup()">⬇ تنزيل آخر نسخة تلقائية كملف</button>
         <label class="btn btn-outline btn-sm" style="cursor:pointer;">
           ⬆ استعادة من ملف نسخة احتياطية
           <input type="file" accept=".json" onchange="openRestorePreview(this.files[0]); this.value='';" style="display:none;">
         </label>
       </div>
       <div class="smallMuted" style="margin-top:10px;">ملحوظة: الاستعادة تضيف/تحدّث البيانات الموجودة في الملف، ولا تحذف أي بيانات حالية غير موجودة فيه.</div>
+      <div class="smallMuted" style="margin-top:6px;">📤 النسخ التلقائية بتتحفظ جوه نفس قاعدة البيانات — نزّل آخر واحدة كملف على جهازك من الزرار اللي فوق عشان يبقى عندك نسخة برّه Firestore.</div>
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--gray-100);">
         <div class="smallMuted" style="margin-bottom:8px;">📅 نسخ احتياطية تلقائية (آخر 60 يوم):</div>
         <div id="backupsListWrap" class="smallMuted">جاري التحميل...</div>
@@ -13175,3 +13204,472 @@ service cloud.firestore {
 }
 
 ============================================================ -->
+
+<script>
+
+async function downloadLatestAutoBackup(){
+  try{
+    toast('جاري البحث عن آخر نسخة تلقائية...','warn');
+    const snap = await db.collection('systemBackups').get();
+    const ids = snap.docs.map(d=>d.id).sort();
+    if(!ids.length){ toast('مفيش نسخ تلقائية لسه — اعمل نسخة يدوية من الزرار الأول','warn'); return; }
+    await downloadBackupByDate(ids[ids.length-1]);
+  }catch(e){
+    console.error('downloadLatestAutoBackup', e);
+    toast('تعذر تنزيل النسخة (' + (e.code||e.message||'خطأ') + ')','err');
+  }
+}
+
+/* ==========================================================================
+   v4.30 — الطلبيات المقترحة + طلبيات بوابة العملاء + إدارة حسابات البوابة
+   (الواجهات اللي كانت متشالة من القايمة، والداتا بتاعتها كانت لسه شغالة)
+   ========================================================================== */
+let SO_TAB = 'pending', SO_Q = '';
+let PO_TAB = 'new', PO_Q = '';
+let PORTAL_ACCTS = [], PORTAL_LINKS = [], portalAdminLoaded = false;
+
+function tsToDate(t){ try{ if(!t) return null; if(t.toDate) return t.toDate(); if(typeof t==='number') return new Date(t); if(t.seconds) return new Date(t.seconds*1000); return new Date(t); }catch(e){ return null; } }
+function tsLabel(t){ const d = tsToDate(t); if(!d || isNaN(d)) return '-'; try{ return d.toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}); }catch(e){ return d.toISOString().slice(0,16).replace('T',' '); } }
+
+/* ---------- الطلبيات المقترحة (من المناديب) ---------- */
+function soItems(o){ return Array.isArray(o.items) ? o.items : []; }
+function soItemName(it){ return String(it.name||it.itemName||it.n||it.item||''); }
+function soItemQty(it){ const q = Number(it.qty!=null?it.qty:(it.q!=null?it.q:(it.quantity!=null?it.quantity:0))); return isNaN(q)?0:q; }
+function soItemPrice(it){ const p = Number(it.price!=null?it.price:(it.p!=null?it.p:(it.unitPrice!=null?it.unitPrice:0))); return isNaN(p)?0:p; }
+function soTotal(o){ if(o.total!=null && !isNaN(Number(o.total))) return Number(o.total); return soItems(o).reduce((a,it)=>a+soItemQty(it)*soItemPrice(it),0); }
+function soStatusBadge(s){
+  if(s==='reviewed') return '<span class="badge badge-teal">✅ تمت المراجعة</span>';
+  if(s==='rejected') return '<span class="badge badge-red">✖ مرفوضة</span>';
+  return '<span class="badge badge-amber">⏳ بانتظار المراجعة</span>';
+}
+function soMatch(o){
+  if(!SO_Q) return true;
+  const hay = [o.customerName,o.customerCode,o.repName,o.repUsername,o.note].map(x=>String(x||'')).join(' ').toLowerCase();
+  return hay.includes(SO_Q.toLowerCase());
+}
+function viewSuggestedOrders(){
+  const canReview = isAdminLike();
+  const pend = SUGGESTED_ORDERS.filter(o=>(o.status||'pending')==='pending').length;
+  const done = SUGGESTED_ORDERS.filter(o=>o.status==='reviewed'||o.status==='rejected').length;
+  const list = SUGGESTED_ORDERS.filter(o=>{
+    const st = o.status||'pending';
+    if(SO_TAB==='pending' && st!=='pending') return false;
+    if(SO_TAB==='done' && st==='pending') return false;
+    return soMatch(o);
+  });
+  const cards = list.length ? list.map(o=>{
+    const its = soItems(o), n = its.length;
+    return `
+    <div class="card" style="margin-bottom:10px;padding:12px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:14.5px;">🏥 ${escapeHTML(o.customerName||('كود '+(o.customerCode||'?')))}</div>
+          <div class="smallMuted">👤 ${escapeHTML(o.repName||o.repUsername||'مندوب')} · 📅 ${tsLabel(o.createdAt)}</div>
+        </div>
+        <div style="text-align:left;">${soStatusBadge(o.status||'pending')}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+        <span class="badge badge-blue">${n} صنف</span>
+        ${soTotal(o)?`<span class="badge badge-teal">${fmtMoney(soTotal(o))}</span>`:''}
+        <button class="btn btn-outline btn-sm" onclick="openSuggestedOrder('${o.id}')">👁 عرض ${canReview?'ومراجعة':''}</button>
+      </div>
+      ${o.adminResponse?`<div class="smallMuted" style="margin-top:6px;">📝 رد الإدارة: ${escapeHTML(o.adminResponse)}</div>`:''}
+    </div>`;
+  }).join('') : `<div class="emptyState"><div class="ic">🧾</div><div class="t">مفيش طلبيات في القسم ده</div></div>`;
+
+  return `
+    <div class="pageHead">
+      <div><h2>الطلبيات المقترحة</h2><div class="desc">المندوب بيقترح طلبية لعميل، والإدارة تراجعها وتوافق أو ترفض · ${pend} بانتظار المراجعة · ${done} تمت مراجعتها</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="SO_Q='';SO_TAB='pending';renderView();">⟳ تحديث</button>
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="segRow" style="margin-bottom:8px;">
+        <button class="seg ${SO_TAB==='pending'?'on':''}" onclick="SO_TAB='pending';renderView();">⏳ بانتظار المراجعة (${pend})</button>
+        <button class="seg ${SO_TAB==='done'?'on':''}" onclick="SO_TAB='done';renderView();">✅ تمت المراجعة (${done})</button>
+      </div>
+      <input type="text" id="soSearch" value="${escapeHTML(SO_Q)}" placeholder="🔍 بحث باسم العميل أو المندوب أو الكود" oninput="SO_Q=this.value; softRenderSOList();">
+    </div>
+    <div id="soListWrap">${cards}</div>
+  `;
+}
+function softRenderSOList(){
+  const w = document.getElementById('soListWrap'); if(!w) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = viewSuggestedOrders();
+  const nw = tmp.querySelector('#soListWrap'); if(nw) w.innerHTML = nw.innerHTML;
+}
+function openSuggestedOrder(id){
+  const o = SUGGESTED_ORDERS.find(x=>x.id===id); if(!o) return;
+  const canReview = isAdminLike() && (o.status||'pending')==='pending';
+  const its = soItems(o);
+  const rows = its.map((it,i)=>`<tr>
+      <td>${i+1}</td>
+      <td style="white-space:normal;">${escapeHTML(soItemName(it))}</td>
+      <td>${soItemQty(it)||''}</td>
+      <td>${soItemPrice(it)?fmtMoney(soItemPrice(it)):'-'}</td>
+      <td>${soItemPrice(it)?fmtMoney(soItemQty(it)*soItemPrice(it)):'-'}</td>
+    </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--gray-500);padding:16px;">مفيش أصناف مسجلة في الطلبية</td></tr>`;
+  const modal = document.createElement('div');
+  modal.className = 'modalBg';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:560px;">
+      <h3>🧾 طلبية مقترحة — ${escapeHTML(o.customerName||('كود '+(o.customerCode||'?')))}</h3>
+      <div class="smallMuted" style="margin-bottom:10px;">👤 ${escapeHTML(o.repName||o.repUsername||'مندوب')} · 📅 ${tsLabel(o.createdAt)} · ${soStatusBadge(o.status||'pending')}</div>
+      ${o.note?`<div style="background:var(--gray-100);border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:normal;">📝 ${escapeHTML(o.note)}</div>`:''}
+      <div class="tableWrap"><table><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${soTotal(o)?`<div style="text-align:left;font-weight:800;margin-top:8px;">الإجمالي: ${fmtMoney(soTotal(o))}</div>`:''}
+      ${canReview?`<div class="field" style="margin-top:12px;"><label>رد الإدارة (اختياري — بيوصل للمندوب)</label><textarea id="soResp" rows="2" placeholder="مثال: تم اعتماد الطلبية وهتتجهز بكرة"></textarea></div>`:''}
+      ${o.adminResponse?`<div class="smallMuted" style="margin-top:8px;">📝 رد الإدارة: ${escapeHTML(o.adminResponse)}</div>`:''}
+      <div class="modalActions">
+        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button>
+        ${canReview?`<button class="btn btn-outline" onclick="reviewSuggestedOrder('${o.id}','rejected',this)">✖ رفض</button>`:''}
+        ${canReview?`<button class="btn btn-primary" onclick="reviewSuggestedOrder('${o.id}','reviewed',this)">✅ تمت المراجعة</button>`:''}
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+async function reviewSuggestedOrder(id, status, btn){
+  const o = SUGGESTED_ORDERS.find(x=>x.id===id); if(!o) return;
+  const resp = (document.getElementById('soResp')?.value||'').trim();
+  if(btn){ btn.disabled = true; btn.textContent = 'جاري الحفظ...'; }
+  try{
+    await db.collection('suggestedOrders').doc(id).update({
+      status,
+      adminResponse: resp,
+      reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      reviewedBy: CURRENT_USER.username
+    });
+    toast(status==='reviewed'?'✅ تم تسجيل مراجعة الطلبية':'تم رفض الطلبية','ok');
+    logAudit('edit','suggestedOrders', `${o.customerName||o.customerCode||''} — ${status==='reviewed'?'مراجعة':'رفض'}`);
+    document.querySelector('.modalBg')?.remove();
+  }catch(e){
+    console.error('reviewSuggestedOrder', e);
+    toast('تعذر حفظ المراجعة (' + (e.code||e.message||'خطأ') + ')','err');
+    if(btn){ btn.disabled = false; btn.textContent = status==='reviewed'?'✅ تمت المراجعة':'✖ رفض'; }
+  }
+}
+
+/* ---------- طلبيات بوابة العملاء ---------- */
+const PO_STATUS = {new:'🆕 جديدة', progress:'🔄 تحت التنفيذ', done:'✅ تمت', cancelled:'✖ ملغية'};
+function poStatusBadge(s){ const cls = s==='done'?'badge-teal':(s==='cancelled'?'badge-red':(s==='progress'?'badge-blue':'badge-amber')); return `<span class="badge ${cls}">${PO_STATUS[s]||s}</span>`; }
+function poCustomer(o){
+  const key = String(o.acctKey||'').toLowerCase();
+  const c = CUSTOMERS.find(x=>portalKey(x.code)===key);
+  return {name: c ? (c.name||'') : ('كود '+(o.acctKey||'?')), code: c ? c.code : (o.acctKey||''), city: c ? (c.city||'') : '', phone: c ? (c.phone||'') : ''};
+}
+function poMatch(o){
+  if(!PO_Q) return true;
+  const c = poCustomer(o);
+  const hay = [o.orderNo,o.acctKey,c.name,c.city,o.note].map(x=>String(x||'')).join(' ').toLowerCase();
+  return hay.includes(PO_Q.toLowerCase());
+}
+function viewPortalOrders(){
+  const counts = {new:0,progress:0,done:0,cancelled:0};
+  PORTAL_ORDERS.forEach(o=>{ const s=o.status||'new'; if(counts[s]!=null) counts[s]++; });
+  const list = PORTAL_ORDERS.filter(o=>{
+    const s = o.status||'new';
+    if(PO_TAB!=='all' && s!==PO_TAB) return false;
+    return poMatch(o);
+  });
+  const cards = list.length ? list.map(o=>{
+    const c = poCustomer(o);
+    return `
+    <div class="card" style="margin-bottom:10px;padding:12px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:14.5px;">🛒 ${escapeHTML(o.orderNo||'')} — ${escapeHTML(c.name)}</div>
+          <div class="smallMuted">كود ${escapeHTML(String(c.code||''))}${c.city?' · '+escapeHTML(c.city):''} · 📅 ${tsLabel(o.createdAt)}</div>
+        </div>
+        <div>${poStatusBadge(o.status||'new')}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+        <span class="badge badge-blue">${Number(o.itemsCount||(Array.isArray(o.items)?o.items.length:0))||0} صنف</span>
+        <span class="badge badge-teal">${fmtMoney(Number(o.total)||0)}</span>
+        <button class="btn btn-outline btn-sm" onclick="openPortalOrder('${o.id}')">👁 عرض</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="emptyState"><div class="ic">🛒</div><div class="t">مفيش طلبيات في القسم ده</div></div>`;
+
+  return `
+    <div class="pageHead">
+      <div><h2>طلبيات بوابة العملاء</h2><div class="desc">الطلبيات اللي العملاء بيعملوها من البوابة · ${counts.new} جديدة · ${counts.progress} تحت التنفيذ · ${counts.done} تمت</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="PO_Q='';renderView();">⟳ تحديث</button>
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="segRow" style="margin-bottom:8px;flex-wrap:wrap;">
+        <button class="seg ${PO_TAB==='new'?'on':''}" onclick="PO_TAB='new';renderView();">🆕 جديدة (${counts.new})</button>
+        <button class="seg ${PO_TAB==='progress'?'on':''}" onclick="PO_TAB='progress';renderView();">🔄 تحت التنفيذ (${counts.progress})</button>
+        <button class="seg ${PO_TAB==='done'?'on':''}" onclick="PO_TAB='done';renderView();">✅ تمت (${counts.done})</button>
+        <button class="seg ${PO_TAB==='all'?'on':''}" onclick="PO_TAB='all';renderView();">الكل</button>
+      </div>
+      <input type="text" id="poSearch" value="${escapeHTML(PO_Q)}" placeholder="🔍 بحث برقم الطلبية أو اسم العميل أو الكود" oninput="PO_Q=this.value; softRenderPOList();">
+    </div>
+    <div id="poListWrap">${cards}</div>
+  `;
+}
+function softRenderPOList(){
+  const w = document.getElementById('poListWrap'); if(!w) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = viewPortalOrders();
+  const nw = tmp.querySelector('#poListWrap'); if(nw) w.innerHTML = nw.innerHTML;
+}
+function openPortalOrder(id){
+  const o = PORTAL_ORDERS.find(x=>x.id===id); if(!o) return;
+  const c = poCustomer(o);
+  const its = Array.isArray(o.items)?o.items:[];
+  const rows = its.map((it,i)=>`<tr>
+      <td>${i+1}</td>
+      <td style="white-space:normal;">${escapeHTML(soItemName(it))}</td>
+      <td>${soItemQty(it)||''}</td>
+      <td>${soItemPrice(it)?fmtMoney(soItemPrice(it)):'-'}</td>
+      <td>${soItemPrice(it)?fmtMoney(soItemQty(it)*soItemPrice(it)):'-'}</td>
+    </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--gray-500);padding:16px;">تفاصيل الأصناف مش محفوظة في الطلبية</td></tr>`;
+  const st = o.status||'new';
+  const modal = document.createElement('div');
+  modal.className = 'modalBg';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:560px;">
+      <h3>🛒 ${escapeHTML(o.orderNo||'')} — ${escapeHTML(c.name)}</h3>
+      <div class="smallMuted" style="margin-bottom:10px;">كود ${escapeHTML(String(c.code||''))}${c.city?' · '+escapeHTML(c.city):''}${c.phone?' · 📞 '+escapeHTML(c.phone):''} · 📅 ${tsLabel(o.createdAt)} · ${poStatusBadge(st)}</div>
+      ${o.note?`<div style="background:var(--gray-100);border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:normal;">📝 ${escapeHTML(o.note)}</div>`:''}
+      <div class="tableWrap"><table><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div style="text-align:left;font-weight:800;margin-top:8px;">الإجمالي: ${fmtMoney(Number(o.total)||0)}</div>
+      <div class="modalActions" style="flex-wrap:wrap;">
+        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button>
+        ${st!=='progress'?`<button class="btn btn-outline" onclick="setPortalOrderStatus('${o.id}','progress',this)">🔄 تحت التنفيذ</button>`:''}
+        ${st!=='done'?`<button class="btn btn-primary" onclick="setPortalOrderStatus('${o.id}','done',this)">✅ تمت</button>`:''}
+        ${st!=='cancelled'?`<button class="btn btn-outline" onclick="setPortalOrderStatus('${o.id}','cancelled',this)">✖ إلغاء</button>`:''}
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+async function setPortalOrderStatus(id, status, btn){
+  const o = PORTAL_ORDERS.find(x=>x.id===id); if(!o) return;
+  if(status==='cancelled' && !confirm('إلغاء الطلبية؟ العميل هيشوفها ملغية.')) return;
+  if(btn){ btn.disabled = true; btn.textContent = '...'; }
+  try{
+    await db.collection('portalOrders').doc(id).update({
+      status,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedBy: CURRENT_USER.username
+    });
+    toast('تم تحديث حالة الطلبية','ok');
+    logAudit('edit','portalOrders', `${o.orderNo||id} → ${status}`);
+    document.querySelector('.modalBg')?.remove();
+  }catch(e){
+    console.error('setPortalOrderStatus', e);
+    toast('تعذر تحديث الطلبية (' + (e.code||e.message||'خطأ') + ')','err');
+    if(btn){ btn.disabled = false; btn.textContent = '⟳'; }
+  }
+}
+
+/* ---------- إدارة حسابات البوابة (موافقة/إيقاف + رقم الموبايل) ---------- */
+async function loadPortalAdmin(){
+  if(!isAdminLike()) return;
+  portalAdminLoaded = true;
+  try{
+    const [acc, links] = await Promise.all([
+      db.collection('portalAccounts').get(),
+      db.collection('customerPortal').get().catch(e=>{ console.warn('customerPortal read', e); return {docs:[]}; })
+    ]);
+    PORTAL_ACCTS = acc.docs.map(d=>({id:d.id, ...d.data()}));
+    PORTAL_LINKS = links.docs.map(d=>({uid:d.id, ...d.data()}));
+  }catch(e){
+    console.error('loadPortalAdmin', e);
+    PORTAL_ACCTS = []; PORTAL_LINKS = [];
+  }
+  if(currentView==='portalaccounts') renderView();
+}
+function portalCustName(code){
+  const c = CUSTOMERS.find(x=>portalKey(x.code)===portalKey(code));
+  return c ? (c.name||'') : '';
+}
+function viewPortalAccounts(){
+  if(!isAdminLike()) return `<div class="emptyState"><div class="ic">🔒</div><div class="t">الصفحة دي للأدمن فقط</div></div>`;
+  if(!portalAdminLoaded){ setTimeout(loadPortalAdmin, 60); }
+  const active = PORTAL_ACCTS.filter(a=>a.active===true).length;
+  const acctCards = PORTAL_ACCTS.slice().sort((a,b)=>String(a.code).localeCompare(String(b.code),'ar')).map(a=>`
+    <div class="card" style="margin-bottom:8px;padding:10px 12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:14px;">🔑 كود ${escapeHTML(String(a.code||a.id))}</div>
+          <div class="smallMuted" style="white-space:normal;">${escapeHTML(portalCustName(a.code||a.id)||'—')}${a.phone?' · 📞 <bdi dir="ltr">'+escapeHTML(String(a.phone))+'</bdi>':''}</div>
+        </div>
+        <div style="text-align:left;flex:none;">${a.active===true?'<span class="badge badge-teal">مفعّل</span>':'<span class="badge badge-red">موقوف</span>'}
+          <div style="margin-top:6px;"><button class="btn btn-ghost btn-sm" onclick="openPortalAccountModal('${escapeHTML(String(a.id))}')">✎ تعديل</button></div>
+        </div>
+      </div>
+    </div>`).join('') || `<div class="smallMuted" style="text-align:center;padding:16px;">مفيش أكواد مضافة للبوابة</div>`;
+  const linkCards = PORTAL_LINKS.map(l=>{
+    const acc = PORTAL_ACCTS.find(a=>portalKey(a.code)===portalKey(l.code) || a.id===String(l.code));
+    const isActive = acc && acc.active===true;
+    return `
+    <div class="card" style="margin-bottom:8px;padding:10px 12px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:14px;">🏥 ${escapeHTML(portalCustName(l.code)||('كود '+l.code))}</div>
+          <div class="smallMuted">كود ${escapeHTML(String(l.code||'?'))} · 📅 ${tsLabel(l.createdAt)}</div>
+        </div>
+        <div>${isActive?'<span class="badge badge-teal">مفعّل</span>':'<span class="badge badge-amber">بانتظار الموافقة</span>'}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        ${isActive?'':`<button class="btn btn-primary btn-sm" onclick="approvePortalSignup('${escapeHTML(String(l.code))}','${escapeHTML(l.uid)}')">✔ موافقة</button>`}
+        <button class="btn btn-outline btn-sm" onclick="rejectPortalSignup('${escapeHTML(String(l.code))}','${escapeHTML(l.uid)}')">✖ إيقاف</button>
+      </div>
+    </div>`;
+  }).join('') || `<div class="smallMuted" style="text-align:center;padding:16px;">مفيش حسابات بوابة مسجلة لسه</div>`;
+
+  return `
+    <div class="pageHead">
+      <div><h2>حسابات بوابة العملاء</h2><div class="desc">مين مسموح له يدخل البوابة، والموافقة على الحسابات الجديدة · ${active} كود مفعّل من ${PORTAL_ACCTS.length}</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="portalAdminLoaded=false; loadPortalAdmin();">⟳ تحديث</button>
+    </div>
+    <div class="card">
+      <h2 style="font-size:15px;margin:0 0 6px;">📝 حسابات سجلت من البوابة</h2>
+      <div class="smallMuted" style="margin-bottom:10px;">أي حساب بيسجل من البوابة بيظهر هنا. لو الكود مش مفعّل من تحت، الحساب بيقف لحد ما توافق عليه.</div>
+      ${linkCards}
+    </div>
+    <div class="card">
+      <h2 style="font-size:15px;margin:0 0 6px;">🔑 الأكواد المسموح لها بالدخول</h2>
+      <div class="smallMuted" style="margin-bottom:10px;">الموافقة على حساب جديد معناها تفعيل كوده هنا. الإيقاف بيمنع الحساب من الطلبات فوراً.</div>
+      ${acctCards}
+    </div>`;
+}
+function openPortalAccountModal(id){
+  const a = PORTAL_ACCTS.find(x=>String(x.id)===String(id)) || {id, code:id, active:false};
+  const modal = document.createElement('div');
+  modal.className = 'modalBg';
+  modal.innerHTML = `
+    <div class="modal">
+      <h3>كود بوابة: ${escapeHTML(String(a.code||a.id))}</h3>
+      <div class="smallMuted" style="margin-bottom:10px;">${escapeHTML(portalCustName(a.code||a.id)||'')}</div>
+      <div class="field"><label>رقم موبايل العميل (للمتابعة)</label><input id="paPhone" type="tel" inputmode="tel" value="${escapeHTML(String(a.phone||''))}" placeholder="01xxxxxxxxx"></div>
+      <div class="field" style="display:flex;align-items:center;justify-content:space-between;">
+        <label style="margin:0;">مسموح له يدخل البوابة</label>
+        <label class="switch"><input type="checkbox" id="paActive" ${a.active===true?'checked':''}><span class="track"></span></label>
+      </div>
+      <div class="modalActions">
+        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إلغاء</button>
+        <button class="btn btn-primary" onclick="savePortalAccount('${escapeHTML(String(a.id))}')">حفظ</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+async function savePortalAccount(id){
+  const phone = (document.getElementById('paPhone')?.value||'').trim();
+  const active = !!document.getElementById('paActive')?.checked;
+  try{
+    await db.collection('portalAccounts').doc(String(id)).set({
+      code: String(id), active, phone,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedBy: CURRENT_USER.username
+    }, {merge:true});
+    toast('تم الحفظ','ok');
+    logAudit('edit','portalAccounts', `${id} — ${active?'تفعيل':'إيقاف'}`);
+    document.querySelector('.modalBg')?.remove();
+    portalAdminLoaded = false; loadPortalAdmin();
+  }catch(e){
+    console.error('savePortalAccount', e);
+    toast('تعذر الحفظ (' + (e.code||e.message||'خطأ') + ')','err');
+  }
+}
+async function approvePortalSignup(code, uid){
+  try{
+    await db.collection('portalAccounts').doc(String(code)).set({
+      code: String(code), active: true,
+      approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      approvedBy: CURRENT_USER.username
+    }, {merge:true});
+    toast('تم تفعيل الحساب ✔','ok');
+    logAudit('edit','portalAccounts', `موافقة على حساب بوابة ${code}`);
+    portalAdminLoaded = false; loadPortalAdmin();
+  }catch(e){
+    console.error('approvePortalSignup', e);
+    toast('تعذر التفعيل (' + (e.code||e.message||'خطأ') + ')','err');
+  }
+}
+async function rejectPortalSignup(code, uid){
+  if(!confirm('إيقاف الحساب ده؟ هيتقفل ومش هيقدر يطلب.')) return;
+  try{
+    await db.collection('portalAccounts').doc(String(code)).set({code:String(code), active:false, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
+    try{ await db.collection('customerPortal').doc(uid).delete(); }catch(e){ console.warn('customerPortal delete', e); }
+    toast('تم إيقاف الحساب','ok');
+    logAudit('delete','customerPortal', `إيقاف حساب بوابة ${code}`);
+    portalAdminLoaded = false; loadPortalAdmin();
+  }catch(e){
+    console.error('rejectPortalSignup', e);
+    toast('تعذر الإيقاف (' + (e.code||e.message||'خطأ') + ')','err');
+  }
+}
+
+/* ---------- باسورد مؤقت للموظف ---------- */
+function genTempPassword(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  let out = '';
+  const buf = new Uint32Array(14);
+  (window.crypto||window.msCrypto).getRandomValues(buf);
+  for(let i=0;i<buf.length;i++) out += chars[buf[i] % chars.length];
+  return out;
+}
+function openTempPasswordModal(uid){
+  const u = USERS.find(x=>x.id===uid); if(!u) return;
+  const pw = genTempPassword();
+  const email = usernameToEmail(u.username);
+  const proj = (firebase.app().options && firebase.app().options.projectId) || '';
+  const consoleUrl = proj ? `https://console.firebase.google.com/project/${proj}/authentication/users` : 'https://console.firebase.google.com/';
+  const modal = document.createElement('div');
+  modal.className = 'modalBg';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:520px;">
+      <h3>🔑 باسورد مؤقت — ${escapeHTML(u.name||u.username)}</h3>
+      <div class="smallMuted" style="margin-bottom:12px;"><bdi dir="ltr">@${escapeHTML(u.username)} · ${escapeHTML(email)}</bdi></div>
+      <div style="background:var(--gray-100);border-radius:12px;padding:12px;text-align:center;">
+        <div class="smallMuted">الباسورد المؤقت</div>
+        <div id="tmpPw" style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;letter-spacing:1px;direction:ltr;margin:6px 0;">${escapeHTML(pw)}</div>
+        <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${escapeHTML(pw)}').then(()=>toast('تم النسخ','ok'),()=>toast('انسخه بإيدك','warn'))">📋 نسخ</button>
+      </div>
+      <div style="background:#FFF6E5;border:1px solid #F0D9A8;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:12.5px;line-height:1.7;white-space:normal;">
+        ⚠️ <b>مهم:</b> المتصفح مبيقدرش يغيّر باسورد حساب تاني (Firebase بيمنع ده من غير مفتاح أدمن).
+        الباسورد اللي فوق جاهز، وتفعيله بيتم بواحدة من الطريقتين:
+        <ol style="margin:6px 0 0;padding-inline-start:18px;">
+          <li>من Firebase Console ← Authentication ← المستخدم ← Reset password، والصق الباسورد ده.</li>
+          <li>أو بـ Cloud Function (تحت) لو حابب الزرار يشتغل لوحده.</li>
+        </ol>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <a class="btn btn-primary btn-sm" href="${consoleUrl}" target="_blank" rel="noopener">فتح Firebase Console</a>
+        <button class="btn btn-outline btn-sm" onclick="sendTempPasswordReset('${escapeHTML(u.username)}')">✉️ إرسال رابط إعادة تعيين</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleFnHelp(this)">☁️ كود الـ Cloud Function</button>
+      </div>
+      <div id="fnHelp" style="display:none;margin-top:10px;">
+        <div class="smallMuted" style="margin-bottom:6px;">انشر الدالة دي مرة واحدة، وبعدها الزرار هيشتغل لوحده لو ضفت رابطها في appConfig ← adminApiUrl.</div>
+        <pre style="direction:ltr;text-align:left;background:#0F172A;color:#E2E8F0;padding:10px;border-radius:10px;font-size:11px;overflow:auto;white-space:pre;">exports.setTempPassword = functions.https.onCall(async (data, ctx) =&gt; {
+  if(!ctx.auth) throw new functions.https.HttpsError('unauthenticated','login');
+  const caller = await admin.firestore().collection('users').doc(ctx.auth.uid).get();
+  if(caller.get('role') !== 'admin') throw new functions.https.HttpsError('permission-denied','admin only');
+  await admin.auth().updateUser(data.uid, {password: data.password});
+  await admin.firestore().collection('users').doc(data.uid)
+    .set({mustChangePassword: true, tempPasswordAt: Date.now()}, {merge: true});
+  return {ok: true};
+});</pre>
+      </div>
+      <div class="modalActions">
+        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  try{ logAudit('edit','users', `طلب باسورد مؤقت لـ ${u.username}`); }catch(e){ console.warn('logAudit', e); }
+}
+function toggleFnHelp(btn){
+  const el = document.getElementById('fnHelp'); if(!el) return;
+  el.style.display = el.style.display==='none' ? 'block' : 'none';
+}
+async function sendTempPasswordReset(username){
+  try{
+    await auth.sendPasswordResetEmail(usernameToEmail(username));
+    toast('تم إرسال رابط إعادة التعيين على بريد الحساب','ok');
+  }catch(e){
+    console.error('sendPasswordResetEmail', e);
+    toast('مش قادر يبعت رابط (' + (e.code||'خطأ') + ') — الحساب على بريد داخلي مش حقيقي، استخدم خطوات الكونسول','warn');
+  }
+}
+
+</script>
