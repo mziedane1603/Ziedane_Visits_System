@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.32)</title>
+<title>Ziedane CRM (v4.33)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1612,7 +1612,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.32';
+const APP_VERSION = '4.33';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -13631,9 +13631,8 @@ function openTempPasswordModal(uid){
       <button id="npwGo" class="btn btn-primary btn-block" type="button" onclick="applyUserPassword('${escapeHTML(u.id)}')">✅ تعيين الباسورد دلوقتي</button>
       <div id="npwMsg" class="smallMuted" style="margin-top:8px;"></div>
       <div id="npwFallback" style="display:none;background:#FFF6E5;border:1px solid #F0D9A8;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12.5px;line-height:1.7;">
-        ⚠️ <b>الدالة مش شغالة لسه.</b> Firebase بيمنع المتصفح من تغيير باسورد حساب تاني، فلازم دالة أدمن على السيرفر (ملف <bdi dir="ltr">functions/index.js</bdi>، بتتنشر مرة واحدة). لحد ما تتنشر، غيّره يدوي:
-        <ol style="margin:6px 0 0;padding-inline-start:18px;"><li>افتح Firebase Console ← Authentication ← المستخدم ← Reset password.</li><li>الصق الباسورد اللي فوق وبلّغه للمستخدم.</li></ol>
-        <a class="btn btn-outline btn-sm" style="margin-top:8px;" href="${consoleUrl}" target="_blank" rel="noopener">فتح Firebase Console</a>
+        ⚠️ <b>دالة تعيين الباسورد مش منشورة لسه.</b> Firebase بيمنع المتصفح من تغيير باسورد حساب موجود، وزرار «Reset password» في Console بيبعت إيميل بس (وإيميلات الحسابات هنا وهمية فمش هيوصل). الحل الوحيد إنك تنشر دالة الأدمن مرة واحدة (ملف <bdi dir="ltr">crm_functions.zip</bdi> وفيه الخطوات)، وبعدها الزرار ده بيشتغل لوحده.
+        <a class="btn btn-outline btn-sm" style="margin-top:8px;" href="${consoleUrl.replace('/authentication/users','/functions')}" target="_blank" rel="noopener">فتح صفحة Functions</a>
       </div>
       <div class="modalActions"><button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button></div>
     </div>`;
