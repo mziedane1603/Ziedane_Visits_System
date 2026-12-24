@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.31)</title>
+<title>Ziedane CRM (v4.32)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -31,6 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <!-- v4.20: Chart.js 4.4.4 UMD مضمّن جوه الملف بدل CDN jsdelivr (لو الشبكة حجبته الرسوم كانت بتفضل فاضية) -->
 <script>/*! Chart.js v4.4.4 (UMD) - مضمّن */
@@ -1611,7 +1612,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.31';
+const APP_VERSION = '4.32';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -7633,7 +7634,7 @@ function viewUsers(){
     <tr>
       <td><div class="rowFlex"><div class="avatarSm">${escapeHTML((u.name||u.username||'?').trim()[0]||'?')}</div>
         <div><div style="font-weight:700;">${escapeHTML(u.name||u.username)}</div><div class="smallMuted"><bdi dir="ltr">@${escapeHTML(u.username)}</bdi></div></div>
-        <button class="btn btn-ghost btn-sm" title="باسورد مؤقت" onclick="openTempPasswordModal('${u.id}')">🔑</button></div></td>
+        <button class="btn btn-ghost btn-sm" title="تعيين باسورد" onclick="openTempPasswordModal('${u.id}')">🔑</button></div></td>
       <td>${roleBadge(u.role)}</td>
       <td>${u.repId ? escapeHTML(repName(u.repId)) : '-'}</td>
       <td>${u.active===false?'<span class="badge badge-red">موقوف</span>':'<span class="badge badge-teal">نشط</span>'}</td>
@@ -13611,65 +13612,53 @@ function genTempPassword(){
 }
 function openTempPasswordModal(uid){
   const u = USERS.find(x=>x.id===uid); if(!u) return;
-  const pw = genTempPassword();
   const email = usernameToEmail(u.username);
-  const proj = (firebase.app().options && firebase.app().options.projectId) || '';
+  const _p = (firebase.app().options && firebase.app().options.projectId) || '', proj = typeof _p==='string' ? _p : '';
   const consoleUrl = proj ? `https://console.firebase.google.com/project/${proj}/authentication/users` : 'https://console.firebase.google.com/';
   const modal = document.createElement('div');
   modal.className = 'modalBg';
   modal.innerHTML = `
     <div class="modal" style="max-width:520px;">
-      <h3>🔑 باسورد مؤقت — ${escapeHTML(u.name||u.username)}</h3>
+      <h3>🔑 تعيين باسورد — ${escapeHTML(u.name||u.username)}</h3>
       <div class="smallMuted" style="margin-bottom:12px;"><bdi dir="ltr">@${escapeHTML(u.username)} · ${escapeHTML(email)}</bdi></div>
-      <div style="background:var(--gray-100);border-radius:12px;padding:12px;text-align:center;">
-        <div class="smallMuted">الباسورد المؤقت</div>
-        <div id="tmpPw" style="font-family:ui-monospace,monospace;font-size:20px;font-weight:800;letter-spacing:1px;direction:ltr;margin:6px 0;">${escapeHTML(pw)}</div>
-        <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${escapeHTML(pw)}').then(()=>toast('تم النسخ','ok'),()=>toast('انسخه بإيدك','warn'))">📋 نسخ</button>
+      <label class="smallMuted">الباسورد الجديد (8 حروف أو أكتر)</label>
+      <div style="display:flex;gap:6px;margin:4px 0 8px;">
+        <input id="npwVal" type="text" dir="ltr" autocomplete="off" value="${escapeHTML(genTempPassword())}" style="flex:1;font-family:ui-monospace,monospace;font-weight:700;letter-spacing:.5px;">
+        <button class="btn btn-outline btn-sm" type="button" title="باسورد عشوائي" onclick="document.getElementById('npwVal').value=genTempPassword()">🎲</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('npwVal').value).then(()=>toast('تم النسخ','ok'),()=>toast('انسخه بإيدك','warn'))">📋</button>
       </div>
-      <div style="background:#FFF6E5;border:1px solid #F0D9A8;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:12.5px;line-height:1.7;white-space:normal;">
-        ⚠️ <b>مهم:</b> المتصفح مبيقدرش يغيّر باسورد حساب تاني (Firebase بيمنع ده من غير مفتاح أدمن).
-        الباسورد اللي فوق جاهز، وتفعيله بيتم بواحدة من الطريقتين:
-        <ol style="margin:6px 0 0;padding-inline-start:18px;">
-          <li>من Firebase Console ← Authentication ← المستخدم ← Reset password، والصق الباسورد ده.</li>
-          <li>أو بـ Cloud Function (تحت) لو حابب الزرار يشتغل لوحده.</li>
-        </ol>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px;"><input id="npwMust" type="checkbox" checked> يطلب منه يغيّره أول ما يدخل</label>
+      <button id="npwGo" class="btn btn-primary btn-block" type="button" onclick="applyUserPassword('${escapeHTML(u.id)}')">✅ تعيين الباسورد دلوقتي</button>
+      <div id="npwMsg" class="smallMuted" style="margin-top:8px;"></div>
+      <div id="npwFallback" style="display:none;background:#FFF6E5;border:1px solid #F0D9A8;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12.5px;line-height:1.7;">
+        ⚠️ <b>الدالة مش شغالة لسه.</b> Firebase بيمنع المتصفح من تغيير باسورد حساب تاني، فلازم دالة أدمن على السيرفر (ملف <bdi dir="ltr">functions/index.js</bdi>، بتتنشر مرة واحدة). لحد ما تتنشر، غيّره يدوي:
+        <ol style="margin:6px 0 0;padding-inline-start:18px;"><li>افتح Firebase Console ← Authentication ← المستخدم ← Reset password.</li><li>الصق الباسورد اللي فوق وبلّغه للمستخدم.</li></ol>
+        <a class="btn btn-outline btn-sm" style="margin-top:8px;" href="${consoleUrl}" target="_blank" rel="noopener">فتح Firebase Console</a>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        <a class="btn btn-primary btn-sm" href="${consoleUrl}" target="_blank" rel="noopener">فتح Firebase Console</a>
-        <button class="btn btn-outline btn-sm" onclick="sendTempPasswordReset('${escapeHTML(u.username)}')">✉️ إرسال رابط إعادة تعيين</button>
-        <button class="btn btn-ghost btn-sm" onclick="toggleFnHelp(this)">☁️ كود الـ Cloud Function</button>
-      </div>
-      <div id="fnHelp" style="display:none;margin-top:10px;">
-        <div class="smallMuted" style="margin-bottom:6px;">انشر الدالة دي مرة واحدة، وبعدها الزرار هيشتغل لوحده لو ضفت رابطها في appConfig ← adminApiUrl.</div>
-        <pre style="direction:ltr;text-align:left;background:#0F172A;color:#E2E8F0;padding:10px;border-radius:10px;font-size:11px;overflow:auto;white-space:pre;">exports.setTempPassword = functions.https.onCall(async (data, ctx) =&gt; {
-  if(!ctx.auth) throw new functions.https.HttpsError('unauthenticated','login');
-  const caller = await admin.firestore().collection('users').doc(ctx.auth.uid).get();
-  if(caller.get('role') !== 'admin') throw new functions.https.HttpsError('permission-denied','admin only');
-  await admin.auth().updateUser(data.uid, {password: data.password});
-  await admin.firestore().collection('users').doc(data.uid)
-    .set({mustChangePassword: true, tempPasswordAt: Date.now()}, {merge: true});
-  return {ok: true};
-});</pre>
-      </div>
-      <div class="modalActions">
-        <button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button>
-      </div>
+      <div class="modalActions"><button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button></div>
     </div>`;
   document.body.appendChild(modal);
-  try{ logAudit('edit','users', `طلب باسورد مؤقت لـ ${u.username}`); }catch(e){ console.warn('logAudit', e); }
 }
-function toggleFnHelp(btn){
-  const el = document.getElementById('fnHelp'); if(!el) return;
-  el.style.display = el.style.display==='none' ? 'block' : 'none';
-}
-async function sendTempPasswordReset(username){
+async function applyUserPassword(uid){
+  const u = USERS.find(x=>x.id===uid); if(!u) return;
+  const pw = (document.getElementById('npwVal')||{}).value || '', must = !!(document.getElementById('npwMust')||{}).checked;
+  const msg = document.getElementById('npwMsg'), btn = document.getElementById('npwGo'), fb = document.getElementById('npwFallback');
+  if(pw.length<8){ if(msg) msg.textContent = '⚠️ الباسورد لازم 8 حروف على الأقل'; return; }
+  if(!confirm('تغيير باسورد «'+(u.name||u.username)+'» دلوقتي؟ الباسورد القديم هيبطل يشتغل.')) return;
+  btn.disabled = true; msg.textContent = 'جاري التعيين...'; fb.style.display = 'none';
   try{
-    await auth.sendPasswordResetEmail(usernameToEmail(username));
-    toast('تم إرسال رابط إعادة التعيين على بريد الحساب','ok');
+    if(typeof firebase.functions!=='function') throw {code:'functions/unavailable'};
+    await firebase.functions().httpsCallable('setUserPassword')({uid:u.id, password:pw, mustChange:must});
+    msg.innerHTML = '✅ <b>تم تغيير الباسورد.</b> بلّغه للمستخدم' + (must?' (هيطلب منه يغيّره أول دخول).':'.');
+    toast('تم تغيير الباسورد ✅','ok');
+    try{ logAudit('edit','users', `تعيين باسورد جديد لـ ${u.username}`); }catch(e){ console.warn('logAudit', e); }
   }catch(e){
-    console.error('sendPasswordResetEmail', e);
-    toast('مش قادر يبعت رابط (' + (e.code||'خطأ') + ') — الحساب على بريد داخلي مش حقيقي، استخدم خطوات الكونسول','warn');
-  }
+    console.error('setUserPassword', e);
+    const c = String((e&&e.code)||'');
+    if(/not-found|unavailable|unimplemented|internal/.test(c)){ msg.textContent = ''; fb.style.display = 'block'; }
+    else if(/permission-denied/.test(c)) msg.textContent = '⛔ مسموح للأدمن بس.';
+    else msg.textContent = '❌ فشل التعيين: ' + ((e&&e.message)||c||'خطأ غير معروف');
+  }finally{ btn.disabled = false; }
 }
 
 </script>
