@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.35)</title>
+<title>Ziedane CRM (v4.36)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1584,18 +1584,20 @@ function loginEmailCandidates(username){
   return list;
 }
 // v4.35: الدخول بيجرب بريد الجيل الأول وبعده .g2 … لحد ما ينجح (جهاز المستخدم بيفتكر آخر بريد ناجح)
+// v4.36: الدخول بيجرب بريد الجيل الأول وبعده .g2 … وبيقبل بس الحساب اللي له مستند في users
+// (كل تغيير باسورد من الإدارة بيعمل حساب جديد؛ الحسابات القديمة لسه بتقبل الباسورد القديم أو نفس الباسورد،
+//  فلو وقفنا عند أول حساب بينجح كان المستخدم بيدخل Auth وملوش أي صلاحيات.)
 async function signInWithAnyLoginEmail(username, password){
   const clean = cleanUsername(username);
   const all = loginEmailCandidates(clean);
   let cached = null;
   try{ cached = localStorage.getItem('loginEmail:'+clean); }catch(_){ cached = null; }
   const ordered = (cached && all.indexOf(cached) > -1) ? [cached].concat(all.filter(e=>e!==cached)) : all;
-  let lastErr = null, hardErr = null, sawWrongPass = false;
+  let lastErr = null, hardErr = null, sawWrongPass = false, sawPasswordOkNoDoc = false;
   for(let i=0;i<ordered.length;i++){
+    let cred = null;
     try{
-      await auth.signInWithEmailAndPassword(ordered[i], password);
-      try{ localStorage.setItem('loginEmail:'+clean, ordered[i]); }catch(_){}
-      return ordered[i];
+      cred = await auth.signInWithEmailAndPassword(ordered[i], password);
     }catch(e){
       lastErr = e;
       const c = String((e&&e.code)||'');
@@ -1604,9 +1606,30 @@ async function signInWithAnyLoginEmail(username, password){
         hardErr = e; break;
       }
       if(c==='auth/wrong-password' || c==='auth/invalid-credential' || c==='auth/invalid-login-credentials') sawWrongPass = true;
+      continue;
     }
+    // الباسورد صح على الحساب ده — بس لازم كمان يكون له مستند في users
+    let snap = null;
+    try{
+      snap = await db.collection('users').doc(cred.user.uid).get();
+    }catch(err){
+      try{ await auth.signOut(); }catch(_){}
+      hardErr = err; break;
+    }
+    if(snap && snap.exists){
+      if(snap.data().active === false){
+        try{ await auth.signOut(); }catch(_){}
+        const e = new Error('inactive account'); e.code = 'user/inactive'; throw e;
+      }
+      try{ localStorage.setItem('loginEmail:'+clean, ordered[i]); }catch(_){}
+      return {email: ordered[i], uid: cred.user.uid, docId: snap.id, data: snap.data()};
+    }
+    // حساب قديم مالوش مستند (اتغيّر باسورده قبل كده) → نكمّل للجيل اللي بعده
+    sawPasswordOkNoDoc = true;
+    try{ await auth.signOut(); }catch(_){}
   }
   if(hardErr) throw hardErr;
+  if(sawPasswordOkNoDoc){ const e = new Error('no users doc'); e.code = 'user/no-doc'; throw e; }
   if(sawWrongPass){ const e = new Error('wrong password'); e.code = 'auth/invalid-credential'; throw e; }
   throw lastErr || {code:'auth/invalid-credential'};
 }
@@ -1655,7 +1678,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.35';
+const APP_VERSION = '4.36';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2127,6 +2150,7 @@ async function ensureDefaultFollowupResults(){
   }
 }
 
+let LOGIN_PROBING = false;   // v4.36: أثناء محاولات الدخول بنوقف معالج onAuthStateChanged
 async function doLogin(){
   const u = document.getElementById('lgUser').value.trim();
   const p = document.getElementById('lgPass').value;
@@ -2143,20 +2167,37 @@ async function doLogin(){
   }
   const btn = document.getElementById('lgBtn');
   btn.disabled = true; btn.textContent='جاري الدخول...';
+  let session = null;
+  LOGIN_PROBING = true;
   try{
-    await signInWithAnyLoginEmail(u, p);
-    // باقي الإجراء (تحميل بيانات المستخدم وعرض الواجهة) بيتم تلقائياً في onAuthStateChanged بعد نجاح الدخول
+    session = await signInWithAnyLoginEmail(u, p);
   }catch(e){
+    LOGIN_PROBING = false;
+    try{ await auth.signOut(); }catch(_){}
+    btn.disabled=false; btn.textContent='تسجيل الدخول';
     console.error(e);
-    if(e.code==='auth/user-not-found' || e.code==='auth/invalid-email') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
+    if(e.code==='user/no-doc') errBox.textContent='الحساب ده مش متسجّل في النظام — كلّم الأدمن.';
+    else if(e.code==='user/inactive') errBox.textContent='هذا الحساب موقوف - تواصل مع الإدارة';
+    else if(e.code==='auth/user-not-found' || e.code==='auth/invalid-email') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
     else if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential' || e.code==='auth/invalid-login-credentials') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
     else if(e.code==='auth/too-many-requests') errBox.textContent='محاولات كثيرة جداً - حاول بعد دقايق';
     else if(e.code==='auth/operation-not-allowed') errBox.innerHTML='تسجيل الدخول بكلمة مرور مش مفعّل في المشروع.<br>من Firebase Console ← Authentication ← Sign-in method، فعّل Email/Password، ثم حاول تاني.';
     else if(e.code==='auth/network-request-failed') errBox.textContent='تعذر الاتصال بالإنترنت أو بخوادم Firebase - تأكد من الاتصال وحاول تاني.';
     else if(e.code==='auth/configuration-not-found' || e.code==='auth/invalid-api-key' || e.code==='auth/api-key-not-valid') errBox.innerHTML='بيانات إعداد Firebase (apiKey/authDomain) غير صحيحة أو المشروع غير مُفعّل فيه Authentication.<br>راجع Firebase Console ← Authentication، وتأكد إنك عملت "Get started" فيه.';
     else errBox.innerHTML = describeFirebaseError(e);
-  }finally{
-    btn.disabled=false; btn.textContent='تسجيل الدخول';
+    return;
+  }
+  // v4.36: الدخول ناجح ومستند المستخدم موجود — بنكمّل هنا بدل ما نستنى onAuthStateChanged
+  LOGIN_PROBING = false;
+  CURRENT_USER = Object.assign({id: session.uid}, session.data);
+  const ovEl = document.getElementById('loadOverlay');
+  if(ovEl) ovEl.style.display='none';
+  btn.disabled=false; btn.textContent='تسجيل الدخول';
+  try{
+    await afterLogin();
+  }catch(err){
+    console.error('afterLogin', err);
+    showFatalError('تعذر تحميل النظام بعد الدخول — أعد تحميل الصفحة.');
   }
 }
 function describeFirebaseError(e){
@@ -7752,6 +7793,7 @@ function openUserModal(id){
         </div>
         <div class="smallMuted" style="margin-top:4px;">${u?'اكتب باسورد جديد لو عايز تغيّره — سيبها فاضية والباسورد القديم يفضل زي ما هو.<br><b>لو كتبت باسورد:</b> القديم يبطل فورًا، والمستخدم يدخل بالجديد بنفس اسم المستخدم.':'مطلوبة عند إضافة مستخدم جديد (8 أحرف على الأقل).'}</div>
         <div id="mUPassErr" class="smallMuted" style="display:none;color:var(--red);margin-top:4px;"></div>
+        ${u && Number(u.loginGen)>=4 ? `<div class="smallMuted" style="color:#b45309;margin-top:4px;">⚠️ الحساب ده اتغيّر باسورده ${Number(u.loginGen)-1} مرة. فاضل ${LOGIN_GEN_MAX-Number(u.loginGen)} تغييرات قبل ما تحتاج تعمله حساب جديد.</div>` : ''}
       </div>
       ${u ? `<div class="field" style="display:flex;align-items:center;justify-content:space-between;">
         <label style="margin:0;">🔒 يطلب منه يغيّرها أول دخول</label>
@@ -7857,8 +7899,11 @@ async function saveUser(id){
           const why = 'لتغيير باسوردك انت، استخدم «تغيير كلمة المرور» من القائمة — مش من هنا.';
           showUserPassError(why); toast(why,'err'); return;
         }
-        await resetUserPassword(id, pass, passMust, payload);
+        const resetRes = await resetUserPassword(id, pass, passMust, payload);
         passDone = true;
+        if(resetRes && !resetRes.unchanged && resetRes.gen >= LOGIN_GEN_MAX - 1){
+          setTimeout(()=>toast('⚠️ الحساب ده قرب من حد التغييرات (فاضل ' + (LOGIN_GEN_MAX - resetRes.gen) + ') — خد بالك.','warn'), 1200);
+        }
       }else{
         await db.collection('users').doc(id).update(payload);
       }
@@ -7961,9 +8006,29 @@ async function resetUserPassword(oldId, newPass, mustChange, payload){
     err.code = 'user/doc-missing';
     throw err;
   }
+  const curGen = Number(data.loginGen) || 1;
+  const curEmail = loginEmailFor(username, curGen);
+  // v4.36: لو الباسورد الجديد هو نفسه اللي على الحساب الحالي، مفيش داعي لحساب جديد (ولا نحرق جيل)
+  let samePassword = false;
+  try{
+    await secondaryAuth.signInWithEmailAndPassword(curEmail, newPass);
+    samePassword = true;
+  }catch(_){ samePassword = false; }
+  finally{ try{ await secondaryAuth.signOut(); }catch(_){} }
+  if(samePassword){
+    const patch = Object.assign({}, payload || {}, {
+      mustChangePassword: !!mustChange,
+      loginGen: curGen,
+      loginEmail: curEmail,
+      pwChangedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      pwChangedBy: (CURRENT_USER && CURRENT_USER.username) || ''
+    });
+    await oldRef.update(patch);
+    return {email: curEmail, uid: oldId, gen: curGen, unchanged: true};
+  }
   let acc = null;
   try{
-    acc = await createAuthAccountFor(username, newPass, (Number(data.loginGen)||1) + 1);
+    acc = await createAuthAccountFor(username, newPass, curGen + 1);
   }finally{
     try{ await secondaryAuth.signOut(); }catch(_){}
   }
@@ -10595,8 +10660,10 @@ async function boot(){
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
 
   auth.onAuthStateChanged(async (user)=>{
+    if(LOGIN_PROBING) return;   // v4.36: شاشة الدخول بتتعامل مع الجلسة بنفسها
     document.getElementById('loadOverlay').style.display='none';
     if(!user){ document.getElementById('loginScreen').classList.remove('hidden'); return; }
+    if(CURRENT_USER && CURRENT_USER.id === user.uid) return;   // v4.36: دخل خلاص من شاشة الدخول — مفيش داعي afterLogin مرتين
     try{
       const docSnap = await db.collection('users').doc(user.uid).get();
       if(docSnap.exists && docSnap.data().active!==false){
