@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.36)</title>
+<title>Ziedane CRM (v4.37)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1571,6 +1571,7 @@ function cleanUsername(username){
    والجيل بيتسجّل في مستند المستخدم (loginGen / loginEmail) عشان شاشة الدخول تلاقيه. */
 const LOGIN_EMAIL_DOMAIN = 'ziedane-visits.local';
 const LOGIN_GEN_MAX = 8;
+const LOGIN_MAX_ATTEMPTS = 3;   // v4.37: أقصى عدد محاولات Auth في الدخول الواحد (السرعة أولاً)
 function loginEmailFor(username, gen){
   const clean = cleanUsername(username);
   const g = Number(gen)||1;
@@ -1587,12 +1588,27 @@ function loginEmailCandidates(username){
 // v4.36: الدخول بيجرب بريد الجيل الأول وبعده .g2 … وبيقبل بس الحساب اللي له مستند في users
 // (كل تغيير باسورد من الإدارة بيعمل حساب جديد؛ الحسابات القديمة لسه بتقبل الباسورد القديم أو نفس الباسورد،
 //  فلو وقفنا عند أول حساب بينجح كان المستخدم بيدخل Auth وملوش أي صلاحيات.)
-async function signInWithAnyLoginEmail(username, password){
+async function signInWithAnyLoginEmail(username, password, deep){
   const clean = cleanUsername(username);
   const all = loginEmailCandidates(clean);
   let cached = null;
   try{ cached = localStorage.getItem('loginEmail:'+clean); }catch(_){ cached = null; }
-  const ordered = (cached && all.indexOf(cached) > -1) ? [cached].concat(all.filter(e=>e!==cached)) : all;
+  // v4.37: بنجرّب ٣ محاولات بالكتير. الترتيب: الجيل المحفوظ على الجهاز، وبعده الجيل اللي بعده
+  // (كل تغيير باسورد بيعمل جيل أعلى، فالجيل الجديد دايماً فوق المحفوظ)، ولو مفيش حفظ: الأجيال ١..٣.
+  let ordered;
+  if(deep){
+    ordered = all.slice(LOGIN_MAX_ATTEMPTS);
+  }else{
+    const cacheGen = cached ? (Number((cached.match(/\.g(\d+)@/)||[])[1])||1) : 0;
+    if(cacheGen > 1){
+      ordered = [loginEmailFor(clean, cacheGen), loginEmailFor(clean, cacheGen+1), loginEmailFor(clean, cacheGen+2)]
+        .filter((e,i,a)=>all.indexOf(e)>-1 && a.indexOf(e)===i);
+    }else{
+      ordered = all.slice(0, LOGIN_MAX_ATTEMPTS);
+    }
+    ordered = ordered.slice(0, LOGIN_MAX_ATTEMPTS);
+  }
+  LOGIN_HAS_MORE = !deep && ordered.length > 0;
   let lastErr = null, hardErr = null, sawWrongPass = false, sawPasswordOkNoDoc = false;
   for(let i=0;i<ordered.length;i++){
     let cred = null;
@@ -1678,7 +1694,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.36';
+const APP_VERSION = '4.37';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2151,7 +2167,8 @@ async function ensureDefaultFollowupResults(){
 }
 
 let LOGIN_PROBING = false;   // v4.36: أثناء محاولات الدخول بنوقف معالج onAuthStateChanged
-async function doLogin(){
+let LOGIN_HAS_MORE = false;  // v4.37: فيه أجيال دخول إضافية لسه مااتجربتش (زرار «جرّب المزيد»)
+async function doLogin(deep){
   const u = document.getElementById('lgUser').value.trim();
   const p = document.getElementById('lgPass').value;
   const errBox = document.getElementById('lgErr');
@@ -2170,7 +2187,7 @@ async function doLogin(){
   let session = null;
   LOGIN_PROBING = true;
   try{
-    session = await signInWithAnyLoginEmail(u, p);
+    session = await signInWithAnyLoginEmail(u, p, !!deep);
   }catch(e){
     LOGIN_PROBING = false;
     try{ await auth.signOut(); }catch(_){}
@@ -2179,7 +2196,10 @@ async function doLogin(){
     if(e.code==='user/no-doc') errBox.textContent='الحساب ده مش متسجّل في النظام — كلّم الأدمن.';
     else if(e.code==='user/inactive') errBox.textContent='هذا الحساب موقوف - تواصل مع الإدارة';
     else if(e.code==='auth/user-not-found' || e.code==='auth/invalid-email') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
-    else if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential' || e.code==='auth/invalid-login-credentials') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
+    else if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential' || e.code==='auth/invalid-login-credentials'){
+      errBox.innerHTML = 'اسم المستخدم أو كلمة المرور غير صحيحة'
+        + (LOGIN_HAS_MORE ? '<br><a href="#" onclick="doLogin(true);return false;" style="font-size:12px;text-decoration:underline;">لو الأدمن غيّر باسوردك أكتر من 3 مرات، اضغط هنا وجرّب تاني</a>' : '');
+    }
     else if(e.code==='auth/too-many-requests') errBox.textContent='محاولات كثيرة جداً - حاول بعد دقايق';
     else if(e.code==='auth/operation-not-allowed') errBox.innerHTML='تسجيل الدخول بكلمة مرور مش مفعّل في المشروع.<br>من Firebase Console ← Authentication ← Sign-in method، فعّل Email/Password، ثم حاول تاني.';
     else if(e.code==='auth/network-request-failed') errBox.textContent='تعذر الاتصال بالإنترنت أو بخوادم Firebase - تأكد من الاتصال وحاول تاني.';
@@ -10629,6 +10649,19 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   const hadController = !!navigator.serviceWorker.controller;
   let reloadingForUpdate = false;
   const offerUpdate = worker=>{
+    // v4.37: لو إحنا على شاشة الدخول (مفيش شغل مفتوح) بنحدّث ونعمل reload على طول بدل ما نستنى ضغطة
+    let atLogin = false;
+    try{
+      const appEl = document.getElementById('app');
+      atLogin = !CURRENT_USER && !(appEl && appEl.classList.contains('show'));
+    }catch(_){ atLogin = false; }
+    let alreadyAuto = false;
+    try{ alreadyAuto = sessionStorage.getItem('swAutoReload') === '1'; }catch(_){ alreadyAuto = false; }
+    if(atLogin && !alreadyAuto){
+      try{ sessionStorage.setItem('swAutoReload','1'); }catch(_){}
+      worker.postMessage('SKIP_WAITING');
+      return;
+    }
     showPwaBar('updateBar','🔄 فيه تحديث جديد للتطبيق - احفظ اللي بتكتبه الأول وبعدين اضغط تحديث','تحديث', ()=>{ worker.postMessage('SKIP_WAITING'); });
   };
   navigator.serviceWorker.addEventListener('controllerchange', ()=>{
@@ -10636,7 +10669,12 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     reloadingForUpdate = true; location.reload();
   });
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('sw.js').then(reg=>{
+    // v4.37: بنسجّل الـSW بعنوان فيه رقم الإصدار — كده المتصفح بيعتبره سكربت جديد ويعيد التثبيت
+    // (وبالتالي يعيد تحميل الملفات من الشبكة) بدل ما يفضل شغّال بنسخة قديمة من الكاش.
+    navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(APP_VERSION))
+      .catch(()=>navigator.serviceWorker.register('sw.js'))   // لو السيرفر رفض الـquery string
+      .then(reg=>{
+      reg.update().catch(()=>{});   // فحص تحديث فوراً بدل ما نستنى أول visibilitychange
       if(reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
       reg.addEventListener('updatefound', ()=>{
         const nw = reg.installing;
