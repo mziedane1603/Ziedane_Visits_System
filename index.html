@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.33)</title>
+<title>Ziedane CRM (v4.34)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1612,7 +1612,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.33';
+const APP_VERSION = '4.34';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -7701,8 +7701,20 @@ function openUserModal(id){
       <h3>${u?'تعديل مستخدم':'إضافة مستخدم جديد'}</h3>
       <div class="field"><label>الاسم</label><input id="mUName" value="${escapeHTML(u?.name||'')}"></div>
       <div class="field"><label>اسم المستخدم (تسجيل الدخول)</label><input id="mUUsername" value="${escapeHTML(u?.username||'')}" ${u?'disabled':''}></div>
-      ${u ? `<div class="smallMuted" style="margin:-6px 0 10px;">اسم المستخدم وكلمة المرور مالهمش تغيير من هنا بعد التحديث الأمني - المستخدم يقدر يغيّر كلمة سره بنفسه من داخل حسابه، أو كلّم الأدمن التقني لو محتاج Reset فعلي.</div>`
-        : `<div class="field"><label>كلمة المرور</label><input id="mUPass" type="password" placeholder="8 أحرف على الأقل"></div>`}
+      <div class="field">
+        <label>كلمة المرور${u?' (اختياري)':''}</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="mUPass" type="password" autocomplete="new-password" style="flex:1;" placeholder="${u?'سيبها فاضية لو مش عايز تغيّرها':'8 أحرف على الأقل'}">
+          <button class="btn btn-outline btn-sm" type="button" title="إظهار / إخفاء" onclick="const el=document.getElementById('mUPass'); el.type = el.type==='password' ? 'text' : 'password';">👁</button>
+        </div>
+        <div class="smallMuted" style="margin-top:4px;">${u?'اكتب باسورد جديد لو عايز تغيّره — سيبها فاضية والباسورد القديم يفضل زي ما هو.':'مطلوبة عند إضافة مستخدم جديد (8 أحرف على الأقل).'}</div>
+        <div id="mUPassErr" class="smallMuted" style="display:none;color:var(--red);margin-top:4px;"></div>
+      </div>
+      ${u ? `<div class="field" style="display:flex;align-items:center;justify-content:space-between;">
+        <label style="margin:0;">🔒 يطلب منه يغيّرها أول دخول</label>
+        <label class="switch"><input type="checkbox" id="mUPassMust" checked><span class="track"></span></label>
+      </div>
+      <div class="smallMuted" style="margin:-8px 0 10px;">اسم المستخدم مش بيتغيّر من هنا بعد التحديث الأمني.</div>` : ''}
       <div class="field"><label>الصلاحية (الدور)</label>
         <select id="mURole" data-original-role="${u?.role||''}" onchange="onUserRoleChange()">
           <option value="rep" ${u?.role==='rep'?'selected':''}>مندوب مبيعات</option>
@@ -7771,10 +7783,16 @@ function onUserRoleChange(){
 }
 async function saveUser(id){
   const username = id ? USERS.find(x=>x.id===id)?.username : document.getElementById('mUUsername').value.trim();
-  const pass = id ? '' : document.getElementById('mUPass').value;
+  const passEl = document.getElementById('mUPass');
+  const pass = passEl ? passEl.value : '';
   const role = document.getElementById('mURole').value;
   if(!username){ toast('اسم المستخدم مطلوب','warn'); return; }
   if(!id && pass.length<8){ toast('كلمة المرور لازم تكون 8 أحرف على الأقل','warn'); return; }
+  if(id && pass && pass.length<8){ toast('كلمة المرور لازم تكون 8 أحرف على الأقل','warn'); return; }
+  // v4.34: كلمة المرور بتتغيّر بس لو الأدمن كتب واحدة جديدة في الخانة (فاضية = من غير تغيير)
+  const passChanged = !!pass;
+  const passMust = passChanged && !!document.getElementById('mUPassMust')?.checked;
+  showUserPassError('');
   const permissions = {};
   document.querySelectorAll('#permChecklist .permCheckbox').forEach(cb=>{ permissions[cb.dataset.page] = cb.checked; });
   const payload = {
@@ -7786,8 +7804,15 @@ async function saveUser(id){
     showIncentive: !!document.getElementById('mUShowInc')?.checked,
     permissions
   };
+  let passDone = false;
   try{
     if(id){
+      // v4.34: الباسورد الأول — لو الدالة رجّعت خطأ بنوقف وبنعرض السبب، مش بنحفظ كإنه نجح
+      if(passChanged){
+        await changeUserPassword(id, pass, passMust);
+        passDone = true;
+        payload.mustChangePassword = passMust;
+      }
       await db.collection('users').doc(id).update(payload);
     }else{
       // بننشئ حساب Auth حقيقي عن طريق تطبيق ثانوي منفصل عشان مانطيّرش جلسة الأدمن الحالي
@@ -7802,14 +7827,52 @@ async function saveUser(id){
         throw werr;
       }
     }
-    toast('تم الحفظ بنجاح','ok');
-    logAudit(id?'edit':'add','users', `${username} (${roleLabel(role)})`);
+    toast(passDone ? 'تم الحفظ وتغيير كلمة المرور ✅' : 'تم الحفظ بنجاح','ok');
+    logAudit(id?'edit':'add','users', `${username} (${roleLabel(role)})` + (passDone ? ' - تغيير كلمة المرور' : ''));
     document.querySelector('.modalBg')?.remove();
   }catch(e){
-    console.error(e);
+    console.error('saveUser', e);
+    if(passChanged && !passDone){
+      // الباسورد ماتغيّرش خالص — بنعرض السبب بالعربي ونسيب الفورم مفتوح
+      const why = passwordErrorText(e);
+      showUserPassError(why);
+      toast(why,'err');
+      return;
+    }
+    if(passDone){
+      const why = 'اتغيّر الباسورد، بس حفظ باقي البيانات فشل — جرّب الحفظ تاني.';
+      showUserPassError(why);
+      toast(why,'err');
+      return;
+    }
     if(e.code==='auth/email-already-in-use') toast('اسم المستخدم موجود بالفعل - اختر اسم مختلف','err');
+    else if(e.code==='auth/weak-password') toast('كلمة المرور ضعيفة - اختار واحدة أقوى','err');
     else toast('فشل الحفظ','err');
   }
+}
+function showUserPassError(txt){
+  const el = document.getElementById('mUPassErr');
+  if(!el) return;
+  el.textContent = txt || '';
+  el.style.display = txt ? 'block' : 'none';
+}
+function passwordErrorText(e){
+  const c = String((e&&e.code)||'');
+  const m = (e&&e.message) ? String(e.message) : '';
+  if(/permission-denied/.test(c)) return '⛔ مش مسموح: لازم تكون داخل بحساب مدير النظام.';
+  if(/unauthenticated/.test(c)) return '⛔ الجلسة انتهت — سجّل خروج ودخول وجرّب تاني.';
+  if(/not-found|unavailable|unimplemented|internal/.test(c)) return '⚠️ دالة setUserPassword مش منشورة أو مش شغالة على المشروع — انشرها (crm_functions.zip) وجرّب تاني.';
+  if(/invalid-argument/.test(c)) return '⚠️ الباسورد مرفوض من الدالة: لازم 8 أحرف على الأقل.' + (m ? ' ('+m+')' : '');
+  if(/auth\/user-not-found/.test(c)) return '⚠️ الحساب مش موجود في Authentication — أعد إنشاؤه.';
+  return '❌ فشل تغيير كلمة المرور: ' + (m || c || 'خطأ غير معروف');
+}
+async function changeUserPassword(uid, pw, mustChange){
+  if(typeof firebase.functions!=='function'){
+    const err = new Error('خدمة الدوال (Cloud Functions) مش محمّلة');
+    err.code = 'functions/unavailable';
+    throw err;
+  }
+  await firebase.functions().httpsCallable('setUserPassword')({uid:uid, password:pw, mustChange:!!mustChange});
 }
 
 /* ==========================================================================
