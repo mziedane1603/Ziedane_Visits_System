@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.34)</title>
+<title>Ziedane CRM (v4.35)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1563,9 +1563,52 @@ try{
   console.error('Firebase init failed', e);
   showFatalError('تعذر الاتصال بقاعدة البيانات (Firebase). تأكد من صحة إعداد المشروع.');
 }
-function usernameToEmail(username){
-  const clean = String(username||'').trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'');
-  return `${clean}@ziedane-visits.local`;
+function cleanUsername(username){
+  return String(username||'').trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'');
+}
+/* v4.35: كل مستخدم ممكن يكون له أكتر من حساب Auth واحد على نفس اسم المستخدم.
+   الحساب الأول بياخد البريد الأساسي، وكل تغيير باسورد من الإدارة بيعمل حساب جديد بجيل أعلى (.g2، .g3 ...)
+   والجيل بيتسجّل في مستند المستخدم (loginGen / loginEmail) عشان شاشة الدخول تلاقيه. */
+const LOGIN_EMAIL_DOMAIN = 'ziedane-visits.local';
+const LOGIN_GEN_MAX = 8;
+function loginEmailFor(username, gen){
+  const clean = cleanUsername(username);
+  const g = Number(gen)||1;
+  return g<=1 ? `${clean}@${LOGIN_EMAIL_DOMAIN}` : `${clean}.g${g}@${LOGIN_EMAIL_DOMAIN}`;
+}
+function usernameToEmail(username){ return loginEmailFor(username, 1); }
+function loginEmailCandidates(username){
+  const clean = cleanUsername(username);
+  const list = [];
+  for(let g=1; g<=LOGIN_GEN_MAX; g++) list.push(loginEmailFor(clean, g));
+  return list;
+}
+// v4.35: الدخول بيجرب بريد الجيل الأول وبعده .g2 … لحد ما ينجح (جهاز المستخدم بيفتكر آخر بريد ناجح)
+async function signInWithAnyLoginEmail(username, password){
+  const clean = cleanUsername(username);
+  const all = loginEmailCandidates(clean);
+  let cached = null;
+  try{ cached = localStorage.getItem('loginEmail:'+clean); }catch(_){ cached = null; }
+  const ordered = (cached && all.indexOf(cached) > -1) ? [cached].concat(all.filter(e=>e!==cached)) : all;
+  let lastErr = null, hardErr = null, sawWrongPass = false;
+  for(let i=0;i<ordered.length;i++){
+    try{
+      await auth.signInWithEmailAndPassword(ordered[i], password);
+      try{ localStorage.setItem('loginEmail:'+clean, ordered[i]); }catch(_){}
+      return ordered[i];
+    }catch(e){
+      lastErr = e;
+      const c = String((e&&e.code)||'');
+      if(c==='auth/too-many-requests' || c==='auth/network-request-failed' || c==='auth/operation-not-allowed'
+         || c==='auth/invalid-api-key' || c==='auth/api-key-not-valid' || c==='auth/configuration-not-found'){
+        hardErr = e; break;
+      }
+      if(c==='auth/wrong-password' || c==='auth/invalid-credential' || c==='auth/invalid-login-credentials') sawWrongPass = true;
+    }
+  }
+  if(hardErr) throw hardErr;
+  if(sawWrongPass){ const e = new Error('wrong password'); e.code = 'auth/invalid-credential'; throw e; }
+  throw lastErr || {code:'auth/invalid-credential'};
 }
 function showFatalError(msg){
   const ov = document.getElementById('loadOverlay');
@@ -1612,7 +1655,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.34';
+const APP_VERSION = '4.35';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2101,12 +2144,12 @@ async function doLogin(){
   const btn = document.getElementById('lgBtn');
   btn.disabled = true; btn.textContent='جاري الدخول...';
   try{
-    await auth.signInWithEmailAndPassword(usernameToEmail(u), p);
+    await signInWithAnyLoginEmail(u, p);
     // باقي الإجراء (تحميل بيانات المستخدم وعرض الواجهة) بيتم تلقائياً في onAuthStateChanged بعد نجاح الدخول
   }catch(e){
     console.error(e);
-    if(e.code==='auth/user-not-found' || e.code==='auth/invalid-email') errBox.textContent='اسم المستخدم غير صحيح';
-    else if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential') errBox.textContent='كلمة المرور غير صحيحة';
+    if(e.code==='auth/user-not-found' || e.code==='auth/invalid-email') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
+    else if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential' || e.code==='auth/invalid-login-credentials') errBox.textContent='اسم المستخدم أو كلمة المرور غير صحيحة';
     else if(e.code==='auth/too-many-requests') errBox.textContent='محاولات كثيرة جداً - حاول بعد دقايق';
     else if(e.code==='auth/operation-not-allowed') errBox.innerHTML='تسجيل الدخول بكلمة مرور مش مفعّل في المشروع.<br>من Firebase Console ← Authentication ← Sign-in method، فعّل Email/Password، ثم حاول تاني.';
     else if(e.code==='auth/network-request-failed') errBox.textContent='تعذر الاتصال بالإنترنت أو بخوادم Firebase - تأكد من الاتصال وحاول تاني.';
@@ -2265,7 +2308,7 @@ async function submitChangePassword(){
   if(p1.length<8){ errBox.textContent='كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل'; return; }
   if(p1!==p2){ errBox.textContent='كلمتا المرور غير متطابقتين'; return; }
   try{
-    const cred = firebase.auth.EmailAuthProvider.credential(usernameToEmail(CURRENT_USER.username), oldPass);
+    const cred = firebase.auth.EmailAuthProvider.credential((auth.currentUser && auth.currentUser.email) || usernameToEmail(CURRENT_USER.username), oldPass);
     await auth.currentUser.reauthenticateWithCredential(cred);
     await auth.currentUser.updatePassword(p1);
     toast('تم تغيير كلمة المرور بنجاح ✔','ok');
@@ -7634,7 +7677,7 @@ function viewUsers(){
     <tr>
       <td><div class="rowFlex"><div class="avatarSm">${escapeHTML((u.name||u.username||'?').trim()[0]||'?')}</div>
         <div><div style="font-weight:700;">${escapeHTML(u.name||u.username)}</div><div class="smallMuted"><bdi dir="ltr">@${escapeHTML(u.username)}</bdi></div></div>
-        <button class="btn btn-ghost btn-sm" title="تعيين باسورد" onclick="openTempPasswordModal('${u.id}')">🔑</button></div></td>
+      </div></td>
       <td>${roleBadge(u.role)}</td>
       <td>${u.repId ? escapeHTML(repName(u.repId)) : '-'}</td>
       <td>${u.active===false?'<span class="badge badge-red">موقوف</span>':'<span class="badge badge-teal">نشط</span>'}</td>
@@ -7707,7 +7750,7 @@ function openUserModal(id){
           <input id="mUPass" type="password" autocomplete="new-password" style="flex:1;" placeholder="${u?'سيبها فاضية لو مش عايز تغيّرها':'8 أحرف على الأقل'}">
           <button class="btn btn-outline btn-sm" type="button" title="إظهار / إخفاء" onclick="const el=document.getElementById('mUPass'); el.type = el.type==='password' ? 'text' : 'password';">👁</button>
         </div>
-        <div class="smallMuted" style="margin-top:4px;">${u?'اكتب باسورد جديد لو عايز تغيّره — سيبها فاضية والباسورد القديم يفضل زي ما هو.':'مطلوبة عند إضافة مستخدم جديد (8 أحرف على الأقل).'}</div>
+        <div class="smallMuted" style="margin-top:4px;">${u?'اكتب باسورد جديد لو عايز تغيّره — سيبها فاضية والباسورد القديم يفضل زي ما هو.<br><b>لو كتبت باسورد:</b> القديم يبطل فورًا، والمستخدم يدخل بالجديد بنفس اسم المستخدم.':'مطلوبة عند إضافة مستخدم جديد (8 أحرف على الأقل).'}</div>
         <div id="mUPassErr" class="smallMuted" style="display:none;color:var(--red);margin-top:4px;"></div>
       </div>
       ${u ? `<div class="field" style="display:flex;align-items:center;justify-content:space-between;">
@@ -7807,24 +7850,35 @@ async function saveUser(id){
   let passDone = false;
   try{
     if(id){
-      // v4.34: الباسورد الأول — لو الدالة رجّعت خطأ بنوقف وبنعرض السبب، مش بنحفظ كإنه نجح
+      // v4.35: تغيير باسورد مستخدم موجود = حساب Auth جديد بنفس اسم المستخدم + نقل المستند للـuid الجديد
+      // (من غير Cloud Functions ولا Firebase Admin، وبيشتغل بقواعد Firestore الحالية)
       if(passChanged){
-        await changeUserPassword(id, pass, passMust);
+        if(id === (CURRENT_USER && CURRENT_USER.id)){
+          const why = 'لتغيير باسوردك انت، استخدم «تغيير كلمة المرور» من القائمة — مش من هنا.';
+          showUserPassError(why); toast(why,'err'); return;
+        }
+        await resetUserPassword(id, pass, passMust, payload);
         passDone = true;
-        payload.mustChangePassword = passMust;
+      }else{
+        await db.collection('users').doc(id).update(payload);
       }
-      await db.collection('users').doc(id).update(payload);
     }else{
       // بننشئ حساب Auth حقيقي عن طريق تطبيق ثانوي منفصل عشان مانطيّرش جلسة الأدمن الحالي
-      const cred = await secondaryAuth.createUserWithEmailAndPassword(usernameToEmail(username), pass);
-      await secondaryAuth.signOut();
-      payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-      payload.mustChangePassword = true;
+      let cred = null;
       try{
-        await db.collection('users').doc(cred.user.uid).set(payload);
-      }catch(werr){
-        try{ await cred.user.delete(); }catch(_){ console.warn('saveUser', _); }
-        throw werr;
+        cred = await createAuthAccountFor(username, pass, 1);
+        payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        payload.mustChangePassword = true;
+        payload.loginGen = cred.gen;
+        payload.loginEmail = cred.email;
+        try{
+          await db.collection('users').doc(cred.uid).set(payload);
+        }catch(werr){
+          try{ await cred.user.delete(); }catch(_){ console.warn('saveUser', _); }
+          throw werr;
+        }
+      }finally{
+        try{ await secondaryAuth.signOut(); }catch(_){}
       }
     }
     toast(passDone ? 'تم الحفظ وتغيير كلمة المرور ✅' : 'تم الحفظ بنجاح','ok');
@@ -7859,20 +7913,77 @@ function showUserPassError(txt){
 function passwordErrorText(e){
   const c = String((e&&e.code)||'');
   const m = (e&&e.message) ? String(e.message) : '';
+  if(c==='user/old-doc-delete-failed') return '⚠️ الحساب الجديد اتعمل والباسورد الجديد شغال، بس مسح الحساب القديم فشل — اضغط حفظ تاني، أو احذف المستخدم القديم من القائمة.';
+  if(c==='user/no-free-login-email') return '⚠️ المستخدم ده اتغيّر باسورده مرات كتير (أكتر من 8). اعمل حساب جديد له بنفس الدور بدل كده.';
+  if(c==='user/doc-missing') return '⚠️ مستند المستخدم مش موجود — اضغط تحديث للصفحة وجرّب تاني.';
   if(/permission-denied/.test(c)) return '⛔ مش مسموح: لازم تكون داخل بحساب مدير النظام.';
   if(/unauthenticated/.test(c)) return '⛔ الجلسة انتهت — سجّل خروج ودخول وجرّب تاني.';
-  if(/not-found|unavailable|unimplemented|internal/.test(c)) return '⚠️ دالة setUserPassword مش منشورة أو مش شغالة على المشروع — انشرها (crm_functions.zip) وجرّب تاني.';
-  if(/invalid-argument/.test(c)) return '⚠️ الباسورد مرفوض من الدالة: لازم 8 أحرف على الأقل.' + (m ? ' ('+m+')' : '');
-  if(/auth\/user-not-found/.test(c)) return '⚠️ الحساب مش موجود في Authentication — أعد إنشاؤه.';
+  if(/email-already-in-use/.test(c)) return '⚠️ اسم المستخدم ده مستخدم بالفعل في نظام الدخول — جرّب اسم مختلف.';
+  if(/weak-password/.test(c)) return '⚠️ الباسورد ضعيف — لازم 8 أحرف على الأقل.';
+  if(/network-request-failed|unavailable/.test(c)) return '⚠️ الشبكة قطعت أثناء تغيير الباسورد — جرّب تاني.';
   return '❌ فشل تغيير كلمة المرور: ' + (m || c || 'خطأ غير معروف');
 }
-async function changeUserPassword(uid, pw, mustChange){
-  if(typeof firebase.functions!=='function'){
-    const err = new Error('خدمة الدوال (Cloud Functions) مش محمّلة');
-    err.code = 'functions/unavailable';
+// v4.35: إنشاء حساب Auth جديد لاسم مستخدم — بيجرّب الأجيال (.g2، .g3 …) لو البريد مشغول بحساب قديم
+async function createAuthAccountFor(username, password, startGen){
+  let lastErr = null;
+  const from = Math.max(1, Number(startGen)||1);
+  for(let g=from; g<=LOGIN_GEN_MAX; g++){
+    const email = loginEmailFor(username, g);
+    try{
+      const cred = await secondaryAuth.createUserWithEmailAndPassword(email, password);
+      return {user: cred.user, uid: cred.user.uid, email: email, gen: g};
+    }catch(e){
+      lastErr = e;
+      if(String((e&&e.code)||'') === 'auth/email-already-in-use') continue;
+      throw e;
+    }
+  }
+  const err = new Error('no free login email for ' + username);
+  err.code = 'user/no-free-login-email';
+  throw err;
+}
+// v4.35: تغيير باسورد مستخدم موجود:
+//   1) بنعمل حساب Auth جديد بكلمة المرور الجديدة (اسم المستخدم زي ما هو)
+//   2) بنكتب مستند المستخدم بالكامل على الـuid الجديد (نفس الصلاحيات والمدن والربط بالمندوب)
+//   3) بنمسح المستند القديم → الباسورد القديم يبطل فورًا (مفيش مستند = مفيش وصول لأي بيانات)
+async function resetUserPassword(oldId, newPass, mustChange, payload){
+  const oldRef = db.collection('users').doc(oldId);
+  const snap = await oldRef.get();
+  if(!snap.exists){
+    const err = new Error('user doc missing: ' + oldId);
+    err.code = 'user/doc-missing';
     throw err;
   }
-  await firebase.functions().httpsCallable('setUserPassword')({uid:uid, password:pw, mustChange:!!mustChange});
+  const data = snap.data() || {};
+  const username = (payload && payload.username) || data.username;
+  if(!username){
+    const err = new Error('username missing: ' + oldId);
+    err.code = 'user/doc-missing';
+    throw err;
+  }
+  let acc = null;
+  try{
+    acc = await createAuthAccountFor(username, newPass, (Number(data.loginGen)||1) + 1);
+  }finally{
+    try{ await secondaryAuth.signOut(); }catch(_){}
+  }
+  const newData = Object.assign({}, data, payload || {}, {
+    mustChangePassword: !!mustChange,
+    loginGen: acc.gen,
+    loginEmail: acc.email,
+    pwChangedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    pwChangedBy: (CURRENT_USER && CURRENT_USER.username) || ''
+  });
+  await db.collection('users').doc(acc.uid).set(newData);
+  try{
+    await oldRef.delete();
+  }catch(e){
+    console.warn('resetUserPassword: old doc delete failed', e);
+    const err = new Error('old doc delete failed');
+    err.code = 'user/old-doc-delete-failed';
+    throw err;
+  }
+  return acc;
 }
 
 /* ==========================================================================
@@ -10493,7 +10604,7 @@ async function boot(){
         await afterLogin();
       }else{
         const errBox = document.getElementById('lgErr');
-        if(errBox) errBox.textContent = docSnap.exists ? 'هذا الحساب موقوف - تواصل مع الإدارة' : 'تعذر العثور على بيانات هذا المستخدم';
+        if(errBox) errBox.textContent = docSnap.exists ? 'هذا الحساب موقوف - تواصل مع الإدارة' : 'كلمة المرور دي قديمة أو الحساب اتلغى — اطلب من الإدارة كلمة المرور الجديدة.';
         await auth.signOut();
         document.getElementById('loginScreen').classList.remove('hidden');
       }
@@ -13662,65 +13773,6 @@ async function rejectPortalSignup(code, uid){
     console.error('rejectPortalSignup', e);
     toast('تعذر الإيقاف (' + (e.code||e.message||'خطأ') + ')','err');
   }
-}
-
-/* ---------- باسورد مؤقت للموظف ---------- */
-function genTempPassword(){
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  let out = '';
-  const buf = new Uint32Array(14);
-  (window.crypto||window.msCrypto).getRandomValues(buf);
-  for(let i=0;i<buf.length;i++) out += chars[buf[i] % chars.length];
-  return out;
-}
-function openTempPasswordModal(uid){
-  const u = USERS.find(x=>x.id===uid); if(!u) return;
-  const email = usernameToEmail(u.username);
-  const _p = (firebase.app().options && firebase.app().options.projectId) || '', proj = typeof _p==='string' ? _p : '';
-  const consoleUrl = proj ? `https://console.firebase.google.com/project/${proj}/authentication/users` : 'https://console.firebase.google.com/';
-  const modal = document.createElement('div');
-  modal.className = 'modalBg';
-  modal.innerHTML = `
-    <div class="modal" style="max-width:520px;">
-      <h3>🔑 تعيين باسورد — ${escapeHTML(u.name||u.username)}</h3>
-      <div class="smallMuted" style="margin-bottom:12px;"><bdi dir="ltr">@${escapeHTML(u.username)} · ${escapeHTML(email)}</bdi></div>
-      <label class="smallMuted">الباسورد الجديد (8 حروف أو أكتر)</label>
-      <div style="display:flex;gap:6px;margin:4px 0 8px;">
-        <input id="npwVal" type="text" dir="ltr" autocomplete="off" value="${escapeHTML(genTempPassword())}" style="flex:1;font-family:ui-monospace,monospace;font-weight:700;letter-spacing:.5px;">
-        <button class="btn btn-outline btn-sm" type="button" title="باسورد عشوائي" onclick="document.getElementById('npwVal').value=genTempPassword()">🎲</button>
-        <button class="btn btn-outline btn-sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('npwVal').value).then(()=>toast('تم النسخ','ok'),()=>toast('انسخه بإيدك','warn'))">📋</button>
-      </div>
-      <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:12px;"><input id="npwMust" type="checkbox" checked> يطلب منه يغيّره أول ما يدخل</label>
-      <button id="npwGo" class="btn btn-primary btn-block" type="button" onclick="applyUserPassword('${escapeHTML(u.id)}')">✅ تعيين الباسورد دلوقتي</button>
-      <div id="npwMsg" class="smallMuted" style="margin-top:8px;"></div>
-      <div id="npwFallback" style="display:none;background:#FFF6E5;border:1px solid #F0D9A8;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12.5px;line-height:1.7;">
-        ⚠️ <b>دالة تعيين الباسورد مش منشورة لسه.</b> Firebase بيمنع المتصفح من تغيير باسورد حساب موجود، وزرار «Reset password» في Console بيبعت إيميل بس (وإيميلات الحسابات هنا وهمية فمش هيوصل). الحل الوحيد إنك تنشر دالة الأدمن مرة واحدة (ملف <bdi dir="ltr">crm_functions.zip</bdi> وفيه الخطوات)، وبعدها الزرار ده بيشتغل لوحده.
-        <a class="btn btn-outline btn-sm" style="margin-top:8px;" href="${consoleUrl.replace('/authentication/users','/functions')}" target="_blank" rel="noopener">فتح صفحة Functions</a>
-      </div>
-      <div class="modalActions"><button class="btn btn-ghost" onclick="this.closest('.modalBg').remove()">إغلاق</button></div>
-    </div>`;
-  document.body.appendChild(modal);
-}
-async function applyUserPassword(uid){
-  const u = USERS.find(x=>x.id===uid); if(!u) return;
-  const pw = (document.getElementById('npwVal')||{}).value || '', must = !!(document.getElementById('npwMust')||{}).checked;
-  const msg = document.getElementById('npwMsg'), btn = document.getElementById('npwGo'), fb = document.getElementById('npwFallback');
-  if(pw.length<8){ if(msg) msg.textContent = '⚠️ الباسورد لازم 8 حروف على الأقل'; return; }
-  if(!confirm('تغيير باسورد «'+(u.name||u.username)+'» دلوقتي؟ الباسورد القديم هيبطل يشتغل.')) return;
-  btn.disabled = true; msg.textContent = 'جاري التعيين...'; fb.style.display = 'none';
-  try{
-    if(typeof firebase.functions!=='function') throw {code:'functions/unavailable'};
-    await firebase.functions().httpsCallable('setUserPassword')({uid:u.id, password:pw, mustChange:must});
-    msg.innerHTML = '✅ <b>تم تغيير الباسورد.</b> بلّغه للمستخدم' + (must?' (هيطلب منه يغيّره أول دخول).':'.');
-    toast('تم تغيير الباسورد ✅','ok');
-    try{ logAudit('edit','users', `تعيين باسورد جديد لـ ${u.username}`); }catch(e){ console.warn('logAudit', e); }
-  }catch(e){
-    console.error('setUserPassword', e);
-    const c = String((e&&e.code)||'');
-    if(/not-found|unavailable|unimplemented|internal/.test(c)){ msg.textContent = ''; fb.style.display = 'block'; }
-    else if(/permission-denied/.test(c)) msg.textContent = '⛔ مسموح للأدمن بس.';
-    else msg.textContent = '❌ فشل التعيين: ' + ((e&&e.message)||c||'خطأ غير معروف');
-  }finally{ btn.disabled = false; }
 }
 
 </script>
