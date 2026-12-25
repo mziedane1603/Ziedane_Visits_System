@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM Lite (v1.03)</title>
+<title>Ziedane CRM Lite (v1.04)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -7355,12 +7355,25 @@ function rbExplainHTML(r, month, workDays, open){
       <div class="rbActions"><button class="btn btn-ghost btn-sm" onclick="rbCopyExplain('${r.repId}')">📋 نسخ الشرح</button><button class="btn btn-ghost btn-sm" onclick="rbWaExplain('${r.repId}')">📲 إرسال واتساب</button></div>
     </div></details>`;
 }
+// مناديب ناقصين إعداد: أي شرط مقياسه هدف أو مدن مش متحدد بيتخطى تلقائياً، فلازم يبانوا
+function rbSetupIssues(){
+  const out=[];
+  (typeof REPS!=='undefined' && REPS ? REPS : []).filter(r=>r && r.active!==false).forEach(r=>{
+    const miss=[];
+    if(!(Number(r.monthlyVisitTarget)>0)) miss.push('هدف زيارات');
+    if(!(Number(r.monthlyCustomerTarget)>0)) miss.push('هدف عملاء');
+    if(!((r.cities||[]).length)) miss.push('مدن');
+    if(miss.length) out.push({repId:r.id, name:r.name, miss:miss});
+  });
+  return out;
+}
 function viewRepBonus(){
   const month = repBonusMonth;
   const rules = rbNormalize(rbCurrent());
   const dirty = !!rbDraft && JSON.stringify(rbNormalize(rbDraft)) !== JSON.stringify(REP_BONUS_RULES);
   const rows = repBonusRowsForMonth(month, rules);
   const totalBonus = rows.reduce((s,r)=>s+r.bonus,0);
+  const setupIssues = rbSetupIssues();
   if(rbRepSel!=='all' && !rows.some(r=>r.repId===rbRepSel)) rbRepSel = 'all';
   const shown = rbRepSel==='all' ? rows : rows.filter(r=>r.repId===rbRepSel);
   const resultNames = currentResultDefs().map(d=>d.name);
@@ -7465,6 +7478,7 @@ function viewRepBonus(){
 
   return `
     <div class="pageHead"><div><h2>حوافز المناديب</h2><div class="desc">كل قاعدة بمبلغها وشروطها بإيدك، وتقدر تضيف أي قاعدة من بيانات السيستم. النتايج تحت بتتحدّث فوراً (معاينة) قبل ما تحفظ</div></div></div>
+    ${setupIssues.length ? `<div class="rbWarn" style="margin-bottom:10px;">⚠️ <b>${setupIssues.length} مندوب ناقص إعداد</b> — الشرط اللي مالوش هدف أو مدن بيتخطى تلقائياً، يعني حافزه ممكن يطلع أعلى من حقيقته: ${setupIssues.map(x=>`<b>${escapeHTML(x.name)}</b> (${x.miss.join(' · ')})`).join(' — ')}. ظبطهم من صفحة أهداف المناديب الأول.</div>` : ''}
     ${rbSavedExists===false ? '<div class="rbWarn" style="margin-bottom:10px;">⚠️ القواعد دي <b>افتراضية ومش محفوظة</b> - الأرقام تحت (4 قواعد × 1000 ج) مش أرقامك الفعلية. عدّلها واضغط 💾 حفظ القواعد قبل ما تعتمد على النتايج.</div>' : ''}
     ${rbMigrated ? '<div class="rbWarn" style="margin-bottom:10px;">🧹 القواعد القديمة اتشالت وتم تجهيز القواعد الجديدة <b>كمسودة</b>. راجع المبالغ والشروط، وبعدين اضغط <b>💾 حفظ القواعد</b> عشان تتطبق. (أو ↩ تراجع لو عايز ترجع القديمة).</div>' : ''}
 
