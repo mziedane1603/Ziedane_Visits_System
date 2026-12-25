@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.36)</title>
+<title>Ziedane CRM (v4.37)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1655,7 +1655,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.36';
+const APP_VERSION = '4.37';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2041,7 +2041,7 @@ const MERGE_HOSTS = {
 };
 const MERGE_STATE = {};   // host -> guest id لو التبويب التاني مفتوح
 function mergeHostOf(guest){ for(const h in MERGE_HOSTS) if(MERGE_HOSTS[h].guest===guest) return h; return null; }
-function mergeAllowed(host){ const ids = navItemsFor(CURRENT_USER).map(i=>i.id); return ids.includes(host) && ids.includes(MERGE_HOSTS[host].guest); }
+function mergeAllowed(host){ if(!MERGE_HOSTS[host]) return false; const ids = navItemsFor(CURRENT_USER).map(i=>i.id); return ids.includes(host) && ids.includes(MERGE_HOSTS[host].guest); }
 function mergedGuestIds(){ return Object.keys(MERGE_HOSTS).filter(mergeAllowed).map(h=>MERGE_HOSTS[h].guest); }
 function setMergeTab(host,on){ MERGE_STATE[host] = on ? MERGE_HOSTS[host].guest : ''; if(on && host==='suggestedorders') suggOrdersUnread = 0; renderNav(); renderView(); }
 function mergeBarHTML(host){
