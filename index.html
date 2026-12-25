@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM (v4.37)</title>
+<title>Ziedane CRM (v4.38)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1655,7 +1655,7 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.37';
+const APP_VERSION = '4.38';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2262,6 +2262,7 @@ function openForceChangePasswordModal(){
       <div class="field"><label>تأكيد كلمة المرور</label><input id="fcpConfirm" type="password"></div>
       <div id="fcpErr" style="color:var(--red);font-size:12px;min-height:16px;"></div>
       <div class="modalActions"><button class="btn btn-primary" style="width:100%;" onclick="submitForceChangePassword()">حفظ وتأكيد</button></div>
+      <div style="text-align:center;margin-top:10px;"><button class="btn btn-ghost btn-sm" onclick="this.closest('.modalBg').remove();doLogout()">🚪 تسجيل الخروج</button></div>
     </div>`;
   document.body.appendChild(modal);
 }
