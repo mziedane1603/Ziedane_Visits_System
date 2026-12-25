@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM Lite (v1.00)</title>
+<title>Ziedane CRM Lite (v1.03)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1836,7 +1836,7 @@ function defaultPermissionsForRole(role){
   const p = {};
   ALL_PAGES.forEach(x=>p[x.id]=false);
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
-  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.incentives=false; return p; }
+  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; return p; }
   if(role==='rep'){ ['dashboard','addvisit','visits','customers','unvisited'].forEach(id=>p[id]=true); return p; }
   if(role==='telesales'){ ['dashboard','customers'].forEach(id=>p[id]=true); return p; }
   return p;
@@ -2727,6 +2727,7 @@ function visitsGuard(){
   try{
     const need = [topRepsMonth, repBonusMonth, repsSummaryMonth, routeAdherenceMonth].filter(m=>/^\d{4}-\d{2}$/.test(m||'')).map(m=>m+'-01');
     if(visitFilters && /^\d{4}-\d{2}-\d{2}$/.test(visitFilters.from||'')) need.push(visitFilters.from);
+    if(currentView==='unvisited' && typeof unvState!=='undefined'){ const dd = Math.min(Number(unvState.days)||30, 365), dt = new Date(); dt.setDate(dt.getDate()-dd-1); need.push(dt.toISOString().slice(0,10)); }
     if(!need.length) return;
     const oldest = need.reduce((x,y)=>y<x?y:x);
     ensureVisitsFrom(oldest);
@@ -2906,7 +2907,7 @@ function renderView(){
   try{
     if(currentView==='dashboard') main.innerHTML = viewLiteHome();
     else if(currentView==='unvisited') main.innerHTML = '<div class="rpt"><div class="pageHead"><h2 style="font-size:17px;">⏰ عملاء لم يُزاروا</h2></div>'+viewUnvisitedReport()+'</div>';
-    else if(currentView==='incentives') main.innerHTML = CURRENT_USER.role==='admin' ? viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
+    else if(currentView==='incentives') main.innerHTML = isAdminLike() ? viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
     else if(currentView==='addvisit') main.innerHTML = viewAddVisit();
     else if(currentView==='visits') main.innerHTML = viewVisits();
     else if(currentView==='customers') main.innerHTML = viewCustomers();
@@ -4831,7 +4832,7 @@ function onResultChange(id){
 }
 
 function viewAddVisit(){
-  const repIdForCheck = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : (document.getElementById('fRepSelect')?.value || null);
+  const repIdForCheck = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : (document.getElementById('fRepSelect')?.value || addVisitState.repId || null);
   const alreadyVisitedToday = addVisitState.customer && VISITS.some(v=>v.repId===repIdForCheck && v.date===todayISO() && v.customerCode===addVisitState.customer.code);
   const custSection = addVisitState.customer ? `
     <div class="selCustCard">
@@ -4871,8 +4872,8 @@ function viewAddVisit(){
   const isRepUser = CURRENT_USER.role==='rep';
   const repSelectorField = !isRepUser ? `
       <div class="field"><label>المندوب</label>
-        <select id="fRepSelect">
-          ${REPS.length ? REPS.filter(r=>r.active!==false).map(r=>`<option value="${r.id}">${escapeHTML(r.name)}</option>`).join('') : '<option value="">لا يوجد مناديب مسجلين</option>'}
+        <select id="fRepSelect" onchange="addVisitState.repId=this.value">
+          ${REPS.length ? REPS.filter(r=>r.active!==false).map(r=>`<option value="${r.id}" ${addVisitState.repId===r.id?'selected':''}>${escapeHTML(r.name)}</option>`).join('') : '<option value="">لا يوجد مناديب مسجلين</option>'}
         </select>
       </div>` : '';
 
@@ -5041,7 +5042,7 @@ function pickCustomer(code){
 async function saveVisit(){
   if(!addVisitState.customer){ toast('برجاء اختيار العميل أولاً','warn'); return; }
   if(!addVisitState.resultId){ toast('برجاء اختيار نتيجة الزيارة','warn'); return; }
-  const repId = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : (document.getElementById('fRepSelect')?.value || CURRENT_USER.repId);
+  const repId = CURRENT_USER.role==='rep' ? CURRENT_USER.repId : (document.getElementById('fRepSelect')?.value || addVisitState.repId || CURRENT_USER.repId);
   if(!repId){ toast(CURRENT_USER.role==='rep' ? 'لا يوجد مندوب مرتبط بهذا الحساب' : 'برجاء اختيار المندوب','err'); return; }
 
   const today = (document.getElementById('fVDate')?.value) || addVisitState.date || todayISO();
@@ -5075,7 +5076,7 @@ async function saveVisit(){
     const p = ref.set(payload);
     trackWrite(p);
     toast(backdated ? '✔ اتسجلت الزيارة بتاريخ '+fmtDMY(today) : navigator.onLine ? 'تم حفظ الزيارة بنجاح ✔' : 'تم الحفظ محلياً 📡 - سيتم الرفع تلقائياً عند توفر الاتصال', navigator.onLine?'ok':'warn');
-    addVisitState = {customer:null, rating:0, resultId:null, date:null};
+    addVisitState = {customer:null, rating:0, resultId:null, date:null, repId:addVisitState.repId};
     if(!backdated) askFollowUp(payload);
     if(routePlanInlineCode){
       // الزيارة دي اتسجلت من جوه خطة الزيارات نفسها - نقفل الفورم الصغير ونفضل في نفس الصفحة بدل ما نتنقل بعيد
@@ -6242,6 +6243,7 @@ function updateVisitsResults(){
   if(cardsEl) cardsEl.innerHTML = visitsCardsHTML(list);
 }
 
+function visitsCapNote(list){ return list.length>300 ? `<div class="smallMuted" style="text-align:center;padding:8px;">بيتم عرض 300 من ${list.length} زيارة - ضيّق الفلتر لعرض الباقي</div>` : ''; }
 function visitsTableHTML(list){
   const rows = list.slice(0,300).map(v=>`
     <tr>
@@ -6256,7 +6258,7 @@ function visitsTableHTML(list){
     </tr>`).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد زيارات مطابقة</td></tr>`;
   return `<table><thead><tr>
       <th>التاريخ</th><th>المندوب</th><th>العميل</th><th>المدينة</th><th>حالة الدفع</th><th>النتيجة</th><th>التقييم</th><th></th>
-    </tr></thead><tbody>${rows}</tbody></table>`;
+    </tr></thead><tbody>${rows}</tbody></table>${visitsCapNote(list)}`;
 }
 
 function visitsCardsHTML(list){
@@ -6284,7 +6286,7 @@ function visitsCardsHTML(list){
           ${canManageVisits() ? `<button class="btn btn-ghost btn-sm" onclick="deleteVisit('${v.id}')">🗑</button>` : ''}
         </div>
       </div>
-    </div>`).join('');
+    </div>`).join('') + visitsCapNote(list);
 }
 
 function canEditThisVisit(v){
@@ -6985,7 +6987,7 @@ function workDaysInMonth(monthStr, rules){
   return Math.max(1, daysCount - offCount - extra);
 }
 let repBonusMonth = todayISO().slice(0,7);
-let repBonusRulesLoadedAt = 0, rbMigrated = false;
+let repBonusRulesLoadedAt = 0, rbMigrated = false, rbSavedExists = null;
 async function loadRepBonusRules(){
   // مرة كل دقيقة بالكتير: renderView بينادي الدالة دي بعد كل رسم، وبدون الحماية دي كانت بتعمل حلقة
   // رسم/تحميل لا نهائية (الخانات كانت بتتبدّل تحت إيد المستخدم وكل دورة بتقرا من Firestore)
@@ -6993,6 +6995,7 @@ async function loadRepBonusRules(){
   repBonusRulesLoadedAt = Date.now();
   try{
     const snap = await db.collection('appConfig').doc('repBonusRules').get();
+    if(rbSavedExists !== snap.exists){ rbSavedExists = snap.exists; if(currentView==='incentives') renderView(); }
     if(snap.exists){
       const data = snap.data(), next = rbNormalize(data);
       // قواعد من إصدار قديم (من غير rulesV): الأدمن بيتحمّل له القواعد الجديدة كمسودة (تراجع/حفظ بإيده)
@@ -7119,7 +7122,7 @@ async function saveRepBonusRules(){
   }catch(e){ console.error(e); toast('فشل الحفظ: ' + (e.code==='permission-denied' ? 'الصلاحيات (راجع قواعد Firestore)' : (e.message||'خطأ')),'err'); }
 }
 function rbRatingMax(it){ return it.max>0 ? it.max : RATING_MAX; }
-function rbOp(op, a, b){ return op==='>=' ? a>=b : op==='>' ? a>b : op==='<=' ? a<=b : a<b; }
+function rbOp(op, a, b){ if(a===null||a===undefined) return true; return op==='>=' ? a>=b : op==='>' ? a>b : op==='<=' ? a<=b : a<b; }
 // قيمة مقياس لمجموعة زيارات (يوم/أسبوع/شهر) - كل المقاييس من بيانات السيستم
 function rbMetric(m, c, vs, ctx){
   const n = vs.length;
@@ -7129,9 +7132,9 @@ function rbMetric(m, c, vs, ctx){
     case 'customers': { const st = new Set(); vs.forEach(v=>{ if(v.customerCode) st.add(v.customerCode); }); return st.size; }
     case 'avgRating': { if(!n) return 0; let sm = 0; vs.forEach(v=>{ sm += Number(v.rating)||0; }); return sm/n; }
     case 'positivePct': { if(!n) return 0; const set = new Set(c.results||[]); let neg = 0; vs.forEach(v=>{ if(set.has(v.visitResult)) neg++; }); return (n-neg)/n*100; }
-    case 'visitsTargetPct': return ctx.visitTarget>0 ? n/ctx.visitTarget*100 : 0;
-    case 'customersTargetPct': return ctx.custTarget>0 ? rbMetric('customers', c, vs, ctx)/ctx.custTarget*100 : 0;
-    case 'coveragePct': { const codes = ctx.custCodes(); if(!codes.size) return 0; const st = new Set(); vs.forEach(v=>{ if(codes.has(v.customerCode)) st.add(v.customerCode); }); return st.size/codes.size*100; }
+    case 'visitsTargetPct': return ctx.visitTarget>0 ? n/ctx.visitTarget*100 : null;
+    case 'customersTargetPct': return ctx.custTarget>0 ? rbMetric('customers', c, vs, ctx)/ctx.custTarget*100 : null;
+    case 'coveragePct': { const codes = ctx.custCodes(); if(!codes.size) return null; const st = new Set(); vs.forEach(v=>{ if(codes.has(v.customerCode)) st.add(v.customerCode); }); return st.size/codes.size*100; }
     case 'citySalesPct': return ctx.cityPct('salesTarget','netSales');
     case 'cityCustPct': return ctx.cityPct('customerTarget','customersActive');
   }
@@ -7141,7 +7144,7 @@ function rbMetric(m, c, vs, ctx){
 // ---- شرح الحساب: دوال مساعدة (نص عربي بسيط، نفس منطق الحساب بالظبط) ----
 const rbFm = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US');
 function rbFmtVal(metric, v){
-  const m = RB_METRICS[metric] || {}; v = Number(v)||0;
+  const m = RB_METRICS[metric] || {}; if(v===null||v===undefined) return '—'; v = Number(v)||0;
   return m.unit==='%' ? v.toFixed(0)+'%' : (m.dec ? v.toFixed(1) : String(Math.round(v)));
 }
 function rbDayLabel(d){
@@ -7169,7 +7172,7 @@ function rbRuleText(it, workDays){
 function rbGroupEntries(vs, period, weeks){
   const m = new Map();
   vs.forEach(v=>{ const d = v.date||''; let k = d;
-    if(period==='week'){ const day = Number(d.slice(8,10))||1; k = Math.min(weeks-1, Math.floor((day-1)/7)); }
+    if(period==='week'){ const day = Number(d.slice(8,10))||1; k = Math.floor((day-1)/7); if(k>=weeks) return; }   // أسابيع ثابتة 7 أيام
     if(!m.has(k)) m.set(k, []); m.get(k).push(v); });
   return [...m.entries()];
 }
@@ -7188,7 +7191,7 @@ function repBonusRowsForMonth(month, rulesArg){
   return REPS.filter(r=>r.active!==false).map(r=>{
     const monthVisits = monthAll.filter(v=>v.repId===r.id);
     const visitCount = monthVisits.length;
-    const myCusts = needCust ? ((r.cities && r.cities.length) ? CUSTOMERS.filter(c=>r.cities.includes(c.city)) : CUSTOMERS) : [];
+    const myCusts = needCust ? ((r.cities && r.cities.length) ? CUSTOMERS.filter(c=>r.cities.includes(c.city)) : []) : [];   // بدون مدن = غير محسوب
     const myCodes = new Set(monthVisits.map(v=>v.customerCode));
     const ratingSum = monthVisits.reduce((a,v)=>a+(Number(v.rating)||0),0);
     const rawAvgRating = visitCount ? ratingSum/visitCount : 0;
@@ -7197,7 +7200,7 @@ function repBonusRowsForMonth(month, rulesArg){
     const repCityRows = (r.cities && r.cities.length) ? cityRows.filter(c=>r.cities.includes(c.city)) : cityRows;
     const ctx = {
       visitTarget, custTarget: Number(r.monthlyCustomerTarget)||0,
-      custCodes: ()=> new Set(((r.cities && r.cities.length) ? CUSTOMERS.filter(c=>r.cities.includes(c.city)) : CUSTOMERS).map(c=>c.code)),
+      custCodes: ()=> new Set(((r.cities && r.cities.length) ? CUSTOMERS.filter(c=>r.cities.includes(c.city)) : []).map(c=>c.code)),
       cityPct: (tk, ak)=>{ const t = repCityRows.reduce((a,c)=>a+(Number(c[tk])||0),0), a = repCityRows.reduce((s,c)=>s+(Number(c[ak])||0),0); return t>0 ? a/t*100 : 0; }
     };
     const parts = items.map(it=>{
@@ -7213,7 +7216,7 @@ function repBonusRowsForMonth(month, rulesArg){
           const oks = it.conds.map((c,i)=>rbOp(c.op, vals[i], c.value));
           let ratio = oks.every(Boolean) ? 1 : 0;
           if(it.payout==='ratio'){
-            ratio = Math.min(...it.conds.map((c,i)=> (c.op==='>=' || c.op==='>') ? (c.value>0 ? Math.min(1, vals[i]/c.value) : 1) : (oks[i]?1:0)));
+            ratio = Math.min(...it.conds.map((c,i)=> (vals[i]===null||vals[i]===undefined) ? 1 : ((c.op==='>=' || c.op==='>') ? (c.value>0 ? Math.min(1, vals[i]/c.value) : 1) : (oks[i]?1:0))));
           }
           amount = amt*ratio; info = it.payout==='ratio' ? (ratio*100).toFixed(0)+'%' : (ratio ? '✓' : '✗');
           it.conds.forEach((c,i)=>{ lines.push(`${rbCondText(c)} ← عند المندوب: ${rbFmtVal(c.metric, vals[i])} ${oks[i]?'✓ متحقق':'✗ غير متحقق'}`); });
@@ -7246,10 +7249,10 @@ function repBonusRowsForMonth(month, rulesArg){
         const set = it.results.length ? new Set(it.results) : null, by = {};
         monthVisits.forEach(v=>{ if(!set || set.has(v.visitResult)) by[v.date] = (by[v.date]||0)+1; });
         const days = Object.values(by).filter(n=>n>=it.threshold).length;
-        amount = (amt/workDays)*days; info = `${days} يوم`;
+        amount = (amt/workDays)*Math.min(days, workDays); info = `${days} يوم`;
         groups = Object.keys(by).sort().map(d=>({label:rbDayLabel(d), vals:[String(by[d])], ok:by[d]>=it.threshold})); groups.cols = [`عدد الزيارات (لا يقل عن ${it.threshold})`];
         lines.push(`الحد الأدنى في اليوم: ${it.threshold} زيارة (${it.results.length ? 'من نتايج: '+it.results.join('، ') : 'من أي نتيجة'})`, `أيام العمل في الشهر: ${workDays} يوم`, `الأيام اللي حقق فيها الحد: ${days} يوم`);
-        calc = `${rbFm(amt)} ÷ ${workDays} × ${days} = ${rbFm(amount)} ج`;
+        calc = `${rbFm(amt)} ÷ ${workDays} × ${Math.min(days,workDays)} = ${rbFm(amount)} ج`;
       }else if(it.type==='target'){
         const raw = visitTarget>0 ? visitCount/visitTarget : 0, ratio = Math.min(raw, it.cap/100);
         amount = amt*ratio; info = visitTarget ? (ratio*100).toFixed(0)+'%' : 'لا هدف';
@@ -7329,7 +7332,7 @@ function rbCopyExplain(repId){
 function rbWaExplain(repId){
   const r = rbRowFor(repId); if(!r) return;
   const txt = rbExplainText(r, repBonusMonth, workDaysInMonth(repBonusMonth, rbNormalize(rbCurrent())));
-  window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank');
+  { const rp = REPS.find(x=>x.id===repId), num = toWhatsAppNumber(rp && rp.phone); window.open('https://wa.me/'+num+'?text='+encodeURIComponent(txt), '_blank'); }
 }
 function rbExplainHTML(r, month, workDays, open){
   const money = n => rbFm(n);
@@ -7462,6 +7465,7 @@ function viewRepBonus(){
 
   return `
     <div class="pageHead"><div><h2>حوافز المناديب</h2><div class="desc">كل قاعدة بمبلغها وشروطها بإيدك، وتقدر تضيف أي قاعدة من بيانات السيستم. النتايج تحت بتتحدّث فوراً (معاينة) قبل ما تحفظ</div></div></div>
+    ${rbSavedExists===false ? '<div class="rbWarn" style="margin-bottom:10px;">⚠️ القواعد دي <b>افتراضية ومش محفوظة</b> - الأرقام تحت (4 قواعد × 1000 ج) مش أرقامك الفعلية. عدّلها واضغط 💾 حفظ القواعد قبل ما تعتمد على النتايج.</div>' : ''}
     ${rbMigrated ? '<div class="rbWarn" style="margin-bottom:10px;">🧹 القواعد القديمة اتشالت وتم تجهيز القواعد الجديدة <b>كمسودة</b>. راجع المبالغ والشروط، وبعدين اضغط <b>💾 حفظ القواعد</b> عشان تتطبق. (أو ↩ تراجع لو عايز ترجع القديمة).</div>' : ''}
 
     <details class="card rbCard" open>
