@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM Lite (v1.04)</title>
+<title>Ziedane CRM Lite (v1.06)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -2675,8 +2675,9 @@ let visitsFromISO = null, visitsUnsub = null;
 // الزيارات بتتحمّل من تاريخ معيّن، فلو مفيش زيارة للعميل يبقى معناها "مفيش منذ بداية الفترة المحمّلة"
 function noVisitLabel(){ return 'لا زيارة منذ ' + String(visitsFromISO||visitsDefaultFrom()).slice(0,7).replace('-','/'); }
 function visitsDefaultFrom(){
-  const n = new Date(), d = new Date(n.getFullYear(), n.getMonth()-2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+  // v1.06: الشهر الحالي بس (توفير قراءات)؛ الأقدم بيتحمّل لما تفتح تقرير/فلتر محتاجه (visitsGuard)
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-01`;
 }
 let visitsFallback = false;
 function attachVisitsListener(){
@@ -7355,12 +7356,71 @@ function rbExplainHTML(r, month, workDays, open){
       <div class="rbActions"><button class="btn btn-ghost btn-sm" onclick="rbCopyExplain('${r.repId}')">📋 نسخ الشرح</button><button class="btn btn-ghost btn-sm" onclick="rbWaExplain('${r.repId}')">📲 إرسال واتساب</button></div>
     </div></details>`;
 }
+// مناديب ناقصين إعداد: أي شرط مقياسه هدف أو مدن مش متحدد بيتخطى تلقائياً، فلازم يبانوا
+let rbApproved = {};
+async function rbLoadApproved(month){
+  if(rbApproved[month]!==undefined) return;
+  rbApproved[month] = null;
+  try{
+    const sn = await db.collection('appConfig').doc('repBonusApproved_'+month).get();
+    if(sn.exists){ rbApproved[month] = sn.data(); if(currentView==='incentives') renderView(); }
+  }catch(e){ console.warn('rbLoadApproved', e); delete rbApproved[month]; }
+}
+async function rbApproveMonth(){
+  if(CURRENT_USER.role!=='admin'){ toast('الاعتماد للأدمن بس','err'); return; }
+  const month = repBonusMonth;
+  if(rbDraft && JSON.stringify(rbNormalize(rbDraft)) !== JSON.stringify(REP_BONUS_RULES)){ toast('فيه تعديلات في القواعد لسه مش محفوظة - احفظها أو تراجع الأول','warn'); return; }
+  const rules = rbNormalize(rbCurrent()), rows = repBonusRowsForMonth(month, rules);
+  const total = rows.reduce((a,r)=>a+r.bonus,0);
+  const issues = rbSetupIssues().length;
+  if(!confirm(`اعتماد حوافز شهر ${month}؟\nالإجمالي: ${rbFm(total)} ج لـ ${rows.length} مندوب.${issues?`\n⚠️ فيه ${issues} مندوب ناقص إعداد (هدف/مدن).`:''}${rbSavedExists===false?'\n⚠️ القواعد دي افتراضية ومش محفوظة.':''}\nهتتجمّد الأرقام دي ولو القواعد أو الزيارات اتغيرت بعدين مش هتتأثر.`)) return;
+  const doc = {month, total, approvedAt: firebase.firestore.FieldValue.serverTimestamp(), approvedBy: CURRENT_USER.username||'',
+    rows: rows.map(r=>({repId:r.repId, name:r.name, bonus:Math.round(r.bonus*100)/100, visits:r.visitCount})), rules: JSON.parse(JSON.stringify(rules))};
+  try{
+    await db.collection('appConfig').doc('repBonusApproved_'+month).set(doc);
+    rbApproved[month] = {...doc, approvedAt:{toDate:()=>new Date()}};
+    logAudit('edit','appConfig', `اعتماد حوافز ${month}: ${rbFm(total)} ج`);
+    toast('تم اعتماد حوافز الشهر ✔','ok'); renderView();
+  }catch(e){ console.error(e); toast('فشل الاعتماد ('+(e.code||'خطأ')+')','err'); }
+}
+async function rbUnapproveMonth(){
+  if(CURRENT_USER.role!=='admin') return;
+  const month = repBonusMonth;
+  if(!confirm(`إلغاء اعتماد حوافز ${month}؟`)) return;
+  try{
+    await db.collection('appConfig').doc('repBonusApproved_'+month).delete();
+    rbApproved[month] = null; logAudit('edit','appConfig', `إلغاء اعتماد حوافز ${month}`);
+    toast('اتلغى الاعتماد','ok'); renderView();
+  }catch(e){ console.error(e); toast('فشل الإلغاء','err'); }
+}
+function rbApprovalBar(month){
+  rbLoadApproved(month);
+  const a = rbApproved[month], admin = CURRENT_USER.role==='admin';
+  if(!a) return admin ? `<div class="card" style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div style="flex:1;min-width:180px;"><b>✅ اعتماد حوافز ${month}</b><div class="smallMuted">بيجمّد الأرقام الحالية كمرجع للصرف.</div></div><button class="btn btn-primary btn-sm" onclick="rbApproveMonth()">اعتماد الشهر</button></div>` : '';
+  let when = ''; try{ when = fmtDate(a.approvedAt.toDate().toISOString().slice(0,10)); }catch(e){}
+  const rows = (a.rows||[]).map(r=>`<div class="qrLine"><span>${escapeHTML(r.name||'')}</span><b>${rbFm(r.bonus)} ج</b></div>`).join('');
+  return `<div class="card" style="margin-bottom:10px;border:1.5px solid var(--teal);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div style="flex:1;min-width:180px;"><b>🔒 معتمد - حوافز ${month}</b><div class="smallMuted">${when?when+' · ':''}${escapeHTML(a.approvedBy||'')} · الإجمالي ${rbFm(a.total)} ج</div></div>${admin?`<button class="btn btn-ghost btn-sm" onclick="rbUnapproveMonth()">إلغاء الاعتماد</button>`:''}</div>
+    <details style="margin-top:8px;"><summary class="smallMuted" style="cursor:pointer;">الأرقام المجمّدة</summary>${rows}</details>
+    <div class="smallMuted" style="margin-top:6px;">الجدول اللي تحت بيتحسب لحظياً وممكن يختلف عن المعتمد لو القواعد أو الزيارات اتغيّرت.</div></div>`;
+}
+function rbSetupIssues(){
+  const out=[];
+  (typeof REPS!=='undefined' && REPS ? REPS : []).filter(r=>r && r.active!==false).forEach(r=>{
+    const miss=[];
+    if(!(Number(r.monthlyVisitTarget)>0)) miss.push('هدف زيارات');
+    if(!(Number(r.monthlyCustomerTarget)>0)) miss.push('هدف عملاء');
+    if(!((r.cities||[]).length)) miss.push('مدن');
+    if(miss.length) out.push({repId:r.id, name:r.name, miss:miss});
+  });
+  return out;
+}
 function viewRepBonus(){
   const month = repBonusMonth;
   const rules = rbNormalize(rbCurrent());
   const dirty = !!rbDraft && JSON.stringify(rbNormalize(rbDraft)) !== JSON.stringify(REP_BONUS_RULES);
   const rows = repBonusRowsForMonth(month, rules);
   const totalBonus = rows.reduce((s,r)=>s+r.bonus,0);
+  const setupIssues = rbSetupIssues();
   if(rbRepSel!=='all' && !rows.some(r=>r.repId===rbRepSel)) rbRepSel = 'all';
   const shown = rbRepSel==='all' ? rows : rows.filter(r=>r.repId===rbRepSel);
   const resultNames = currentResultDefs().map(d=>d.name);
@@ -7465,6 +7525,8 @@ function viewRepBonus(){
 
   return `
     <div class="pageHead"><div><h2>حوافز المناديب</h2><div class="desc">كل قاعدة بمبلغها وشروطها بإيدك، وتقدر تضيف أي قاعدة من بيانات السيستم. النتايج تحت بتتحدّث فوراً (معاينة) قبل ما تحفظ</div></div></div>
+    ${rbApprovalBar(month)}
+    ${setupIssues.length ? `<div class="rbWarn" style="margin-bottom:10px;">⚠️ <b>${setupIssues.length} مندوب ناقص إعداد</b> — الشرط اللي مالوش هدف أو مدن بيتخطى تلقائياً، يعني حافزه ممكن يطلع أعلى من حقيقته: ${setupIssues.map(x=>`<b>${escapeHTML(x.name)}</b> (${x.miss.join(' · ')})`).join(' — ')}. ظبطهم من صفحة أهداف المناديب الأول.</div>` : ''}
     ${rbSavedExists===false ? '<div class="rbWarn" style="margin-bottom:10px;">⚠️ القواعد دي <b>افتراضية ومش محفوظة</b> - الأرقام تحت (4 قواعد × 1000 ج) مش أرقامك الفعلية. عدّلها واضغط 💾 حفظ القواعد قبل ما تعتمد على النتايج.</div>' : ''}
     ${rbMigrated ? '<div class="rbWarn" style="margin-bottom:10px;">🧹 القواعد القديمة اتشالت وتم تجهيز القواعد الجديدة <b>كمسودة</b>. راجع المبالغ والشروط، وبعدين اضغط <b>💾 حفظ القواعد</b> عشان تتطبق. (أو ↩ تراجع لو عايز ترجع القديمة).</div>' : ''}
 
