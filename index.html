@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane CRM Lite (v1.06)</title>
+<title>Ziedane CRM Lite (v1.07)</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1635,7 +1635,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.38';
+const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '1.07';
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2878,11 +2879,20 @@ function viewLiteHome(){
   const name = escapeHTML((CURRENT_USER.name||'').split(' ')[0]||'');
   const kp = (ic,l,v)=>`<div class="kpi2"><div class="kic" style="background:var(--teal-light);color:var(--teal-dark);">${ic}</div><div class="kbody"><div class="klbl">${l}</div><div class="kval">${v}</div></div></div>`;
   const btn = (id,ic,l)=>navItemsFor(CURRENT_USER).some(p=>p.id===id) ? `<button class="btn btn-primary" style="padding:16px;font-size:15px;" onclick="goTo('${id}')">${ic} ${l}</button>` : '';
+  const repLine = (r, vs)=>{
+    const vt = Number(r.monthlyVisitTarget)||0, ct = Number(r.monthlyCustomerTarget)||0, n = vs.length, cu = new Set(vs.map(v=>v.customerCode).filter(Boolean)).size;
+    const bar = (a,t)=>t>0 ? `<div style="height:5px;background:#eef2f2;border-radius:99px;overflow:hidden;margin-top:3px;"><i style="display:block;height:100%;width:${Math.min(100,Math.round(a/t*100))}%;background:var(--teal);"></i></div>` : '';
+    const cell = (a,t,l)=>`<div style="flex:1;min-width:120px;"><div class="smallMuted">${l}</div><div><b>${a}</b> من ${t>0?t:'— (بدون هدف)'}${t>0?` <span class="smallMuted">(${Math.round(a/t*100)}%)</span>`:''}</div>${bar(a,t)}</div>`;
+    return `<div style="padding:10px 0;border-top:1px solid #eef2f2;"><div style="font-weight:800;margin-bottom:6px;">${escapeHTML(r.name||'')}</div><div style="display:flex;gap:12px;flex-wrap:wrap;">${cell(n,vt,'زيارات')}${cell(cu,ct,'عملاء مختلفين')}</div></div>`;
+  };
   let top = '';
   if(isAdminLike()){
-    const by = {}; month.forEach(v=>{ by[v.repId||v.repName||'?'] = (by[v.repId||v.repName||'?']||0)+1; });
-    const rows = Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>{ const r = REPS.find(x=>x.id===k); return `<div class="qrLine"><span>${escapeHTML(r?r.name:k)}</span><b>${n}</b></div>`; }).join('');
-    top = `<div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">زيارات الشهر لكل مندوب</h2></div>${rows||'<div class="emptyState">لا توجد زيارات بعد</div>'}</div>`;
+    const rows = REPS.filter(r=>r.active!==false).map(r=>({r, n:month.filter(v=>v.repId===r.id).length})).sort((a,b)=>b.n-a.n)
+      .map(x=>repLine(x.r, month.filter(v=>v.repId===x.r.id))).join('');
+    top = `<div class="card"><div class="pageHead" style="margin-bottom:2px;"><h2 style="font-size:15px;">إنجاز المناديب هذا الشهر (زيارات وعملاء من الهدف)</h2></div>${rows||'<div class="emptyState">لا يوجد مناديب</div>'}</div>`;
+  }else if(CURRENT_USER.role==='rep'){
+    const me = REPS.find(x=>x.id===CURRENT_USER.repId);
+    if(me) top = `<div class="card"><div class="pageHead" style="margin-bottom:2px;"><h2 style="font-size:15px;">إنجازك هذا الشهر</h2></div>${repLine(me, month.filter(v=>v.repId===me.id))}</div>`;
   }
   return `<div class="pageHead"><div><h2>أهلاً ${name} 👋</h2><div class="desc">${fmtDate(t)}</div></div></div>
     <div class="kpiGrid">${kp('📝','زيارات اليوم',today.length)}${kp('📅','زيارات الشهر',month.length)}</div>
@@ -10637,10 +10647,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = `${APP_NAME} (v${APP_VERSION})`;
+  document.title = `${APP_NAME} Lite (v${LITE_VERSION})`;
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = `إصدار v${APP_VERSION}`;
+    if(el) el.textContent = `Lite v${LITE_VERSION}`;
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
