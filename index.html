@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.005</title>
+<title>Ziedane.Crm.006</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '005';   // Ziedane.Crm.005
+const LITE_VERSION = '006';   // Ziedane.Crm.006
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2026,9 +2026,7 @@ function renderNav(){
 
 
 /* ===== دمج صفحات متشابهة: الصفحة "الضيف" بتظهر كتبويب جوه صفحة "المضيف" (الصلاحيات زي ما هي) ===== */
-const MERGE_HOSTS = {
-  citysales:{guest:'customersales', hl:'🏙️ مبيعات المدن', gl:'📈 شيت مبيعات العملاء'}
-};
+const MERGE_HOSTS = {};   // Lite: مفيش دمج — مبيعات العملاء صفحة مستقلة
 const MERGE_STATE = {};   // host -> guest id لو التبويب التاني مفتوح
 function mergeHostOf(guest){ for(const h in MERGE_HOSTS) if(MERGE_HOSTS[h].guest===guest) return h; return null; }
 function mergeAllowed(host){ if(!MERGE_HOSTS[host]) return false; const ids = navItemsFor(CURRENT_USER).map(i=>i.id); return ids.includes(host) && ids.includes(MERGE_HOSTS[host].guest); }
@@ -10908,10 +10906,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.005';
+  document.title = 'Ziedane.Crm.006';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.005';
+    if(el) el.textContent = 'Ziedane.Crm.006';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
