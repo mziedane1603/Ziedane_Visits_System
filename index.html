@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.003</title>
+<title>Ziedane.Crm.004</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '003';   // Ziedane.Crm.003
+const LITE_VERSION = '004';   // Ziedane.Crm.004
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2906,12 +2906,54 @@ function viewLiteCities(){
       <div class="smallMuted">العملاء المتعاملين</div>${bar(p2,cp)}
       <div style="display:flex;gap:10px;flex-wrap:wrap;">${cell('الهدف',F(ct))}${cell('المتعاملين',F(ca))}${cell('التحقيق',p2==null?'—':p2+'%',col(p2,cp))}${cell('باقي لـ'+cp+'%',r2>0?F(r2):'✔ تحقق',r2>0?'#c0392b':'#1f8a5b')}</div></div>`;
   };
+  // ---- جدول + تحليلات ذكية (v004) ----
+  const sortKey = window.LC_SORT || 'ns', sortDir = window.LC_DIR || -1;
+  const enr = rows.map(c=>{ const st=Number(c.salesTarget)||0, ns=Number(c.netSales)||0, ct=Number(c.customerTarget)||0, ca=Number(c.customersActive)||0;
+    const p1=pc(ns,st), p2=pc(ca,ct), r1=Math.max(0, st*sp/100-ns), r2=Math.max(0, Math.ceil(ct*cp/100-ca));
+    return {city:c.city, st, ns, ct, ca, p1, p2, r1, r2, ok1: p1!=null && p1>=sp, ok2: p2!=null && p2>=cp}; });
+  const sorted = enr.slice().sort((a,b)=>{ const x = sortKey==='city' ? String(a.city).localeCompare(String(b.city),'ar') : ((a[sortKey]==null?-1:a[sortKey]) - (b[sortKey]==null?-1:b[sortKey])); return x*sortDir; });
+  const th=(k,l)=>`<th style="padding:8px 6px;white-space:nowrap;cursor:pointer;text-align:center;" onclick="lcSortBy('${k}')">${l}${sortKey===k?(sortDir<0?' ▼':' ▲'):''}</th>`;
+  const pill=(p,min)=> p==null ? '—' : `<b style="color:${col(p,min)}">${p}%</b>`;
+  const tr = x => `<tr style="border-top:1px solid #eef2f2;"><td style="padding:7px 8px;font-weight:700;white-space:nowrap;">${escapeHTML(x.city)}</td><td style="text-align:center;">${F(x.st)}</td><td style="text-align:center;">${F(x.ns)}</td><td style="text-align:center;">${pill(x.p1,sp)}</td><td style="text-align:center;">${x.r1>0?'<span style="color:#c0392b;font-weight:700;">'+F(x.r1)+'</span>':'✔'}</td><td style="text-align:center;">${F(x.ct)}</td><td style="text-align:center;">${F(x.ca)}</td><td style="text-align:center;">${pill(x.p2,cp)}</td><td style="text-align:center;">${x.r2>0?'<span style="color:#c0392b;font-weight:700;">'+F(x.r2)+'</span>':'✔'}</td><td style="text-align:center;">${x.ok1&&x.ok2?'🟢':x.ok1||x.ok2?'🟡':'🔴'}</td></tr>`;
+  const tot = {city:'الإجمالي', st:T.st, ns:T.ns, ct:T.ct, ca:T.ca, p1:pc(T.ns,T.st), p2:pc(T.ca,T.ct), r1:Math.max(0,T.st*sp/100-T.ns), r2:Math.max(0,Math.ceil(T.ct*cp/100-T.ca))};
+  const tbl = enr.length ? `<div class="card" style="margin-bottom:10px;padding:0;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:720px;"><thead><tr style="background:#f4f8f7;">${th('city','المدينة')}${th('st','هدف المبيعات')}${th('ns','صافي المبيعات')}${th('p1','التحقيق')}${th('r1','باقي لـ'+sp+'%')}${th('ct','هدف العملاء')}${th('ca','المتعاملين')}${th('p2','التحقيق')}${th('r2','باقي لـ'+cp+'%')}<th style="padding:8px 6px;">الحالة</th></tr></thead><tbody>${sorted.map(tr).join('')}${enr.length>1?tr(tot).replace('border-top:1px solid #eef2f2;','border-top:2px solid var(--teal);background:#f4f8f7;font-weight:800;'):''}</tbody></table></div>` : '';
+  // تحليلات ذكية
+  const ins = [];
+  if(enr.length){
+    const ld = last ? new Date(last+'T00:00:00') : null, dom = ld ? ld.getDate() : 0, dim = ld ? new Date(ld.getFullYear(), ld.getMonth()+1, 0).getDate() : 0, left = dim-dom;
+    const sameMonth = ld && (last.slice(0,7)===todayISO().slice(0,7));
+    if(T.st>0 && dom>0){
+      const proj = T.ns/dom*dim, pp = Math.round(proj/T.st*100), need = Math.max(0,T.st*sp/100-T.ns);
+      ins.push(['📈', `بمعدل البيع الحالي (${F(T.ns/dom)} جنيه/يوم) هتقفل الشهر على حوالي <b>${F(proj)}</b> = <b style="color:${col(pp,sp)}">${pp}%</b> من الهدف ${pp>=sp?'— فوق الحد المطلوب ('+sp+'%) 👏':'— أقل من الحد المطلوب ('+sp+'%)'}.`]);
+      if(need>0 && left>0) ins.push(['🎯', `لتحقيق ${sp}% محتاج <b>${F(need)}</b> جنيه في ${left} يوم متبقي = <b>${F(need/left)}</b> جنيه/يوم (المعدل الحالي ${F(T.ns/dom)}).`]);
+      else if(need<=0) ins.push(['✅', `تم تحقيق حد المبيعات (${sp}%) على مستوى الإجمالي.`]);
+    }
+    const w1 = enr.filter(x=>x.p1!=null).sort((a,b)=>a.p1-b.p1);
+    if(w1.length>1){ const b=w1[w1.length-1], w=w1[0]; ins.push(['🏆', `أعلى تحقيق مبيعات: <b>${escapeHTML(b.city)}</b> (${b.p1}%) — وأقلها <b>${escapeHTML(w.city)}</b> (${w.p1}%).`]); }
+    const near = enr.filter(x=>x.r1>0 && x.p1!=null && x.p1>=sp*0.8).sort((a,b)=>a.r1-b.r1).slice(0,3);
+    if(near.length) ins.push(['🚀', `أقرب مدن تعدّي حد المبيعات: ${near.map(x=>`<b>${escapeHTML(x.city)}</b> (ناقصها ${F(x.r1)})`).join('، ')}.`]);
+    const big = enr.filter(x=>x.r1>0).sort((a,b)=>b.r1-a.r1).slice(0,3);
+    if(big.length) ins.push(['⚠️', `أكبر فجوات المبيعات: ${big.map(x=>`<b>${escapeHTML(x.city)}</b> (${F(x.r1)})`).join('، ')}.`]);
+    const imb1 = enr.filter(x=>x.ok1 && !x.ok2), imb2 = enr.filter(x=>!x.ok1 && x.ok2);
+    if(imb1.length) ins.push(['👥', `مبيعات تمام لكن عملاء قليلين (وسّع قاعدة العملاء): ${imb1.map(x=>`<b>${escapeHTML(x.city)}</b> (ناقص ${F(x.r2)})`).join('، ')}.`]);
+    if(imb2.length) ins.push(['🛒', `عملاء كفاية لكن المبيعات ضعيفة (زوّد حجم الطلب للعميل): ${imb2.map(x=>`<b>${escapeHTML(x.city)}</b>`).join('، ')}.`]);
+    const avg = enr.filter(x=>x.ca>0).map(x=>({city:x.city, v:x.ns/x.ca})).sort((a,b)=>b.v-a.v);
+    if(avg.length>1) ins.push(['💰', `متوسط البيع للعميل المتعامل: الأعلى <b>${escapeHTML(avg[0].city)}</b> (${F(avg[0].v)}) والأقل <b>${escapeHTML(avg[avg.length-1].city)}</b> (${F(avg[avg.length-1].v)}).`]);
+    if(enr.length>2 && T.ns>0){ const tp = enr.slice().sort((a,b)=>b.ns-a.ns)[0], sh = Math.round(tp.ns/T.ns*100); if(sh>=30) ins.push(['🧭', `تركّز: <b>${escapeHTML(tp.city)}</b> لوحدها ${sh}% من المبيعات — اعتماد كبير على مدينة واحدة.`]); }
+    const both = enr.filter(x=>x.ok1&&x.ok2).length; ins.push(['🟢', `${both} من ${enr.length} مدينة حققت الحدّين (مبيعات ${sp}% وعملاء ${cp}%).`]);
+    const pd = dates.length>1 ? dates[dates.length-2] : '';
+    if(pd){ const prev = scoped.filter(c=>c.date===pd), seenP=new Set(); let pn=0; prev.forEach(c=>{ const k=normName(c.city); if(seenP.has(k)) return; seenP.add(k); pn += Number(c.netSales)||0; });
+      const dd = Math.round((new Date(last)-new Date(pd))/86400000)||1; if(pn>0) ins.push(['🔄', `مقارنة بشيت ${fmtDate(pd)}: صافي المبيعات ${T.ns>=pn?'زاد':'نقص'} بمقدار <b>${F(Math.abs(T.ns-pn))}</b> خلال ${dd} يوم${T.ns<pn?' (راجع: قد يكون شهر جديد أو تصحيح)':''}.`]); }
+    if(ld && !sameMonth) ins.push(['🕒', `آخر شيت بتاريخ ${fmtDate(last)} — مش من الشهر الحالي، فالتوقعات أعلاه تقديرية.`]);
+  }
+  const insHtml = ins.length ? `<div class="card" style="margin-bottom:10px;border:1.5px solid #e3efe9;background:#fbfefd;"><div style="font-weight:800;margin-bottom:8px;">🧠 تحليلات ذكية</div>${ins.map(i=>`<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid #eef6f2;font-size:13px;line-height:1.7;"><span>${i[0]}</span><span>${i[1]}</span></div>`).join('')}<div class="smallMuted" style="margin-top:6px;">التوقعات تفترض أن «صافي المبيعات» تراكمي من أول الشهر وأن المعدل ثابت — تقدير استرشادي.</div></div>` : '';
   const admin = CURRENT_USER.role==='admin';
   const imp = admin ? `<div class="card" style="margin-bottom:10px;"><b>📥 رفع شيت اليوم</b><div class="smallMuted" style="margin:4px 0 8px;">الأعمدة: اسم المدينة، هدف المبيعات، صافي المبيعات، هدف العملاء، العملاء المتعاملين. بيتسجّل بالتاريخ المختار وبيستبدل رفع نفس اليوم.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="lcFile" accept=".xlsx,.xls,.csv"><input type="date" id="lcDate" value="${todayISO()}" style="padding:7px;border:1.5px solid var(--gray-300);border-radius:8px;"><button class="btn btn-primary btn-sm" onclick="liteCitiesImport()">رفع</button></div></div>` : '';
   return `<div class="pageHead"><div><h2>🏙️ مبيعات المدن</h2><div class="desc">${last?'آخر تحديث: '+fmtDate(last):'لسه مفيش بيانات'}${!isAdminLike()&&repCities()?' · مدنك بس':''}</div></div></div>${imp}
-    ${rows.length ? (rows.length>1 ? card(isAdminLike()?'الإجمالي':'إجمالي مدنك',{salesTarget:T.st,netSales:T.ns,customerTarget:T.ct,customersActive:T.ca},true) : '') + rows.map(c=>card(c.city,c,false)).join('') : '<div class="emptyState">مفيش بيانات مبيعات مدن لسه</div>'}`;
+    ${insHtml}${tbl}${rows.length ? '<details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:800;padding:8px 2px;">🗂️ عرض الكروت التفصيلية</summary>' + (rows.length>1 ? card(isAdminLike()?'الإجمالي':'إجمالي مدنك',{salesTarget:T.st,netSales:T.ns,customerTarget:T.ct,customersActive:T.ca},true) : '') + rows.map(c=>card(c.city,c,false)).join('') + '</details>' : '<div class="emptyState">مفيش بيانات مبيعات مدن لسه</div>'}`;
 }
+function lcSortBy(k){ if(window.LC_SORT===k) window.LC_DIR = -(window.LC_DIR||-1); else { window.LC_SORT=k; window.LC_DIR = (k==='city')?1:-1; } renderView(); }
 async function liteCitiesImport(){
   if(CURRENT_USER.role!=='admin') return;
   const f = document.getElementById('lcFile').files[0], date = document.getElementById('lcDate').value;
@@ -10866,10 +10908,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.003';
+  document.title = 'Ziedane.Crm.004';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.003';
+    if(el) el.textContent = 'Ziedane.Crm.004';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
