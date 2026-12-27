@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.009</title>
+<title>Ziedane.Crm.010</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '009';   // Ziedane.Crm.009
+const LITE_VERSION = '010';   // Ziedane.Crm.010
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -8195,7 +8195,7 @@ function viewClaims(){
   const paymentStatuses = [...new Set(base.map(c=>c.paymentStatus).filter(Boolean))].sort();
   const canEdit = CURRENT_USER.role==='admin';
   const importFileBtn = canEdit ? `
-    ${impExpBtns('claims')}` : '';
+    <label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="const f=this.files[0];this.value='';handleClaimsExcelImport(f)"></label>${impExpBtns('claims')}` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
   const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>`;
 
@@ -9574,10 +9574,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.009';
+  document.title = 'Ziedane.Crm.010';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.009';
+    if(el) el.textContent = 'Ziedane.Crm.010';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9666,6 +9666,8 @@ function viewCustomerSales(){
     ${(()=>{ const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), act = base.filter(c=>(Number(c.total)||0)>0), tot = base.reduce((s,c)=>s+(Number(c.total)||0),0), bc = {};
       base.forEach(c=>{ const k = c.city||'غير محدد'; bc[k] = (bc[k]||0)+(Number(c.total)||0); }); const top = Object.entries(bc).sort((a,b)=>b[1]-a[1])[0];
       return `<div class="qrStats" style="margin-bottom:10px;">${qrStat('💰 إجمالي سنة '+customerSalesFilters.year, fm(tot))}${qrStat('👥 عملاء متعاملين', act.length+' من '+base.length)}${qrStat('📊 متوسط العميل المتعامل', fm(act.length?tot/act.length:0))}${top?qrStat('🏙️ أعلى مدينة', top[0]+' · '+fm(top[1])):''}</div>`; })()}
+    ${csTabBar()}
+    ${csTab==='cities' ? csCitiesReport(base) : `
     <div class="card">
       <div class="filterBar">
         <select onchange="customerSalesFilters.year=Number(this.value); renderView();">
@@ -9689,8 +9691,54 @@ function viewCustomerSales(){
       <div class="tableWrap" id="salesTableWrap">${customerSalesTableHTML(filteredCustomerSales())}</div>
     </div>
     ${!CUSTOMER_SALES.length ? `<div class="smallMuted" style="margin-top:10px;">لا توجد بيانات مبيعات مستوردة بعد. حدّدي السنة ثم استوردي ملف اكسيل بالأعمدة: كود، اسم، مدينة، منطقة، حالة الدفع، يناير..ديسمبر (الإجمالي والمتوسط الفعلي بيُحسبوا تلقائياً من الشهور، مش محتاجة عمود إجمالي في الملف).</div>` : ''}
-    ${inactiveCustomersReportCard()}
+    ${inactiveCustomersReportCard()}`}
   `;
+}
+
+
+/* ---------- ملخص المدن شهر بشهر (009) ---------- */
+let csTab = 'list', csCityPick = '';
+function csTabBar(){
+  const b=(k,l)=>`<button class="seg ${csTab===k?'on':''}" onclick="csTab='${k}';renderView();">${l}</button>`;
+  return `<div class="segRow" style="margin:0 0 10px;">${b('list','👥 العملاء')}${b('cities','🏙️ ملخص المدن شهرياً')}</div>`;
+}
+function csCityStats(base, city){
+  const rows = city ? base.filter(c=>(c.city||'غير محدد')===city) : base;
+  return MONTH_KEYS.map((k,i)=>{
+    let sales=0, n=0;
+    rows.forEach(c=>{ const v=(Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0); if(v>0){ sales+=v; n++; } });
+    return {sales, n, avg: n? sales/n : 0};
+  });
+}
+function csPickCity(v){ csCityPick = v; renderView(); }
+function csCitiesReport(base){
+  const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const cities = [...new Set(base.map(c=>c.city||'غير محدد'))].sort((a,b)=>a.localeCompare(b,'ar'));
+  if(csCityPick && !cities.includes(csCityPick)) csCityPick = '';
+  const st = csCityStats(base, csCityPick), live = st.filter(x=>x.sales>0), mx = Math.max(1,...st.map(x=>x.sales));
+  const tot = st.reduce((a,x)=>a+x.sales,0), nm = live.length||1;
+  const avgMonth = tot/nm, avgCust = live.reduce((a,x)=>a+x.n,0)/nm, avgPer = live.length? live.reduce((a,x)=>a+x.avg,0)/live.length : 0;
+  const rows = st.map((x,i)=>{
+    const prev = i>0 ? st[i-1].sales : 0, ch = (x.sales>0 && prev>0) ? Math.round((x.sales-prev)/prev*100) : null;
+    if(!x.sales) return `<tr style="color:var(--gray-500);"><td>${MONTH_LABELS[i]}</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>`;
+    return `<tr><td>${MONTH_LABELS[i]}</td>
+      <td style="min-width:170px;"><div style="font-weight:800;">${fm(x.sales)}</div><div style="height:5px;background:#e6efed;border-radius:3px;margin-top:3px;"><div style="height:5px;width:${Math.round(x.sales/mx*100)}%;background:var(--teal,#0f7a6b);border-radius:3px;"></div></div></td>
+      <td>${x.n}</td><td>${fm(x.avg)}</td>
+      <td style="direction:ltr;text-align:center;color:${ch==null?'var(--gray-500)':ch>=0?'#1a7f4b':'#b3261e'};">${ch==null?'-':(ch>=0?'▲ +':'▼ ')+ch+'%'}</td></tr>`;
+  }).join('');
+  const matrix = csCityPick ? '' : (()=>{
+    const per = cities.map(c=>({c, st: csCityStats(base,c)})).sort((a,b)=>b.st.reduce((s,x)=>s+x.sales,0)-a.st.reduce((s,x)=>s+x.sales,0));
+    return `<div class="card"><h3 style="margin-bottom:8px;">🏙️ كل مدينة شهر بشهر (صافي المبيعات)</h3><div class="tableWrap"><table><thead><tr><th>المدينة</th>${MONTH_LABELS.map(l=>`<th>${l}</th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>
+      ${per.map(r=>`<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(r.c)}</td>${r.st.map(x=>`<td>${x.sales?fm(x.sales):'-'}</td>`).join('')}<td style="font-weight:800;">${fm(r.st.reduce((a,x)=>a+x.sales,0))}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  })();
+  return `<div class="card">
+    <div class="filterBar"><select onchange="csPickCity(this.value)"><option value="">كل المدن (${cities.length})</option>${cities.map(c=>`<option value="${escapeHTML(c)}" ${csCityPick===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
+    <span class="smallMuted">${csCityPick?escapeHTML(csCityPick):'كل المدن على بعض'} · سنة ${customerSalesFilters.year} · العميل المتعامل = عليه مبيعات في الشهر</span></div>
+    <div class="qrStats" style="margin:10px 0;">${qrStat('💰 إجمالي السنة', fm(tot))}${qrStat('📅 متوسط المبيعات الشهري', fm(avgMonth))}${qrStat('👥 متوسط العملاء المتعاملين شهرياً', fm(avgCust))}${qrStat('📊 متوسط العميل المتعامل', fm(avgPer))}</div>
+    <div class="tableWrap"><table><thead><tr><th>الشهر</th><th>صافي المبيعات</th><th>عدد العملاء المتعاملين</th><th>متوسط العميل</th><th>عن الشهر السابق</th></tr></thead><tbody>${rows}
+      <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي / المتوسط</td><td>${fm(tot)}<div class="smallMuted" style="font-weight:400;">متوسط شهري ${fm(avgMonth)}</div></td><td>${fm(avgCust)}<div class="smallMuted" style="font-weight:400;">متوسط شهري</div></td><td>${fm(avgPer)}</td><td></td></tr>
+    </tbody></table></div></div>${matrix}`;
 }
 
 function currentMonthKey(){ return MONTH_KEYS[new Date().getMonth()]; }
@@ -9811,7 +9859,7 @@ function custSalesTarget(c){ const a = calcActualAverage(c); return a>0 ? Math.r
 function custClaimNet(code){ const x = claimsP().find(k=>String(k.code)===String(code)); return x ? (Number(x.netSales)||0) : null; }
 function customerSalesCSV(){
   const list = filteredCustomerSales(), q = v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const rows = [['الكود','الاسم','المدينة','حالة الدفع','سنة '+customerSalesFilters.year,'مرتجع السنة','صافي السنة','متوسط فعلي','هدف','المطالبة الحالية']].concat(list.map(c=>{ const cn = custClaimNet(c.code); return [c.code,c.name,c.city,c.paymentStatus||'',Number(c.total)||0,custRetTotal(c),custNetTotal(c),Math.round(calcActualAverage(c)),custSalesTarget(c)||'',cn==null?'':cn]; }));
+  const rows = [['الكود','الاسم','المدينة','حالة الدفع','صافي السنة '+customerSalesFilters.year,'متوسط فعلي','هدف','المطالبة الحالية']].concat(list.map(c=>{ const cn = custClaimNet(c.code); return [c.code,c.name,c.city,c.paymentStatus||'',custNetTotal(c),Math.round(calcActualAverage(c)),custSalesTarget(c)||'',cn==null?'':cn]; }));
   const blob = new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'customer-sales-'+customerSalesFilters.year+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
@@ -9822,16 +9870,14 @@ function customerSalesTableHTML(list){
       <td style="white-space:normal;min-width:150px;">${escapeHTML(c.name)}</td>
       <td>${escapeHTML(c.city)}</td>
       <td><span class="badge badge-gray">${escapeHTML(c.paymentStatus||'')}</span></td>
-      <td style="font-weight:700;">${fmtMoney(c.total)}</td>
-      <td style="color:#b3261e;">${fmtMoney(custRetTotal(c))}</td>
       <td style="font-weight:800;">${fmtMoney(custNetTotal(c))}</td>
       <td>${fmtMoney(calcActualAverage(c))}</td>
       <td style="font-weight:700;color:var(--teal-dark);">${custSalesTarget(c)? fmtMoney(custSalesTarget(c)) : '-'}</td>
       <td style="font-weight:700;color:var(--blue);">${cn==null?'-':fmtMoney(cn)}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="openMonthlyDetailModal(${escapeHTML(JSON.stringify(c.id))})">📅 تفاصيل شهرية</button></td>
-    </tr>`; }).join('') || `<tr><td colspan="11" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
+    </tr>`; }).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--gray-500);padding:24px;">لا توجد نتائج</td></tr>`;
   return `<table><thead><tr>
-      <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>مبيعات السنة</th><th>مرتجع السنة</th><th>صافي السنة</th><th>متوسط المبيعات الفعلي</th><th>هدف المبيعات</th><th>مبيعات المطالبة الحالية</th><th></th>
+      <th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>صافي السنة</th><th>متوسط المبيعات الفعلي</th><th>هدف المبيعات</th><th>مبيعات المطالبة الحالية</th><th></th>
     </tr></thead><tbody>${rows}</tbody></table>
     ${list.length>300?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 300 نتيجة - استخدم البحث لتضييق النتائج</div>`:''}`;
 }
@@ -9845,9 +9891,9 @@ function openMonthlyDetailModal(id){
   modal.innerHTML = `
     <div class="modal">
       <h3>${escapeHTML(c.name)} - مبيعات ${c.year}</h3>
-      <div class="tableWrap"><table><thead><tr><th>الشهر</th><th>المبيعات</th><th>المرتجع</th><th>الصافي</th></tr></thead><tbody>
-        ${MONTH_KEYS.map((k,i)=>`<tr><td>${MONTH_LABELS[i]}</td><td>${fmtMoney(c[k])}</td><td style="color:#b3261e;">${fmtMoney(c[RET_KEYS[i]])}</td><td style="font-weight:700;">${fmtMoney((Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0))}</td></tr>`).join('')}
-        <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي</td><td>${fmtMoney(c.total)}</td><td style="color:#b3261e;">${fmtMoney(custRetTotal(c))}</td><td>${fmtMoney(custNetTotal(c))}</td></tr>
+      <div class="tableWrap"><table><thead><tr><th>الشهر</th><th>صافي المبيعات</th></tr></thead><tbody>
+        ${MONTH_KEYS.map((k,i)=>`<tr><td>${MONTH_LABELS[i]}</td><td style="font-weight:700;">${fmtMoney((Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0))}</td></tr>`).join('')}
+        <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي</td><td>${fmtMoney(custNetTotal(c))}</td></tr>
         <tr style="font-weight:700;"><td>متوسط المبيعات الفعلي<div class="smallMuted" style="font-weight:400;">(${activeMonths} شهر تعامل فعلي)</div></td><td>${fmtMoney(calcActualAverage(c))}</td></tr>
       </tbody></table></div>
       <div class="modalActions"><button class="btn btn-primary btn-block" onclick="this.closest('.modalBg').remove()">إغلاق</button></div>
@@ -9908,8 +9954,8 @@ async function handleCustomerSalesExcelImport(file){
       ${hasRet?`<br><span class="smallMuted">${rows.filter(r=>r.retTotal===0).length} عميل من ${rows.length} مرتجعهم صفر.</span>`:''}
     </div>`;
     showImportPreview(`مبيعات العملاء - سنة ${year} · صافي ${fmtMoney(sumS-sumR)}`,
-      ['كود','اسم','مدينة','حالة الدفع','مبيعات السنة','مرتجع السنة','صافي'],
-      rows.map(r=>[r.code,r.name,r.city,r.paymentStatus,r.total,r.retTotal,r.total-r.retTotal]),
+      ['كود','اسم','مدينة','حالة الدفع','صافي السنة'],
+      rows.map(r=>[r.code,r.name,r.city,r.paymentStatus,r.total-r.retTotal]),
       async ()=>{
         toast(`جاري استبدال بيانات سنة ${year} (${rows.length} عميل)...`,'warn');
         await replaceCollectionDataByYear('customerSales', rows, year);
