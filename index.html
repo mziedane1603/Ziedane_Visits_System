@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.012</title>
+<title>Ziedane.Crm.013</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '012';   // Ziedane.Crm.012
+const LITE_VERSION = '013';   // Ziedane.Crm.013
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2959,7 +2959,8 @@ function viewLiteCities(){
   const admin = CURRENT_USER.role==='admin';
   const imp = admin ? `<div class="card" style="margin-bottom:10px;"><b>📥 رفع شيت اليوم</b><div class="smallMuted" style="margin:4px 0 8px;">الأعمدة: اسم المدينة، هدف المبيعات، صافي المبيعات، هدف العملاء، العملاء المتعاملين. بيتسجّل بالتاريخ المختار وبيستبدل رفع نفس اليوم.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="lcFile" accept=".xlsx,.xls,.csv"><input type="date" id="lcDate" value="${todayISO()}" style="padding:7px;border:1.5px solid var(--gray-300);border-radius:8px;"><button class="btn btn-primary btn-sm" onclick="liteCitiesImport()">رفع</button></div></div>` : '';
-  return `<div class="pageHead"><div><h2>🏙️ مبيعات المدن</h2><div class="desc">${last?'آخر تحديث: '+fmtDate(last):'لسه مفيش بيانات'}${!isAdminLike()&&repCities()?' · مدنك بس':''}</div></div></div>${imp}
+  window._lcShare = {enr,T,sp,cp,last,ins};
+  return `<div class="pageHead"><div><h2>🏙️ مبيعات المدن</h2><div class="desc">${last?'آخر تحديث: '+fmtDate(last):'لسه مفيش بيانات'}${!isAdminLike()&&repCities()?' · مدنك بس':''}</div></div><button class="btn btn-primary btn-sm" onclick="lcShareImage()">📷 مشاركة صورة</button></div>${imp}
     ${insHtml}${tbl}${rows.length ? '<details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:800;padding:8px 2px;">🗂️ عرض الكروت التفصيلية</summary>' + (rows.length>1 ? card(isAdminLike()?'الإجمالي':'إجمالي مدنك',{salesTarget:T.st,netSales:T.ns,customerTarget:T.ct,customersActive:T.ca},true) : '') + rows.map(c=>card(c.city,c,false)).join('') + '</details>' : '<div class="emptyState">مفيش بيانات مبيعات مدن لسه</div>'}`;
 }
 function lcSortBy(k){ if(window.LC_SORT===k) window.LC_DIR = -(window.LC_DIR||-1); else { window.LC_SORT=k; window.LC_DIR = (k==='city')?1:-1; } renderView(); }
@@ -3107,29 +3108,6 @@ async function qzNext(){
   try{ localStorage.setItem(qzKey(), JSON.stringify(rec)); const d=qzDays(); d.push(date); localStorage.setItem('qzDays_'+uid, JSON.stringify([...new Set(d)].slice(-60))); }catch(e){}
   try{ await db.collection('quizScores').doc(date+'_'+uid).set({uid, repName:CURRENT_USER.name||CURRENT_USER.username||'', date, month:date.slice(0,7), score:QZ.score, total:QZ.qs.length, createdAt:firebase.firestore.FieldValue.serverTimestamp()}); QZ.err=null; }catch(e){ QZ.err = e.code||'error'; console.warn('quiz save', e); }
   renderView(); qzLoad();
-}
-/* 010: ملخص يومي جاهز للمشاركة على واتساب (مندوب: ملخصه + أهم 5 عملاء لم يُزاروا — أدمن/مدير: ملخص الفريق) */
-function shareDailySummary(_retry){
-  if(CURRENT_USER.role==='rep' && typeof CUSTOMER_SALES_LOADED!=='undefined' && !CUSTOMER_SALES_LOADED && !_retry){ ensureDataForView('unvisited'); toast('جاري تجهيز الملخص...','warn'); setTimeout(()=>shareDailySummary(true), 2500); return; }
-  const t = todayISO(), m = t.slice(0,7), V = VISITS||[], month = V.filter(v=>(v.date||'').slice(0,7)===m), today = V.filter(v=>v.date===t);
-  const F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), pc = (a,b)=>b>0?Math.round(a/b*100)+'%':'—';
-  const dim = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate(), dl = Math.max(1, dim-new Date().getDate()+1);
-  const line = r=>{ const vs = month.filter(v=>v.repId===r.id), n = vs.length, cu = new Set(vs.map(v=>v.customerCode).filter(Boolean)).size, vt = Number(r.monthlyVisitTarget)||0, ct = Number(r.monthlyCustomerTarget)||0;
-    return {n, cu, vt, ct, txt:`• ${r.name}: زيارات ${n}/${vt||'—'} (${pc(n,vt)}) · عملاء ${cu}/${ct||'—'} (${pc(cu,ct)})`}; };
-  let txt = `📊 *ملخص ${fmtDateArabic(t)}*\n`;
-  if(CURRENT_USER.role==='rep'){
-    const me = REPS.find(x=>x.id===CURRENT_USER.repId); if(!me){ toast('مفيش مندوب مربوط بحسابك','warn'); return; }
-    const L = line(me), td = today.filter(v=>v.repId===me.id).length;
-    txt += `المندوب: ${me.name}\nزيارات النهارده: ${td}\nزيارات الشهر: ${L.n} من ${L.vt||'—'} (${pc(L.n,L.vt)})\nعملاء مختلفين: ${L.cu} من ${L.ct||'—'} (${pc(L.cu,L.ct)})\n`;
-    if(L.vt>L.n) txt += `المتبقي: ${L.vt-L.n} زيارة (≈ ${Math.ceil((L.vt-L.n)/dl)} في اليوم)\n`;
-    try{ const old = unvState.days; unvState.days = 30; const top = unvCompute().flat.slice(0,5); unvState.days = old;
-      if(top.length){ txt += `\n⭐ *أهم عملاء محتاجين زيارة:*\n` + top.map((x,i)=>`${i+1}) ${x.c.name}${x.c.area?' - '+x.c.area:''}${x.sales>0?' (مبيعات '+F(x.sales)+')':''}`).join('\n') + '\n'; } }catch(e){}
-  }else{
-    const act = REPS.filter(r=>r.active!==false), Ls = act.map(line), tv = Ls.reduce((a,l)=>a+l.n,0), tvt = Ls.reduce((a,l)=>a+l.vt,0);
-    txt += `زيارات النهارده: ${today.length}\nزيارات الشهر: ${tv} من ${tvt||'—'} (${pc(tv,tvt)})\n\n` + act.map((r,i)=>Ls[i].txt).join('\n') + '\n';
-  }
-  txt += `\n_${APP_NAME}_`;
-  window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank', 'noopener');
 }
 function viewLiteHome(){
   const t = todayISO(), m = t.slice(0,7), V = VISITS||[];
@@ -3795,7 +3773,7 @@ function viewAgreements(){
   }).join('');
   const tabs = `<div class="tabsRow" style="margin-bottom:8px;"><button class="tabBtn ${agrTab==='list'?'active':''}" onclick="agrTab='list';renderView()">📑 العقود</button><button class="tabBtn ${agrTab==='report'?'active':''}" onclick="agrTab='report';renderView()">📊 التقرير المجمع</button></div>`;
   return `<div class="pageHead"><div><h2>📑 عقود الاتفاق</h2><div class="desc">${list.length} عقد · المتابعة من شيت المطالبات (شهر المطالبة من 14 لـ 13)</div></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">${agrTab==='report' ? `<button class="btn btn-outline" onclick="agrReportPrint()">🖨 طباعة</button><button class="btn btn-outline" onclick="agrReportImage()">📷 صورة</button><button class="btn btn-outline" onclick="agrExport()">📥 Excel</button><button class="btn btn-primary" onclick="agrReportWhatsApp()">📲 واتساب</button>` : ''}${isAdminLike() ? `<button class="btn ${agrTab==='report'?'btn-ghost':'btn-primary'}" onclick="agrOpenEdit()">+ عقد جديد</button>` : ''}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">${agrTab==='report' ? `<button class="btn btn-outline" onclick="agrReportPrint()">🖨 طباعة</button><button class="btn btn-outline" onclick="agrExport()">📥 Excel</button><button class="btn btn-primary" onclick="agrReportWhatsApp()">📲 مشاركة صورة</button>` : ''}${isAdminLike() ? `<button class="btn ${agrTab==='report'?'btn-ghost':'btn-primary'}" onclick="agrOpenEdit()">+ عقد جديد</button>` : ''}</div></div>
     ${tabs}
     ${agrTab==='list' ? agrAlertsHTML() : ''}
     ${agrTab==='report' ? viewAgreementsReport() : cards || `<div class="card"><div class="emptyState"><div class="ic">📑</div><div class="t">مفيش عقود لسه</div><div class="desc">اضغط "+ عقد جديد"، اكتب كود العميل والبيانات هتظهر لوحدها.</div></div></div>`}`;
@@ -4049,7 +4027,7 @@ function agrReportText(){
     + (bad.length ? `\n*محتاجين دفعة (الأقرب للهدف):*\n${bad.sort((x,y)=>y.pct-x.pct).slice(0,12).map(line).join('\n')}\n` : '')
     + (ok.length ? `\n*حققوا الهدف 👏:*\n${ok.slice(0,12).map(line).join('\n')}\n` : '') + `\nيلا نكمّل ونقفل الشهر بأعلى تحقيق 💪`;
 }
-function agrReportWhatsApp(){ window.open('https://wa.me/?text='+encodeURIComponent(agrReportText()),'_blank'); }
+function agrReportWhatsApp(){ agrReportImage(); }
 // صورة التقرير (الرسوم + أهم الأرقام) للواتساب - بتتشارك مباشرة لو الجهاز بيدعم، وإلا بتنزل كصورة
 async function agrReportImage(){
   try{
@@ -4066,7 +4044,7 @@ async function agrReportImage(){
     let y = 730; x.font='26px Tahoma,Arial';
     top.forEach(r=>{ x.fillStyle = r.state==='ok'?'#2e8b6f':'#d2563f'; x.fillText(`${r.state==='ok'?'🟢':'🔴'} د. ${String(r.a.pharmacist).slice(0,22)} - ${r.a.area||r.a.city}`, W-40, y); x.textAlign='left'; x.fillText(r.pct+'%', 40, y); x.textAlign='right'; y+=46; });
     const blob = await new Promise(res=>c.toBlob(res,'image/png')), file = new File([blob],'agreements-report.png',{type:'image/png'});
-    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], text:agrReportText()}); }
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'تقرير عقود الاتفاق'}); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'agreements-report.png'; a.click(); toast('اتحفظت الصورة - ابعتها واتساب 📷','ok'); }
   }catch(e){ if(e && e.name==='AbortError') return; console.error(e); toast('تعذّر عمل الصورة','err'); }
 }
@@ -8200,7 +8178,7 @@ function viewClaims(){
   const importFileBtn = canEdit ? `
     <label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="const f=this.files[0];this.value='';handleClaimsExcelImport(f)"></label>${impExpBtns('claims')}` : '';
   const addBtn = canEdit ? `<button class="btn btn-outline btn-sm" onclick="openClaimModal()">+ إضافة يدوياً</button>` : '';
-  const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button>`;
+  const printBtn = `<button class="btn btn-outline btn-sm" onclick="printClaims()">🖨 طباعة PDF</button><button class="btn btn-outline btn-sm" onclick="claimsShareImage()">📷 مشاركة صورة</button>`;
 
   return `
     <div class="pageHead">
@@ -9577,10 +9555,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.012';
+  document.title = 'Ziedane.Crm.013';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.012';
+    if(el) el.textContent = 'Ziedane.Crm.013';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9742,6 +9720,7 @@ function csCitiesReport(base){
     <div class="filterBar"><select onchange="csPickCity(this.value)"><option value="">كل المدن (${cities.length})</option>${cities.map(c=>`<option value="${escapeHTML(c)}" ${csCityPick===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
     <span class="smallMuted">${csCityPick?escapeHTML(csCityPick):'كل المدن على بعض'} · سنة ${customerSalesFilters.year} · العميل المتعامل = عليه مبيعات في الشهر</span></div>
     <div class="qrStats" style="margin:10px 0;">${qrStat('💰 إجمالي السنة', fm(tot))}${qrStat('📅 متوسط المبيعات الشهري', fm(avgMonth))}${qrStat('👥 متوسط العملاء المتعاملين شهرياً', fm(avgCust))}${qrStat('📊 متوسط العميل المتعامل', fm(avgPer))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button class="btn btn-primary btn-sm" onclick="csShareImage(false)">📷 مشاركة الملخص كصورة</button><button class="btn btn-outline btn-sm" onclick="csShareImage(true)">📊 مشاركة الرسم بالأرقام والنسب</button></div>
     ${viz}
     <div class="tableWrap"><table><thead><tr><th>الشهر</th><th>صافي المبيعات</th><th>عدد العملاء المتعاملين</th><th>متوسط العميل</th><th>عن الشهر السابق</th></tr></thead><tbody>${rows}
       <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي</td><td>${fm(tot)}</td><td>${uniq}<div class="smallMuted" style="font-weight:400;">عميل مختلف</div></td><td>${fm(uniq?tot/uniq:0)}</td><td></td></tr>
@@ -9808,6 +9787,7 @@ function csAnalytics(base, scope, st, cities){
       ins.push(['⚠️', `<b>${lapsed.length}</b> عميل وقفوا الشهر ده بعد ما سحبوا في آخر 3 شهور - متوسط سحبهم الشهري مع بعض <b>${fm(risk)}</b> (دول أولى بالمتابعة، القايمة آخر الصفحة).`]);
     }
   }
+  window._csInsTxt = ins.map(([i,t])=>riTxt(i+' '+t));
   const insHTML = ins.length ? `<div style="background:#F4F9F8;border:1px solid #d8e8e4;border-radius:14px;padding:12px 14px;margin-bottom:12px;"><div style="font-weight:800;margin-bottom:6px;">🧠 تحليلات</div>${ins.map(([i,t])=>`<div style="padding:4px 0;font-size:13px;line-height:1.7;">${i} ${t}</div>`).join('')}</div>` : '';
   const sales = st.map(x=>x.sales), cust = st.map(x=>x.n), avgc = st.map(x=>x.avg), liveN = st.filter(x=>x.sales>0).length||1;
   const curIdx = isCur ? ci : -1;
@@ -9883,6 +9863,7 @@ function viewManager(){
   // إجمالي الفريق
   const T = rows.reduce((o,x)=>({today:o.today+x.today, vn:o.vn+x.vn, vt:o.vt+x.vt, st:o.st+(x.allCities?0:x.st), ns:o.ns+(x.allCities?0:x.ns), lap:o.lap+x.lap, unv:o.unv+x.unv}),{today:0,vn:0,vt:0,st:0,ns:0,lap:0,unv:0});
   const tp = T.st>0 ? Math.round(T.ns/T.st*100) : null, tproj = (snapFresh && snapDom>0 && T.st>0) ? Math.round(T.ns/snapDom*dim/T.st*100) : null;
+  window._mgrShare = {rows,T,tp,tproj,haveCS,alerts,elapsed,sp,last};
   const kp = (ic,l,v,sub)=>`<div class="kpi2"><div class="kic" style="background:var(--teal-light);color:var(--teal-dark);">${ic}</div><div class="kbody"><div class="klbl">${l}</div><div class="kval">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div></div>`;
   const bar = (p,c)=>`<div style="height:6px;background:#eef2f2;border-radius:99px;overflow:hidden;margin:3px 0 6px;"><i style="display:block;height:100%;width:${Math.min(100,p||0)}%;background:${c};"></i></div>`;
   const cell = (l,v,sub,color)=>`<div style="flex:1;min-width:130px;"><div class="smallMuted">${l}</div><div style="font-weight:800;font-size:15px;${color?'color:'+color:''}">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div>`;
@@ -9910,12 +9891,180 @@ function viewManager(){
     </div>`;
   };
   return `
-    <div class="pageHead"><div><h2>🧭 لوحة المدير</h2><div class="desc">${reps.length} مندوب نشط · الشهر عدّى ${elapsed}% · الأسوأ فوق</div></div></div>
+    <div class="pageHead"><div><h2>🧭 لوحة المدير</h2><div class="desc">${reps.length} مندوب نشط · الشهر عدّى ${elapsed}% · الأسوأ فوق</div></div><button class="btn btn-primary btn-sm" onclick="mgrShareImage()">📷 مشاركة صورة</button></div>
     ${dataAgeCard()}
     <div class="kpiGrid">${kp('📝','زيارات النهارده',T.today)}${kp('📅','زيارات الشهر', T.vn, T.vt?'من '+T.vt+' ('+Math.round(T.vn/T.vt*100)+'%)':'')}${kp('💰','تحقيق المبيعات', tp==null?'—':tp+'%', tproj!=null?'المتوقع '+tproj+'%':'')}${kp('⏸','عملاء وقفوا', haveCS?T.lap:'—')}${kp('⏰','ما اتزاروش 30 يوم', T.unv)}</div>
     ${alerts.length?`<div class="card" style="margin:12px 0;border-top-color:#c98a12;"><div style="font-weight:800;margin-bottom:6px;">🚨 محتاج انتباهك (${alerts.length})</div>${alerts.map(a=>`<div style="padding:3px 0;font-size:13px;line-height:1.7;">• ${a}</div>`).join('')}</div>`:'<div class="card" style="margin:12px 0;">✅ مفيش تنبيهات دلوقتي.</div>'}
     ${rows.map(card).join('') || '<div class="emptyState">مفيش مناديب نشطين</div>'}
     <div class="smallMuted" style="margin:8px 0;">المبيعات من آخر شيت مدن (${last||'—'}). «زيارة → شراء» = عملاء اتزاروا الشهر ده وعليهم مبيعات الشهر ده في شيت مبيعات العملاء السنوي، فدقته من دقة آخر رفع لده.</div>`;
+}
+
+/* ==========================================================================
+   مشاركة التقارير كصورة (013): محرك واحد بيرسم كارت شيك (عنوان + أرقام + رسوم بالنسب + جدول + ملاحظات)
+   ويشاركه واتساب/أي تطبيق (أو بيحفظه لو الجهاز مش بيدعم مشاركة الملفات)
+   ========================================================================== */
+const RI_FONT = 'Tahoma,Arial,sans-serif';
+function riWrap(x, text, maxW){ const words = String(text).split(' '), lines = []; let cur = ''; words.forEach(w=>{ const t = cur?cur+' '+w:w; if(x.measureText(t).width>maxW && cur){ lines.push(cur); cur = w; } else cur = t; }); if(cur) lines.push(cur); return lines; }
+function riRound(x, px, py, w, h, r){ x.beginPath(); x.moveTo(px+r,py); x.arcTo(px+w,py,px+w,py+h,r); x.arcTo(px+w,py+h,px,py+h,r); x.arcTo(px,py+h,px,py,r); x.arcTo(px,py,px+w,py,r); x.closePath(); }
+function riFit(x, t, w){ t = String(t==null?'':t); if(x.measureText(t).width<=w) return t; while(t.length>1 && x.measureText(t+'…').width>w) t = t.slice(0,-1); return t+'…'; }
+async function repImg(cfg){
+  const W = 1080, PAD = 40, IW = W-PAD*2, TEAL = '#0F7A6B', DARK = '#0B5C51';
+  const mc = document.createElement('canvas').getContext('2d'), secs = [];
+  (cfg.sections||[]).forEach(sc=>{
+    if(!sc) return;
+    if(sc.t==='kpis'){ const per = sc.per || Math.min(4, sc.items.length), rows = Math.ceil(sc.items.length/per); secs.push({h: rows*128+(rows-1)*14+22, draw:(x,y)=>{
+      const gap = 14, w = (IW-gap*(per-1))/per;
+      sc.items.forEach((k,i)=>{ const r = Math.floor(i/per), cI = i%per, px = W-PAD-(cI+1)*w-cI*gap, py = y+r*(128+14);
+        x.fillStyle = '#F2F8F6'; riRound(x,px,py,w,128,18); x.fill(); x.fillStyle = k.c||'#0B5C51'; x.fillRect(px+w-6, py+22, 4, 84);
+        x.textAlign='center'; x.fillStyle='#667'; let lf = 21; x.font=lf+'px '+RI_FONT; while(lf>14 && x.measureText(k.l).width>w-30){ lf--; x.font=lf+'px '+RI_FONT; } x.fillText(riFit(x,k.l,w-24), px+w/2, py+34);
+        x.fillStyle = k.c||'#0B5C51'; x.font='bold 40px '+RI_FONT; x.fillText(riFit(x,k.v,w-20), px+w/2, py+82);
+        if(k.s){ x.fillStyle='#889'; x.font='19px '+RI_FONT; x.fillText(riFit(x,k.s,w-20), px+w/2, py+113); } }); }}); }
+    else if(sc.t==='vbars'){ const hd = 46+((sc.sub||sc.avg>0)?26:0), ch = 330; secs.push({h: hd+ch+34, draw:(x,y)=>{
+      x.textAlign='right'; x.fillStyle=DARK; x.font='bold 28px '+RI_FONT; x.fillText(sc.title, W-PAD, y+30);
+      if(sc.sub||sc.avg>0){ x.fillStyle='#889'; x.font='20px '+RI_FONT; x.fillText((sc.sub||'')+(sc.avg>0?(sc.sub?' · ':'')+'المتوسط '+(sc.fmt||csCompact)(sc.avg):''), W-PAD, y+58); }
+      const vals = sc.values, n = vals.length, mx = Math.max(1,...vals), pw = IW/n, top = y+hd+(sc.pctLabels?40:22), base = y+hd+ch, ph = base-top, fm = sc.fmt || csCompact;
+      if(sc.avg>0){ const ay = base-ph*sc.avg/mx; x.strokeStyle='#d4a437'; x.lineWidth=2; x.setLineDash([9,7]); x.beginPath(); x.moveTo(PAD,ay); x.lineTo(W-PAD,ay); x.stroke(); x.setLineDash([]); }
+      vals.forEach((v,i)=>{ const cx = PAD+pw*i+pw/2, h = ph*v/mx;
+        if(v>0){ x.fillStyle = sc.color||TEAL; x.globalAlpha = sc.curIdx===i?0.5:1; riRound(x, cx-pw*0.34, base-h, pw*0.68, h, 6); x.fill(); x.globalAlpha = 1;
+          x.textAlign='center'; x.fillStyle='#223'; x.font='bold 19px '+RI_FONT; x.fillText(fm(v), cx, base-h-8);
+          if(sc.pctLabels && i>0 && vals[i-1]>0){ const ch2 = Math.round((v-vals[i-1])/vals[i-1]*100); x.font='bold 17px '+RI_FONT; x.fillStyle = ch2>=0?'#1a7f4b':'#b3261e'; x.fillText((ch2>=0?'▲':'▼')+Math.abs(ch2)+'%', cx, base-h-30); } }
+        x.textAlign='center'; x.fillStyle='#667'; x.font='19px '+RI_FONT; x.fillText(MONTH_LABELS[i]||'', cx, base+26); });
+      x.strokeStyle='#cfd8d6'; x.lineWidth=1.5; x.beginPath(); x.moveTo(PAD,base); x.lineTo(W-PAD,base); x.stroke(); }}); }
+    else if(sc.t==='hbars'){ const RH = 58; secs.push({h: 48+sc.items.length*RH+12, draw:(x,y)=>{
+      x.textAlign='right'; x.fillStyle=DARK; x.font='bold 28px '+RI_FONT; x.fillText(sc.title, W-PAD, y+30);
+      const lw = 230, tw = 300, tx0 = PAD+tw, tx1 = W-PAD-lw-12, tl = tx1-tx0;
+      sc.items.forEach((it,i)=>{ const cy = y+48+i*RH;
+        x.textAlign='right'; x.fillStyle='#223'; x.font='bold 23px '+RI_FONT; x.fillText(riFit(x,it.l,lw), W-PAD, cy+30);
+        x.fillStyle='#E8EFED'; riRound(x, tx0, cy+10, tl, 26, 13); x.fill();
+        const f = Math.max(0, Math.min(100, it.pct||0))/100*tl; if(f>2){ x.fillStyle = it.c||TEAL; riRound(x, tx1-f, cy+10, f, 26, 13); x.fill(); }
+        x.textAlign='left'; x.fillStyle = it.c||'#223'; x.font='bold 22px '+RI_FONT; x.fillText(riFit(x,it.txt,tw-10), PAD, cy+31); }); }}); }
+    else if(sc.t==='table'){ const RH = 50, n = sc.head.length; mc.font = '21px '+RI_FONT;
+      let ws = sc.head.map((h,i)=>Math.max(mc.measureText(h).width, ...sc.rows.map(r=>Math.min(mc.measureText(String(r[i]==null?'':r[i])).width, 300)))+26); const tw = ws.reduce((a,b)=>a+b,0), k = IW/tw; ws = ws.map(w=>w*k);
+      secs.push({h:(sc.title?44:0)+(sc.rows.length+1)*RH+14, draw:(x,y)=>{
+        if(sc.title){ x.textAlign='right'; x.fillStyle=DARK; x.font='bold 28px '+RI_FONT; x.fillText(sc.title, W-PAD, y+30); y += 44; }
+        const row = (cells,hd,i)=>{ x.fillStyle = hd?'#E6F4F1':(i%2?'#F7FAF9':'#fff'); x.fillRect(PAD,y,IW,RH); x.fillStyle='#E3ECEB'; x.fillRect(PAD,y+RH-1,IW,1);
+          let cx = W-PAD; cells.forEach((c,j)=>{ x.font=(hd?'bold ':'')+'21px '+RI_FONT; x.fillStyle = hd?DARK:'#1F2A2E'; x.textAlign='right'; x.fillText(riFit(x,c,ws[j]-16), cx-10, y+RH/2+8); cx -= ws[j]; }); y += RH; };
+        row(sc.head,true,0); sc.rows.forEach((r,i)=>row(r.map(v=>v==null?'':String(v)),false,i)); x.strokeStyle=TEAL; x.lineWidth=1.5; x.strokeRect(PAD,y-(sc.rows.length+1)*RH,IW,(sc.rows.length+1)*RH); }}); }
+    else if(sc.t==='notes'){ mc.font = '22px '+RI_FONT; const lines = []; sc.lines.forEach(l=>riWrap(mc, l, IW-50).forEach((ln,i)=>lines.push((i?'   ':'')+ln))); secs.push({h:(sc.title?44:0)+lines.length*36+30, draw:(x,y)=>{
+      x.fillStyle='#F4F9F8'; riRound(x,PAD,y,IW,(sc.title?44:0)+lines.length*36+22,16); x.fill();
+      x.textAlign='right'; if(sc.title){ x.fillStyle=DARK; x.font='bold 26px '+RI_FONT; x.fillText(sc.title, W-PAD-20, y+36); y += 40; }
+      x.fillStyle='#2a3a3a'; x.font='22px '+RI_FONT; lines.forEach((ln,i)=>x.fillText(ln, W-PAD-24, y+40+i*36)); }}); }
+  });
+  const HEAD = 150, FOOT = 78, GAP = 22, H = HEAD + secs.reduce((a,sc)=>a+sc.h+GAP,0) + FOOT;
+  const c = document.createElement('canvas'); c.width = W*2; c.height = H*2; const x = c.getContext('2d'); x.scale(2,2); x.direction = 'rtl';
+  x.fillStyle='#fff'; x.fillRect(0,0,W,H);
+  const g = x.createLinearGradient(0,0,W,0); g.addColorStop(0,'#0B5C51'); g.addColorStop(1,'#16A085'); x.fillStyle = g; x.fillRect(0,0,W,HEAD-24);
+  const logo = await loadImg(COMPANY && (COMPANY.logoSmall||COMPANY.logo));
+  x.textAlign='right'; x.fillStyle='#fff'; x.font='bold 40px '+RI_FONT; x.fillText(riFit(x,cfg.title||'تقرير',W-PAD*2-(logo?170:0)), W-PAD, 62);
+  x.fillStyle='rgba(255,255,255,.88)'; x.font='23px '+RI_FONT; x.fillText(riFit(x,[cfg.sub, fmtDateArabic(todayISO())].filter(Boolean).join('  |  '), W-PAD*2-(logo?170:0)), W-PAD, 102);
+  if(logo){ const lh = 64, lw = Math.min(150, logo.width*lh/logo.height); x.fillStyle='#fff'; riRound(x, PAD, 22, lw+20, lh+12, 14); x.fill(); x.drawImage(logo, PAD+10, 28, lw, lh); }
+  let y = HEAD; secs.forEach(sc=>{ sc.draw(x,y); y += sc.h+GAP; });
+  x.textAlign='right'; x.fillStyle='#889'; x.font='20px '+RI_FONT; x.fillText(((COMPANY&&(COMPANY.nameAr||COMPANY.name))||'شركة الصيادلة العرب')+' · '+APP_NAME, W-PAD, H-30);
+  x.textAlign='left'; x.fillStyle='#333'; x.font='bold 21px '+RI_FONT; x.fillText('Mohamed Ziedane', PAD, H-30);
+  x.fillStyle=TEAL; x.fillRect(0,H-8,W,8);
+  return new Promise(res=>c.toBlob(res,'image/png'));
+}
+async function shareRepImage(cfg, name){
+  try{
+    toast('جاري تجهيز الصورة...','warn');
+    const blob = await repImg(cfg); if(!blob) throw new Error('blob');
+    const file = new File([blob], (name||'report')+'-'+todayISO()+'.png', {type:'image/png'});
+    if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title:cfg.title});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); toast('اتحفظت الصورة - ابعتها واتساب 📷','ok'); }
+  }catch(e){ if(e && e.name==='AbortError') return; console.error(e); toast('تعذّر عمل الصورة','err'); }
+}
+const riCol = (p,min)=> p==null ? '#8a9a99' : p>=min ? '#1f8a5b' : p>=min*0.7 ? '#c98a12' : '#c0392b';
+const riTxt = h=>String(h||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ');
+
+/* --- ملخص المدن شهرياً (من مبيعات العملاء) --- */
+function csShareImage(chartOnly){
+  const base = visibleCustomerSales().filter(c=>c.year===customerSalesFilters.year), city = csCityPick;
+  const st = csCityStats(base, city), live = st.filter(x=>x.sales>0), nm = live.length||1, tot = st.reduce((a,x)=>a+x.sales,0);
+  const scope = city ? base.filter(c=>(c.city||'غير محدد')===city) : base, F = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const uniq = scope.filter(c=>MONTH_KEYS.some((k,i)=>((Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0))>0)).length;
+  const avgMonth = tot/nm, avgCust = live.reduce((a,x)=>a+x.n,0)/nm, avgPer = live.length? live.reduce((a,x)=>a+x.avg,0)/live.length : 0;
+  const isCur = customerSalesFilters.year===new Date().getFullYear(), curIdx = isCur ? new Date().getMonth() : -1;
+  const secs = [{t:'kpis', items:[{l:'إجمالي السنة',v:F(tot),s:uniq+' عميل متعامل'},{l:'متوسط المبيعات الشهري',v:F(avgMonth),c:'#2c6fb7'},{l:'متوسط المتعاملين شهرياً',v:String(Math.round(avgCust)),c:'#b8741a'},{l:'متوسط سحب العميل',v:F(avgPer),c:'#1f8a5b'}]},
+    {t:'vbars', title:'📊 صافي المبيعات شهرياً', sub:'الأسهم = التغيّر عن الشهر السابق · الخط المتقطع = المتوسط', values:st.map(x=>x.sales), avg:tot/nm, pctLabels:true, curIdx},
+    {t:'vbars', title:'👥 العملاء المتعاملين شهرياً', values:st.map(x=>x.n), color:'#2c6fb7', fmt:v=>String(Math.round(v)), curIdx}];
+  if(!chartOnly){
+    secs.push({t:'table', title:'التفصيل الشهري', head:['الشهر','صافي المبيعات','المتعاملين','متوسط العميل','عن السابق'], rows: st.map((x,i)=>x.sales>0?[MONTH_LABELS[i],F(x.sales),x.n,F(x.avg), (i>0&&st[i-1].sales>0)?((x.sales>=st[i-1].sales?'▲ +':'▼ ')+Math.round((x.sales-st[i-1].sales)/st[i-1].sales*100)+'%'):'-']:null).filter(Boolean).concat([['الإجمالي',F(tot),uniq,F(uniq?tot/uniq:0),''],['المتوسط الشهري',F(avgMonth),Math.round(avgCust),F(avgPer),'']])});
+    if(window._csInsTxt && window._csInsTxt.length) secs.push({t:'notes', title:'🧠 تحليلات', lines:window._csInsTxt});
+  }
+  shareRepImage({title:'ملخص مبيعات '+(city||'كل المدن'), sub:'سنة '+customerSalesFilters.year, sections:secs}, 'city-summary');
+}
+/* --- لوحة المدير --- */
+function mgrShareImage(){
+  const D = window._mgrShare; if(!D){ toast('افتح اللوحة الأول','warn'); return; }
+  const {rows,T,tp,tproj,haveCS,alerts,elapsed,sp,last} = D, F = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const secs = [{t:'kpis', per:3, items:[{l:'زيارات النهارده',v:String(T.today)},{l:'زيارات الشهر',v:String(T.vn),s:T.vt?'من '+T.vt+' ('+Math.round(T.vn/T.vt*100)+'%)':'',c:'#2c6fb7'},{l:'تحقيق المبيعات',v:tp==null?'—':tp+'%',s:tproj!=null?'المتوقع '+tproj+'%':'',c:riCol(tp,sp)},{l:'عملاء وقفوا',v:haveCS?String(T.lap):'—',c:'#c98a12'},{l:'ما اتزاروش 30 يوم',v:String(T.unv),c:'#b3261e'},{l:'الشهر عدّى',v:elapsed+'%',c:'#667'}]},
+    {t:'hbars', title:'🚶 الزيارات من الهدف', items: rows.map(x=>({l:x.r.name, pct:x.vP||0, txt:`${x.vn}${x.vt?' من '+x.vt:''}${x.vP!=null?' · '+x.vP+'%':''}`, c:riCol(x.vP, elapsed-15)}))},
+    {t:'hbars', title:'💰 تحقيق مبيعات مدن كل مندوب', items: rows.map(x=>({l:x.r.name, pct:x.p1||0, txt: x.st>0 ? `${F(x.ns)} · ${x.p1}%${x.pp!=null?' (متوقع '+x.pp+'%)':''}` : '—', c:riCol(x.p1, sp)}))},
+    {t:'table', title:'متابعة العملاء', head:['المندوب','وقفوا الشهر ده','ما اتزاروش 30 يوم','زيارة → شراء'], rows: rows.map(x=>[x.r.name, haveCS?x.lap:'—', x.unv, x.vis2buy? x.vis2buy.b+' من '+x.vis2buy.n+' ('+Math.round(x.vis2buy.b/x.vis2buy.n*100)+'%)':'—'])}];
+  if(alerts.length) secs.push({t:'notes', title:'🚨 محتاج انتباه', lines: alerts.slice(0,8).map(a=>'• '+riTxt(a))});
+  shareRepImage({title:'لوحة المدير - متابعة فريق البيع', sub: last?'مبيعات المدن لغاية '+last:'', sections:secs}, 'manager-board');
+}
+/* --- ملخص اليوم (الرئيسية) --- */
+async function shareDailySummary(_retry){
+  if(CURRENT_USER.role==='rep' && typeof CUSTOMER_SALES_LOADED!=='undefined' && !CUSTOMER_SALES_LOADED && !_retry){ ensureDataForView('unvisited'); toast('جاري تجهيز الملخص...','warn'); setTimeout(()=>shareDailySummary(true), 2500); return; }
+  const t = todayISO(), m = t.slice(0,7), V = VISITS||[], month = V.filter(v=>(v.date||'').slice(0,7)===m), today = V.filter(v=>v.date===t);
+  const F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), pc = (a,b)=>b>0?Math.round(a/b*100):null;
+  const nowD = new Date(), dim = new Date(nowD.getFullYear(), nowD.getMonth()+1, 0).getDate(), dl = Math.max(1, dim-nowD.getDate()+1), elapsed = Math.round(nowD.getDate()/dim*100);
+  const calc = r=>{ const vs = month.filter(v=>v.repId===r.id), n = vs.length, cu = new Set(vs.map(v=>v.customerCode).filter(Boolean)).size, vt = Number(r.monthlyVisitTarget)||0, ct = Number(r.monthlyCustomerTarget)||0; return {r,n,cu,vt,ct,vp:pc(n,vt),cp:pc(cu,ct), td:today.filter(v=>v.repId===r.id).length}; };
+  let secs = [], title = 'ملخص اليوم';
+  if(CURRENT_USER.role==='rep'){
+    const me = REPS.find(x=>x.id===CURRENT_USER.repId); if(!me){ toast('مفيش مندوب مربوط بحسابك','warn'); return; }
+    const L = calc(me); title = 'ملخص '+me.name;
+    secs.push({t:'kpis', per:3, items:[{l:'زيارات النهارده',v:String(L.td)},{l:'زيارات الشهر',v:String(L.n),s:L.vt?'من '+L.vt:'',c:'#2c6fb7'},{l:'عملاء مختلفين',v:String(L.cu),s:L.ct?'من '+L.ct:'',c:'#1f8a5b'}]});
+    secs.push({t:'hbars', title:'التقدم في الشهر', items:[{l:'الزيارات',pct:L.vp||0,txt:`${L.n}${L.vt?' من '+L.vt:''}${L.vp!=null?' · '+L.vp+'%':''}`,c:riCol(L.vp,elapsed-5)},{l:'العملاء المختلفين',pct:L.cp||0,txt:`${L.cu}${L.ct?' من '+L.ct:''}${L.cp!=null?' · '+L.cp+'%':''}`,c:riCol(L.cp,elapsed-5)},{l:'الشهر عدّى',pct:elapsed,txt:elapsed+'%',c:'#8a9a99'}]});
+    const notes = []; if(L.vt>L.n) notes.push(`المتبقي ${L.vt-L.n} زيارة ≈ ${Math.ceil((L.vt-L.n)/dl)} زيارة في اليوم لحد آخر الشهر.`); else if(L.vt>0) notes.push('🏆 كسرت هدف الزيارات!');
+    if(notes.length) secs.push({t:'notes', lines:notes});
+    try{ const old = unvState.days; unvState.days = 30; const top = unvCompute().flat.slice(0,5); unvState.days = old;
+      if(top.length) secs.push({t:'table', title:'⭐ أهم عملاء محتاجين زيارة', head:['#','العميل','المنطقة','مبيعات'], rows: top.map((x,i)=>[i+1,x.c.name,x.c.area||'',x.sales>0?F(x.sales):'-'])}); }catch(e){}
+  }else{
+    const act = REPS.filter(r=>r.active!==false).map(calc), tv = act.reduce((a,l)=>a+l.n,0), tvt = act.reduce((a,l)=>a+l.vt,0), tc = act.reduce((a,l)=>a+l.cu,0), tct = act.reduce((a,l)=>a+l.ct,0);
+    secs.push({t:'kpis', per:3, items:[{l:'زيارات النهارده',v:String(today.length)},{l:'زيارات الشهر',v:String(tv),s:tvt?'من '+tvt+' ('+pc(tv,tvt)+'%)':'',c:'#2c6fb7'},{l:'عملاء مختلفين',v:String(tc),s:tct?'من '+tct:'',c:'#1f8a5b'}]});
+    secs.push({t:'hbars', title:'🚶 الزيارات من الهدف', items:act.sort((a,b)=>(b.vp||0)-(a.vp||0)).map(l=>({l:l.r.name,pct:l.vp||0,txt:`${l.n}${l.vt?' من '+l.vt:''}${l.vp!=null?' · '+l.vp+'%':''}`,c:riCol(l.vp,elapsed-15)}))});
+    secs.push({t:'hbars', title:'🏥 العملاء المختلفين من الهدف', items:act.map(l=>({l:l.r.name,pct:l.cp||0,txt:`${l.cu}${l.ct?' من '+l.ct:''}${l.cp!=null?' · '+l.cp+'%':''}`,c:riCol(l.cp,elapsed-15)}))});
+    secs.push({t:'notes', lines:['الشهر عدّى '+elapsed+'% - اللي تحت ده يعتبر متأخر عن الخطة.']});
+  }
+  shareRepImage({title, sub:'', sections:secs}, 'daily-summary');
+}
+/* --- مبيعات المدن (صفحة المدن اليومية) --- */
+function shareCitySalesWhatsApp(){
+  const rows = citySalesSelectedDate ? visibleCitySales().filter(c=>c.date===citySalesSelectedDate).map(c=>periodRec(c,cityPeriod)).sort((a,b)=>(b.netSales||0)-(a.netSales||0)) : [];
+  if(!rows.length){ toast('لا توجد بيانات لمشاركتها','warn'); return; }
+  const sum = k=>rows.reduce((s,c)=>s+(Number(c[k])||0),0), tT = sum('salesTarget'), tN = sum('netSales'), cT = sum('customerTarget'), cA = sum('customersActive');
+  const op = tT>0?Math.round(tN/tT*100):null, oc = cT>0?Math.round(cA/cT*100):null, sp = CITY_THRESHOLDS.salesMinPct, cp = CITY_THRESHOLDS.customerMinPct;
+  const secs = [{t:'kpis', per:3, items:[{l:'صافي المبيعات',v:Math.round(tN).toLocaleString('en-US'),s:'الهدف '+Math.round(tT).toLocaleString('en-US')},{l:'تحقيق المبيعات',v:op==null?'—':op+'%',c:riCol(op,sp),s:'الحد '+sp+'%'},{l:'العملاء المتعاملين',v:cA+' من '+cT,c:riCol(oc,cp),s:oc==null?'':oc+'% (الحد '+cp+'%)'}]},
+    {t:'hbars', title:'🏙️ تحقيق مبيعات كل مدينة', items: rows.slice(0,40).map(c=>{ const p = cityAchievementPct(c); return {l:c.city, pct:p, txt:`${Math.round(c.netSales||0).toLocaleString('en-US')} · ${Math.round(p)}%`, c:riCol(p,sp)}; })},
+    {t:'hbars', title:'👥 تحقيق عملاء كل مدينة', items: rows.slice(0,40).map(c=>{ const p = cityCustomerPct(c); return {l:c.city, pct:p, txt:`${c.customersActive||0} من ${c.customerTarget||0} · ${Math.round(p)}%`, c:riCol(p,cp)}; })}];
+  shareRepImage({title:'تقرير مبيعات المدن - '+CITY_PERIODS[cityPeriod].label, sub:'بيانات يوم '+fmtDate(citySalesSelectedDate), sections:secs}, 'city-sales');
+}
+/* --- مبيعات المدن (Lite) --- */
+function lcShareImage(){
+  const D = window._lcShare; if(!D || !D.enr.length){ toast('مفيش بيانات','warn'); return; }
+  const {enr,T,sp,cp,last,ins} = D, F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), op = T.st>0?Math.round(T.ns/T.st*100):null, oc = T.ct>0?Math.round(T.ca/T.ct*100):null;
+  const secs = [{t:'kpis', per:3, items:[{l:'صافي المبيعات',v:F(T.ns),s:'الهدف '+F(T.st)},{l:'تحقيق المبيعات',v:op==null?'—':op+'%',c:riCol(op,sp),s:'الحد '+sp+'%'},{l:'العملاء المتعاملين',v:T.ca+' من '+T.ct,c:riCol(oc,cp),s:oc==null?'':oc+'%'}]},
+    {t:'hbars', title:'🏙️ تحقيق مبيعات كل مدينة', items: enr.slice().sort((a,b)=>(b.p1||0)-(a.p1||0)).slice(0,40).map(c=>({l:c.city, pct:c.p1||0, txt:`${F(c.ns)} · ${c.p1==null?'—':c.p1+'%'}`, c:riCol(c.p1,sp)}))},
+    {t:'hbars', title:'👥 تحقيق عملاء كل مدينة', items: enr.slice().sort((a,b)=>(b.p2||0)-(a.p2||0)).slice(0,40).map(c=>({l:c.city, pct:c.p2||0, txt:`${c.ca} من ${c.ct} · ${c.p2==null?'—':c.p2+'%'}`, c:riCol(c.p2,cp)}))}];
+  if(ins && ins.length) secs.push({t:'notes', title:'🧠 تحليلات', lines: ins.map(i=>riTxt(i[0]+' '+i[1]))});
+  shareRepImage({title:'مبيعات المدن', sub: last?'بيانات يوم '+last:'', sections:secs}, 'cities');
+}
+/* --- المطالبات --- */
+function claimsShareImage(){
+  if(!CLAIMS.length){ toast('لا توجد بيانات لمشاركتها','warn'); return; }
+  const g = {}; claimsP().forEach(c=>{ const k = c.paymentStatus||'غير محدد'; if(!g[k]) g[k] = {count:0,sum:0}; if(claimCounts(c)) g[k].count++; g[k].sum += Number(c.netSales)||0; });
+  const keys = Object.keys(g).sort((a,b)=>g[b].sum-g[a].sum), tot = keys.reduce((s,k)=>s+g[k].sum,0), F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), mx = Math.max(1,...keys.map(k=>g[k].sum));
+  shareRepImage({title:'تقرير المطالبات', sub:'', sections:[{t:'kpis', per:2, items:[{l:'إجمالي المطالبات',v:F(tot)},{l:'عدد العملاء',v:String(keys.reduce((s,k)=>s+g[k].count,0)),c:'#2c6fb7'}]},
+    {t:'hbars', title:'💵 حسب حالة الدفع', items: keys.map(k=>({l:k, pct:g[k].sum/mx*100, txt:`${F(g[k].sum)} · ${tot>0?Math.round(g[k].sum/tot*100):0}% (${g[k].count} عميل)`, c:'#2c8a7c'}))}]}, 'claims');
+}
+/* --- العملاء الواقفين --- */
+function inactiveShareImage(){
+  const list = inactiveFilteredList(); if(!list.length){ toast('مفيش بيانات','warn'); return; }
+  const F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), ml = MONTH_LABELS[new Date().getMonth()];
+  shareRepImage({title:'عملاء وقفوا خلال '+ml, sub:inactiveFilterSummary(), sections:[{t:'kpis', per:2, items:[{l:'عدد العملاء',v:String(list.length),c:'#c98a12'},{l:'إجمالي مبيعاتهم السنة دي',v:F(list.reduce((a,c)=>a+(Number(c.total)||0),0))}]},
+    {t:'table', title:'أعلى 25 عميل (بالمبيعات)', head:['الكود','العميل','المدينة','آخر تعامل','إجمالي السنة'], rows: list.slice().sort((a,b)=>(Number(b.total)||0)-(Number(a.total)||0)).slice(0,25).map(c=>{ const li = inactiveLastIdx(c); return [c.code,c.name,c.city||'',li>=0?MONTH_LABELS[li]:'-',F(c.total)]; })}]}, 'inactive');
 }
 
 function currentMonthKey(){ return MONTH_KEYS[new Date().getMonth()]; }
@@ -10020,7 +10169,7 @@ function inactiveCustomersReportCard(){
   return `
     <div class="card">
       <div class="pageHead" style="margin-bottom:8px;"><div><h2 style="font-size:15px;">📋 عملاء غير متعاملين خلال ${monthLabel} ${new Date().getFullYear()} <span class="smallMuted" style="font-weight:400;">(سحبوا في آخر 3 شهور ووقفوا الشهر ده)</span></h2><div class="desc" id="inactiveDesc">${list.length} عميل - ${escapeHTML(inactiveFilterSummary())}</div></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="printInactiveCustomers()">🖨 طباعة</button><button class="btn btn-ghost btn-sm" onclick="exportInactiveExcel()">📥 Excel</button></div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="printInactiveCustomers()">🖨 طباعة</button><button class="btn btn-outline btn-sm" onclick="inactiveShareImage()">📷 صورة</button><button class="btn btn-ghost btn-sm" onclick="exportInactiveExcel()">📥 Excel</button></div></div>
       <div class="filterBar">
         <div class="searchBox" style="flex:1;min-width:170px;"><span class="sIcon">🔍</span><input type="text" placeholder="بحث بالاسم أو الكود..." value="${escapeHTML(f.q)}" oninput="inactiveSearch(this.value)"></div>
         <select onchange="inactiveSet('city',this.value)">${opts(uniq('city'), f.city, 'كل المدن')}</select>
@@ -10514,7 +10663,7 @@ function viewCitySalesMain(){
       <div><h2>مبيعات المدن</h2><div class="desc">بيانات يوم: ${fmtDate(citySalesSelectedDate)}${retLoaded?' · <b>صافي بعد المرتجع</b> (مرتجع الشهر '+fmtMoney(totalRet)+')':''}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${dateSelector}${importControls}
         ${isAdminLike() ? `<button class="btn btn-outline btn-sm" onclick="openCityYearAnalysis()">📈 تحليل العام والهدف المقترح</button>` : ''}
-        <button class="btn btn-outline btn-sm" onclick="shareCitySalesWhatsApp()">📤 مشاركة واتساب</button>
+        <button class="btn btn-outline btn-sm" onclick="shareCitySalesWhatsApp()">📷 مشاركة صورة</button>
       </div>
     </div>
     ${salesHubTabsHTML()}${hasPeriods ? cityPeriodTabsHTML() : ''}
@@ -10598,37 +10747,6 @@ function drawCitySalesChart(){
         {label:'الفعلي', data:dateRows.map(c=>c.customersActive||0), backgroundColor:'#2E6FA7', borderRadius:5}
       ]
     },{plugins:{legend:{display:true, position:'bottom'}}});
-  }
-}
-
-function shareCitySalesWhatsApp(){
-  const rows = citySalesSelectedDate ? visibleCitySales().filter(c=>c.date===citySalesSelectedDate).map(c=>periodRec(c,cityPeriod)).sort((a,b)=>(b.netSales||0)-(a.netSales||0)) : [];
-  if(!rows.length){ toast('لا توجد بيانات لمشاركتها','warn'); return; }
-  const totalTarget = rows.reduce((s,c)=>s+(Number(c.salesTarget)||0),0);
-  const totalNet = rows.reduce((s,c)=>s+(Number(c.netSales)||0),0);
-  const totalCustTarget = rows.reduce((s,c)=>s+(Number(c.customerTarget)||0),0);
-  const totalCustActive = rows.reduce((s,c)=>s+(Number(c.customersActive)||0),0);
-  const overallPct = totalTarget>0 ? (totalNet/totalTarget*100) : 0;
-  const overallCustPct = totalCustTarget>0 ? (totalCustActive/totalCustTarget*100) : 0;
-
-  let text = `📊 *تقرير مبيعات المدن - ${CITY_PERIODS[cityPeriod].label} - ${fmtDate(citySalesSelectedDate)}*\n\n`;
-  text += `💰 إجمالي صافي المبيعات: ${fmtMoney(totalNet)} (${overallPct.toFixed(0)}%)\n`;
-  text += `👥 إجمالي العملاء المتعاملين: ${totalCustActive} من ${totalCustTarget} (${overallCustPct.toFixed(0)}%)\n\n`;
-  text += `*تفصيل المدن:*\n`;
-  rows.forEach(c=>{
-    const pct = cityAchievementPct(c);
-    const custPct = cityCustomerPct(c);
-    const flag = (pct < CITY_THRESHOLDS.salesMinPct || custPct < CITY_THRESHOLDS.customerMinPct) ? '⚠️' : '✅';
-    text += `${flag} *${c.city}*\n   💰 ${fmtMoney(c.netSales)} (${pct.toFixed(0)}%) · 👥 ${c.customersActive||0}/${c.customerTarget||0} عميل (${custPct.toFixed(0)}%)\n`;
-  });
-  text += `\n_تم إنشاؤه من ${APP_NAME}_`;
-
-  if(navigator.share){
-    navigator.share({title:'تقرير مبيعات المدن', text}).catch(()=>{
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-    });
-  }else{
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   }
 }
 
