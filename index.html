@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.011</title>
+<title>Ziedane.Crm.012</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '011';   // Ziedane.Crm.011
+const LITE_VERSION = '012';   // Ziedane.Crm.012
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1822,6 +1822,7 @@ const ALL_PAGES = [
 /* ===== نسخة Lite: زيارات + عملاء + عملاء لم يُزاروا + حوافز فقط ===== */
 const LITE_PAGES = [
   {id:'dashboard', label:'الرئيسية', ic:'🏠'},
+  {id:'mgr', label:'لوحة المدير', ic:'🧭'},
   {id:'addvisit',  label:'زيارة جديدة', ic:'📝'},
   {id:'visits',    label:'الزيارات', ic:'📋'},
   {id:'customers', label:'العملاء', ic:'🏥'},
@@ -2427,6 +2428,7 @@ function dataNeededForView(view){
     case 'unvisited': case 'incentives': return ['citySales','claims','customerSales'].concat(view==='incentives' ? ['agreements'] : []);
     case 'users': return ['users'];
     case 'citysales': return ['citySales'];
+    case 'mgr': return ['citySales','customerSales'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
     case 'customersales': return ['customerSales','claims','customers'];
@@ -3207,6 +3209,7 @@ function renderView(){
     else if(currentView==='unvisited') main.innerHTML = '<div class="rpt"><div class="pageHead"><h2 style="font-size:17px;">⏰ عملاء لم يُزاروا</h2></div>'+viewUnvisitedReport()+'</div>';
     else if(currentView==='citysales') main.innerHTML = MERGE_STATE.citysales==='customersales' ? viewCustomerSales() : viewLiteCities();
     else if(currentView==='citysalesyear') main.innerHTML = viewCitySales();
+    else if(currentView==='mgr') main.innerHTML = isAdminLike() ? viewManager() : '<div class="emptyState">للأدمن والمدير فقط</div>';
     else if(currentView==='quiz') main.innerHTML = viewQuiz();
     else if(currentView==='incentives') main.innerHTML = isAdminLike() ? repTargetsTableCard(true) + viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
     else if(currentView==='addvisit') main.innerHTML = viewAddVisit();
@@ -9574,10 +9577,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.011';
+  document.title = 'Ziedane.Crm.012';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.011';
+    if(el) el.textContent = 'Ziedane.Crm.012';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9823,6 +9826,96 @@ function csAnalytics(base, scope, st, cities){
       `<div style="display:grid;gap:4px;">${top.concat(rest?[{c:'باقي المدن',t:rest}]:[]).map(x=>`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;"><span style="width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(x.c)}</span><div style="flex:1;background:#eef3f2;border-radius:4px;"><div style="height:13px;width:${Math.max(2,Math.round(x.t/pm*100))}%;background:#2c8a7c;border-radius:4px;"></div></div><b style="width:74px;text-align:left;">${Math.round(x.t/tt*100)}% · ${csCompact(x.t)}</b></div>`).join('')}</div>`));
   }
   return insHTML + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:14px;">${charts.join('')}</div>`;
+}
+
+/* ==========================================================================
+   لوحة المدير (012): متابعة كل مندوب في صفحة واحدة - زيارات + مبيعات مدنه + عملاء واقفين/مش مزارين + زيارة→شراء
+   قاعدة الربط: المندوب = مدنه (reps.cities). المدينة الواحدة ليها مندوب واحد.
+   ========================================================================== */
+function viewManager(){
+  const F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), t = todayISO(), m = t.slice(0,7), V = VISITS||[];
+  const nowD = new Date(), dim = new Date(nowD.getFullYear(), nowD.getMonth()+1, 0).getDate(), dom = nowD.getDate(), elapsed = Math.round(dom/dim*100);
+  const sp = CITY_THRESHOLDS.salesMinPct, mKey = currentMonthKey(), year = nowD.getFullYear();
+  const col = (p,min)=> p==null ? '#8a9a99' : p>=min ? '#1f8a5b' : p>=min*0.7 ? '#c98a12' : '#c0392b';
+  // آخر لقطة مبيعات لكل مدينة
+  const src = (typeof CITY_SALES_RAW!=='undefined' ? CITY_SALES_RAW : []).filter(c=>c.salesTarget!=null || c.netSales!=null);
+  const dates = [...new Set(src.map(c=>c.date||''))].filter(Boolean).sort(), last = dates[dates.length-1] || '';
+  const snap = new Map(); src.filter(c=>c.date===last).forEach(c=>{ const k = normName(c.city); if(!snap.has(k)) snap.set(k, c); });
+  const snapFresh = last && last.slice(0,7)===m, snapDom = last ? new Date(last+'T00:00:00').getDate() : 0;
+  // آخر زيارة لكل عميل + مبيعات الشهر الحالي لكل عميل
+  const lastVisit = new Map(); V.forEach(v=>{ if(v.customerCode && (v.date||'')>(lastVisit.get(v.customerCode)||'')) lastVisit.set(v.customerCode, v.date||''); });
+  const csNow = new Map(); (CUSTOMER_SALES||[]).filter(c=>c.year===year).forEach(c=>csNow.set(String(c.code), (Number(c[mKey])||0)-(Number(c[RET_KEYS[MONTH_KEYS.indexOf(mKey)]])||0)));
+  const haveCS = csNow.size>0;
+  const lapsed = haveCS ? inactiveBase() : [];
+  const reps = REPS.filter(r=>r.active!==false);
+  const owner = new Map(); // مدينة -> مندوبين
+  reps.forEach(r=>(r.cities||[]).forEach(c=>{ const k = normName(c); if(!owner.has(k)) owner.set(k,[]); owner.get(k).push(r.name); }));
+  const rows = reps.map(r=>{
+    const allCities = !(r.cities||[]).length, cset = new Set((r.cities||[]).map(normName)), inC = city=>allCities || cset.has(normName(city));
+    const mine = V.filter(v=>v.repId===r.id), mv = mine.filter(v=>(v.date||'').slice(0,7)===m), today = mine.filter(v=>v.date===t).length;
+    const lastD = mine.reduce((a,v)=>(v.date||'')>a?(v.date||''):a,''), gap = lastD ? daysSince(lastD) : null;
+    const vt = Number(r.monthlyVisitTarget)||0, ct = Number(r.monthlyCustomerTarget)||0, vn = mv.length, codes = new Set(mv.map(v=>v.customerCode).filter(Boolean)), cn = codes.size;
+    let st=0, ns=0, cTar=0, cAct=0; const cityRows = [];
+    snap.forEach((c,k)=>{ if(!(allCities || cset.has(k))) return; const a=Number(c.salesTarget)||0, b=Number(c.netSales)||0; st+=a; ns+=b; cTar+=Number(c.customerTarget)||0; cAct+=Number(c.customersActive)||0; cityRows.push({city:c.city, st:a, ns:b, p:a>0?Math.round(b/a*100):null, proj: (snapFresh&&snapDom>0)? b/snapDom*dim : null}); });
+    const p1 = st>0 ? Math.round(ns/st*100) : null, proj = (snapFresh && snapDom>0) ? ns/snapDom*dim : null, pp = (proj!=null && st>0) ? Math.round(proj/st*100) : null;
+    const myCust = visibleCustomers().filter(c=>inC(c.city));
+    const unv = myCust.filter(c=>{ const l = lastVisit.get(c.code); return !l || daysSince(l)>=30; }).length;
+    const lap = lapsed.filter(c=>inC(c.city)).length;
+    let vis2buy = null; if(haveCS && cn){ let b=0; codes.forEach(code=>{ if((csNow.get(String(code))||0)>0) b++; }); vis2buy = {b, n:cn}; }
+    const vP = vt>0 ? Math.round(vn/vt*100) : null;
+    const flags = [];
+    if(vP!=null && vP < elapsed-15) flags.push(`زياراته ${vP}% والشهر عدّى ${elapsed}%`);
+    if(pp!=null && pp < sp) flags.push(`متوقع يقفل ${pp}% من هدف المبيعات (الحد ${sp}%)`);
+    if(nowD.getDay()!==5 && today===0 && nowD.getHours()>=13) flags.push('لسه ما سجّلش زيارة النهارده');
+    if(gap!=null && gap>=3 && nowD.getDay()!==5) flags.push(`آخر زيارة من ${gap} أيام`);
+    const risk = flags.length*10 + (pp!=null ? Math.max(0,sp-pp)/10 : 0) + (vP!=null ? Math.max(0,elapsed-vP)/10 : 0);
+    return {r, allCities, today, lastD, gap, vn, vt, vP, cn, ct, st, ns, p1, proj, pp, cTar, cAct, unv, lap, vis2buy, flags, risk, cityRows: cityRows.sort((a,b)=>b.ns-a.ns), nCust: myCust.length};
+  }).sort((a,b)=>b.risk-a.risk);
+  // تنبيهات عامة
+  const alerts = [];
+  rows.forEach(x=>x.flags.forEach(f=>alerts.push(`<b>${escapeHTML(x.r.name)}</b>: ${f}`)));
+  const unowned = [...snap.entries()].filter(([k])=>!owner.has(k) && !reps.some(r=>!(r.cities||[]).length)).map(([,c])=>c.city);
+  if(unowned.length) alerts.push(`⚙️ مدن في شيت المبيعات ملهاش مندوب: <b>${unowned.map(escapeHTML).join('، ')}</b> (مش داخلة في حساب أي مندوب).`);
+  const shared = [...owner.entries()].filter(([,v])=>v.length>1);
+  if(shared.length) alerts.push(`⚙️ مدن عليها أكتر من مندوب: <b>${shared.map(([k,v])=>escapeHTML(k)+' ('+v.map(escapeHTML).join(' + ')+')').join('، ')}</b> - مبيعاتها محسوبة لكل واحد فيهم.`);
+  if(last && !snapFresh) alerts.push(`📅 آخر شيت مبيعات مدن بتاريخ <b>${last}</b> (مش من الشهر الحالي) - التوقعات متوقفة لحد ما ترفع شيت جديد.`);
+  if(!haveCS) alerts.push('ℹ️ مبيعات العملاء السنوية لسه ما اتحمّلتش/مش مرفوعة - عدّاد العملاء الواقفين وزيارة→شراء مش هيظهروا.');
+  // إجمالي الفريق
+  const T = rows.reduce((o,x)=>({today:o.today+x.today, vn:o.vn+x.vn, vt:o.vt+x.vt, st:o.st+(x.allCities?0:x.st), ns:o.ns+(x.allCities?0:x.ns), lap:o.lap+x.lap, unv:o.unv+x.unv}),{today:0,vn:0,vt:0,st:0,ns:0,lap:0,unv:0});
+  const tp = T.st>0 ? Math.round(T.ns/T.st*100) : null, tproj = (snapFresh && snapDom>0 && T.st>0) ? Math.round(T.ns/snapDom*dim/T.st*100) : null;
+  const kp = (ic,l,v,sub)=>`<div class="kpi2"><div class="kic" style="background:var(--teal-light);color:var(--teal-dark);">${ic}</div><div class="kbody"><div class="klbl">${l}</div><div class="kval">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div></div>`;
+  const bar = (p,c)=>`<div style="height:6px;background:#eef2f2;border-radius:99px;overflow:hidden;margin:3px 0 6px;"><i style="display:block;height:100%;width:${Math.min(100,p||0)}%;background:${c};"></i></div>`;
+  const cell = (l,v,sub,color)=>`<div style="flex:1;min-width:130px;"><div class="smallMuted">${l}</div><div style="font-weight:800;font-size:15px;${color?'color:'+color:''}">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div>`;
+  const card = x=>{
+    const r = x.r, bad = x.flags.length;
+    return `<div class="card" style="margin-bottom:10px;${bad?'border:1.5px solid #e6b8b2;':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="font-weight:800;font-size:15px;">🧑‍💼 ${escapeHTML(r.name||'')} <span class="smallMuted" style="font-weight:400;">${x.allCities?'كل المدن':escapeHTML((r.cities||[]).join('، '))} · ${x.nCust} عميل</span></div>
+        <div>${bad?`<span class="badge badge-red">${x.flags.length} تنبيه</span>`:'<span class="badge badge-teal">تمام</span>'}</div></div>
+      ${x.flags.length?`<div style="margin:6px 0;font-size:12.5px;color:#a33;">${x.flags.map(f=>'• '+f).join('<br>')}</div>`:''}
+      <div class="smallMuted" style="margin-top:6px;">الزيارات (${x.vn}${x.vt?' من '+x.vt:''})</div>${bar(x.vP, col(x.vP, elapsed-15))}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        ${cell('زيارات النهارده', x.today, x.lastD?('آخر زيارة: '+(x.gap===0?'النهارده':x.gap+' يوم')):'ما زارش')}
+        ${cell('عملاء مختلفين', x.cn+(x.ct?' من '+x.ct:''), x.ct?Math.round(x.cn/x.ct*100)+'%':'')}
+        ${cell('زيارة → شراء', x.vis2buy? x.vis2buy.b+' من '+x.vis2buy.n : '—', x.vis2buy? Math.round(x.vis2buy.b/x.vis2buy.n*100)+'% اشتروا الشهر ده':'')}</div>
+      <div class="smallMuted">مبيعات مدنه ${x.st>0?'('+F(x.ns)+' من '+F(x.st)+')':''}</div>${bar(x.p1, col(x.p1, sp))}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        ${cell('التحقيق', x.p1==null?'—':x.p1+'%', 'الحد '+sp+'%', col(x.p1,sp))}
+        ${cell('المتوقع آخر الشهر', x.pp==null?'—':x.pp+'%', x.proj!=null?F(x.proj):'', x.pp==null?'':col(x.pp,sp))}
+        ${cell('عملاء متعاملين', x.cTar?x.cAct+' من '+x.cTar:F(x.cAct), x.cTar?Math.round(x.cAct/x.cTar*100)+'%':'')}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${cell('⏸ وقفوا الشهر ده', haveCS?x.lap:'—', 'سحبوا في آخر 3 شهور', x.lap>0?'#c98a12':'')}
+        ${cell('⏰ ما اتزاروش 30 يوم', x.unv, '')}</div>
+      ${x.cityRows.length>1?`<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">تفصيل مدنه (${x.cityRows.length})</summary><div class="tableWrap"><table><thead><tr><th>المدينة</th><th>الهدف</th><th>الصافي</th><th>التحقيق</th><th>المتوقع</th></tr></thead><tbody>${x.cityRows.map(c=>`<tr><td>${escapeHTML(c.city)}</td><td>${F(c.st)}</td><td>${F(c.ns)}</td><td style="color:${col(c.p,sp)};font-weight:700;">${c.p==null?'—':c.p+'%'}</td><td>${(c.proj!=null&&c.st>0)?Math.round(c.proj/c.st*100)+'%':'—'}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+    </div>`;
+  };
+  return `
+    <div class="pageHead"><div><h2>🧭 لوحة المدير</h2><div class="desc">${reps.length} مندوب نشط · الشهر عدّى ${elapsed}% · الأسوأ فوق</div></div></div>
+    ${dataAgeCard()}
+    <div class="kpiGrid">${kp('📝','زيارات النهارده',T.today)}${kp('📅','زيارات الشهر', T.vn, T.vt?'من '+T.vt+' ('+Math.round(T.vn/T.vt*100)+'%)':'')}${kp('💰','تحقيق المبيعات', tp==null?'—':tp+'%', tproj!=null?'المتوقع '+tproj+'%':'')}${kp('⏸','عملاء وقفوا', haveCS?T.lap:'—')}${kp('⏰','ما اتزاروش 30 يوم', T.unv)}</div>
+    ${alerts.length?`<div class="card" style="margin:12px 0;border-top-color:#c98a12;"><div style="font-weight:800;margin-bottom:6px;">🚨 محتاج انتباهك (${alerts.length})</div>${alerts.map(a=>`<div style="padding:3px 0;font-size:13px;line-height:1.7;">• ${a}</div>`).join('')}</div>`:'<div class="card" style="margin:12px 0;">✅ مفيش تنبيهات دلوقتي.</div>'}
+    ${rows.map(card).join('') || '<div class="emptyState">مفيش مناديب نشطين</div>'}
+    <div class="smallMuted" style="margin:8px 0;">المبيعات من آخر شيت مدن (${last||'—'}). «زيارة → شراء» = عملاء اتزاروا الشهر ده وعليهم مبيعات الشهر ده في شيت مبيعات العملاء السنوي، فدقته من دقة آخر رفع لده.</div>`;
 }
 
 function currentMonthKey(){ return MONTH_KEYS[new Date().getMonth()]; }
