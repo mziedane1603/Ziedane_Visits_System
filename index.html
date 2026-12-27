@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.008</title>
+<title>Ziedane.Crm.009</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '008';   // Ziedane.Crm.008
+const LITE_VERSION = '009';   // Ziedane.Crm.009
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -6224,7 +6224,7 @@ function viewCustomers(){
   const payments = [...new Set(base.map(c=>c.payment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
   const canEdit = CURRENT_USER.role==='admin', canExport = isAdminLike();
   const btns = [
-    canEdit ? `` : '',
+    canEdit ? `<label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ استيراد<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="const f=this.files[0];this.value='';handleCustomersExcelImport(f)"></label>` : '',
     canEdit ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersTemplate()">📄 نموذج</button>` : '',
     canExport ? `<button class="btn btn-outline btn-sm" onclick="exportCustomersFiltered()">⬇️ تصدير</button>` : '',
     `<button class="btn btn-outline btn-sm" onclick="printCustomersList()">🖨 طباعة</button>`,
@@ -9574,10 +9574,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.008';
+  document.title = 'Ziedane.Crm.009';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.008';
+    if(el) el.textContent = 'Ziedane.Crm.009';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
