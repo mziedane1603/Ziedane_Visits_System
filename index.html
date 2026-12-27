@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.010</title>
+<title>Ziedane.Crm.011</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1636,7 +1636,7 @@ const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
 const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '010';   // Ziedane.Crm.010
+const LITE_VERSION = '011';   // Ziedane.Crm.011
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -9574,10 +9574,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.010';
+  document.title = 'Ziedane.Crm.011';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.010';
+    if(el) el.textContent = 'Ziedane.Crm.011';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9717,6 +9717,8 @@ function csCitiesReport(base){
   if(csCityPick && !cities.includes(csCityPick)) csCityPick = '';
   const st = csCityStats(base, csCityPick), live = st.filter(x=>x.sales>0), mx = Math.max(1,...st.map(x=>x.sales));
   const tot = st.reduce((a,x)=>a+x.sales,0), nm = live.length||1;
+  const scope = csCityPick ? base.filter(c=>(c.city||'غير محدد')===csCityPick) : base;
+  const uniq = scope.filter(c=>MONTH_KEYS.some((k,i)=>((Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0))>0)).length;
   const avgMonth = tot/nm, avgCust = live.reduce((a,x)=>a+x.n,0)/nm, avgPer = live.length? live.reduce((a,x)=>a+x.avg,0)/live.length : 0;
   const rows = st.map((x,i)=>{
     const prev = i>0 ? st[i-1].sales : 0, ch = (x.sales>0 && prev>0) ? Math.round((x.sales-prev)/prev*100) : null;
@@ -9732,24 +9734,118 @@ function csCitiesReport(base){
       ${per.map(r=>`<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(r.c)}</td>${r.st.map(x=>`<td>${x.sales?fm(x.sales):'-'}</td>`).join('')}<td style="font-weight:800;">${fm(r.st.reduce((a,x)=>a+x.sales,0))}</td></tr>`).join('')}
       </tbody></table></div></div>`;
   })();
+  const viz = csAnalytics(base, scope, st, cities);
   return `<div class="card">
     <div class="filterBar"><select onchange="csPickCity(this.value)"><option value="">كل المدن (${cities.length})</option>${cities.map(c=>`<option value="${escapeHTML(c)}" ${csCityPick===c?'selected':''}>${escapeHTML(c)}</option>`).join('')}</select>
     <span class="smallMuted">${csCityPick?escapeHTML(csCityPick):'كل المدن على بعض'} · سنة ${customerSalesFilters.year} · العميل المتعامل = عليه مبيعات في الشهر</span></div>
     <div class="qrStats" style="margin:10px 0;">${qrStat('💰 إجمالي السنة', fm(tot))}${qrStat('📅 متوسط المبيعات الشهري', fm(avgMonth))}${qrStat('👥 متوسط العملاء المتعاملين شهرياً', fm(avgCust))}${qrStat('📊 متوسط العميل المتعامل', fm(avgPer))}</div>
+    ${viz}
     <div class="tableWrap"><table><thead><tr><th>الشهر</th><th>صافي المبيعات</th><th>عدد العملاء المتعاملين</th><th>متوسط العميل</th><th>عن الشهر السابق</th></tr></thead><tbody>${rows}
-      <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي / المتوسط</td><td>${fm(tot)}<div class="smallMuted" style="font-weight:400;">متوسط شهري ${fm(avgMonth)}</div></td><td>${fm(avgCust)}<div class="smallMuted" style="font-weight:400;">متوسط شهري</div></td><td>${fm(avgPer)}</td><td></td></tr>
+      <tr style="background:var(--teal-lighter);font-weight:800;"><td>الإجمالي</td><td>${fm(tot)}</td><td>${uniq}<div class="smallMuted" style="font-weight:400;">عميل مختلف</div></td><td>${fm(uniq?tot/uniq:0)}</td><td></td></tr>
+      <tr style="background:#eef3f2;font-weight:800;"><td>المتوسط الشهري</td><td>${fm(avgMonth)}</td><td>${fm(avgCust)}</td><td>${fm(avgPer)}</td><td></td></tr>
     </tbody></table></div></div>${matrix}`;
+}
+
+/* ---------- تحليلات ورسوم ملخص المدن (010) ---------- */
+function csCompact(n){ n=Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'')+'M' : n>=1e3 ? Math.round(n/1e3)+'K' : String(Math.round(n)); }
+function csSvgChart(vals, o){
+  o = o||{}; const W=560, H=190, L=8, R=8, T=20, B=22, n=12, pw=(W-L-R)/n, mx=Math.max(1,...vals), col=o.color||'#0f7a6b';
+  const y = v=>T+(H-T-B)*(1-v/mx), x = i=>L+pw*i+pw/2;
+  let g = '';
+  if(o.line){
+    const pts = vals.map((v,i)=>v>0?[x(i),y(v)]:null);
+    let d='', pen=false; pts.forEach(p=>{ if(!p){ pen=false; return; } d += (pen?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' '; pen=true; });
+    g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    pts.forEach((p,i)=>{ if(p) g += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4" fill="${col}"/><text x="${p[0].toFixed(1)}" y="${(p[1]-7).toFixed(1)}" font-size="9" text-anchor="middle" fill="#445">${o.fmt?o.fmt(vals[i]):csCompact(vals[i])}</text>`; });
+  } else {
+    vals.forEach((v,i)=>{ if(v<=0) return; const h=(H-T-B)*v/mx; const cur = o.curIdx===i;
+      g += `<rect x="${(x(i)-pw*0.34).toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${(pw*0.68).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${col}" opacity="${cur?0.5:1}"><title>${MONTH_LABELS[i]}: ${Math.round(v).toLocaleString('en-US')}</title></rect><text x="${x(i).toFixed(1)}" y="${(H-B-h-4).toFixed(1)}" font-size="9" text-anchor="middle" fill="#445">${o.fmt?o.fmt(v):csCompact(v)}</text>`; });
+  }
+  if(o.avg>0) g += `<line x1="${L}" x2="${W-R}" y1="${y(o.avg).toFixed(1)}" y2="${y(o.avg).toFixed(1)}" stroke="#d4a437" stroke-width="1.4" stroke-dasharray="5 4"/><text x="${L+2}" y="${(y(o.avg)-4).toFixed(1)}" font-size="9" text-anchor="start" fill="#a07818">المتوسط ${csCompact(o.avg)}</text>`;
+  const ax = MONTH_LABELS.map((l,i)=>`<text x="${x(i).toFixed(1)}" y="${H-7}" font-size="9" text-anchor="middle" fill="#778">${l.slice(0,3)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="img">${g}<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#cfd8d6"/>${ax}</svg>`;
+}
+function csChartCard(title, sub, svg){ return `<div style="background:#fff;border:1px solid #e3ebe9;border-radius:14px;padding:12px 14px;"><div style="font-weight:800;font-size:13.5px;">${title}</div><div class="smallMuted" style="margin-bottom:6px;">${sub}</div>${svg}</div>`; }
+function csAnalytics(base, scope, st, cities){
+  const fm = n=>Math.round(Number(n)||0).toLocaleString('en-US'), pct = (a,b)=>b>0?Math.round((a-b)/b*100):null;
+  const now = new Date(), isCur = customerSalesFilters.year===now.getFullYear(), ci = now.getMonth();
+  const full = st.map((x,i)=>({...x,i})).filter(x=>x.sales>0 && !(isCur && x.i===ci));   // الشهور الكاملة (من غير الشهر الجاري)
+  const ins = [];
+  if(full.length>=2){
+    const hi = full.reduce((a,b)=>b.sales>a.sales?b:a), lo = full.reduce((a,b)=>b.sales<a.sales?b:a);
+    ins.push(['🏆', `أعلى شهر <b>${MONTH_LABELS[hi.i]}</b> (${fm(hi.sales)}) وأقل شهر <b>${MONTH_LABELS[lo.i]}</b> (${fm(lo.sales)}) - الفرق ${fm(hi.sales-lo.sales)}.`]);
+  }
+  if(full.length>=4){
+    const l3 = full.slice(-3), p3 = full.slice(-6,-3), a = l3.reduce((s,x)=>s+x.sales,0)/l3.length;
+    if(p3.length){ const b = p3.reduce((s,x)=>s+x.sales,0)/p3.length, ch = pct(a,b); if(ch!=null) ins.push([ch>=0?'📈':'📉', `آخر ${l3.length} شهور كاملة متوسطها <b>${fm(a)}</b> مقابل ${fm(b)} قبلها: <b>${ch>=0?'+':''}${ch}%</b>.`]); }
+  }
+  if(full.length>=2){
+    const a = full[full.length-1], b = full[full.length-2], cc = pct(a.n,b.n), ca = pct(a.avg,b.avg);
+    if(cc!=null) ins.push(['👥', `عدد المتعاملين في ${MONTH_LABELS[a.i]}: <b>${a.n}</b> (${cc>=0?'+':''}${cc}% عن ${MONTH_LABELS[b.i]}) · متوسط العميل <b>${fm(a.avg)}</b> (${ca>=0?'+':''}${ca}%).`]);
+    const sg = pct(a.sales,b.sales);
+    if(sg!=null && cc!=null && Math.abs(sg)>=3){
+      const why = Math.abs(cc)>=Math.abs(ca||0) ? 'التغيير جاي من عدد العملاء أكتر من حجم السحب' : 'التغيير جاي من حجم سحب العميل أكتر من عددهم';
+      ins.push(['🔎', `مبيعات ${MONTH_LABELS[a.i]} ${sg>=0?'زادت':'قلّت'} ${Math.abs(sg)}% - ${why}.`]);
+    }
+  }
+  const act = scope.map(c=>MONTH_KEYS.filter((k,i)=>((Number(c[k])||0)-(Number(c[RET_KEYS[i]])||0))>0).length);
+  const loyal = act.filter(n=>n>=Math.max(1,full.length)&&n>0).length, once = act.filter(n=>n===1).length, nz = act.filter(n=>n>0).length;
+  if(nz) ins.push(['🤝', `<b>${loyal}</b> عميل اتعاملوا في كل الشهور الكاملة، و<b>${once}</b> عميل سحبوا شهر واحد بس من ${nz} متعامل.`]);
+  if(!csCityPick){
+    const per = cities.map(c=>({c, t:csCityStats(base,c).reduce((a,x)=>a+x.sales,0)})).sort((a,b)=>b.t-a.t), tt = per.reduce((a,x)=>a+x.t,0);
+    if(per.length>=3 && tt>0){ const t3 = per.slice(0,3).reduce((a,x)=>a+x.t,0); ins.push(['🏙️', `أكبر 3 مدن (<b>${per.slice(0,3).map(x=>escapeHTML(x.c)).join('، ')}</b>) = <b>${Math.round(t3/tt*100)}%</b> من إجمالي السنة.`]); }
+  } else {
+    const per = cities.map(c=>({c, t:csCityStats(base,c).reduce((a,x)=>a+x.sales,0)})).sort((a,b)=>b.t-a.t), tt = per.reduce((a,x)=>a+x.t,0), r = per.findIndex(x=>x.c===csCityPick)+1;
+    if(tt>0) ins.push(['🏙️', `${escapeHTML(csCityPick)} ترتيبها <b>${r}</b> من ${per.length} مدينة وتمثل <b>${Math.round((per[r-1]||{t:0}).t/tt*100)}%</b> من إجمالي السنة.`]);
+  }
+  if(isCur){
+    const lapsed = inactiveBase().filter(c=>!csCityPick || (c.city||'غير محدد')===csCityPick);
+    if(lapsed.length){
+      const risk = lapsed.reduce((a,c)=>{ const b=inactiveBack(c); let sum=0,cnt=0; for(let d=1;d<=3;d++){ const m=ci-d, rec=m>=0?c:(_inPrev&&_inPrev.get(String(c.code))), v=rec?(Number(rec[MONTH_KEYS[(m+12)%12]])||0):0; if(v>0){ sum+=v; cnt++; } } return a+(cnt?sum/cnt:0); },0);
+      ins.push(['⚠️', `<b>${lapsed.length}</b> عميل وقفوا الشهر ده بعد ما سحبوا في آخر 3 شهور - متوسط سحبهم الشهري مع بعض <b>${fm(risk)}</b> (دول أولى بالمتابعة، القايمة آخر الصفحة).`]);
+    }
+  }
+  const insHTML = ins.length ? `<div style="background:#F4F9F8;border:1px solid #d8e8e4;border-radius:14px;padding:12px 14px;margin-bottom:12px;"><div style="font-weight:800;margin-bottom:6px;">🧠 تحليلات</div>${ins.map(([i,t])=>`<div style="padding:4px 0;font-size:13px;line-height:1.7;">${i} ${t}</div>`).join('')}</div>` : '';
+  const sales = st.map(x=>x.sales), cust = st.map(x=>x.n), avgc = st.map(x=>x.avg), liveN = st.filter(x=>x.sales>0).length||1;
+  const curIdx = isCur ? ci : -1;
+  const charts = [
+    csChartCard('📊 صافي المبيعات شهرياً','الخط المتقطع = المتوسط'+(curIdx>=0?' · الشهر الحالي باهت (لسه شغال)':''), csSvgChart(sales,{avg:sales.reduce((a,b)=>a+b,0)/liveN, curIdx})),
+    csChartCard('👥 العملاء المتعاملين شهرياً','عدد العملاء اللي سحبوا في الشهر', csSvgChart(cust,{color:'#2c6fb7',fmt:v=>String(Math.round(v)),curIdx})),
+    csChartCard('💳 متوسط سحب العميل المتعامل','المبيعات ÷ عدد المتعاملين', csSvgChart(avgc,{line:true,color:'#b8741a',fmt:v=>Math.round(v).toLocaleString('en-US')}))
+  ];
+  const dist = Array(13).fill(0); act.forEach(n=>{ dist[n]++; });
+  const dmx = Math.max(1,...dist.slice(1));
+  charts.push(csChartCard('🔁 عملاء حسب عدد شهور التعامل','كام عميل اتعامل في 1، 2، 3 … شهر',
+    `<div style="display:grid;gap:3px;">${dist.map((v,n)=>n&&v?`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;"><span style="width:52px;text-align:left;color:#556;">${n} شهر</span><div style="flex:1;background:#eef3f2;border-radius:4px;"><div style="height:13px;width:${Math.max(2,Math.round(v/dmx*100))}%;background:#0f7a6b;border-radius:4px;"></div></div><b style="width:34px;">${v}</b></div>`:'').join('')}</div>`));
+  if(!csCityPick){
+    const per = cities.map(c=>({c, t:csCityStats(base,c).reduce((a,x)=>a+x.sales,0)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t), tt = per.reduce((a,x)=>a+x.t,0)||1, top = per.slice(0,8), rest = per.slice(8).reduce((a,x)=>a+x.t,0), pm = Math.max(1,top[0]?top[0].t:1);
+    charts.push(csChartCard('🏙️ نصيب كل مدينة من المبيعات','أكبر 8 مدن'+(rest?' + باقي المدن':''),
+      `<div style="display:grid;gap:4px;">${top.concat(rest?[{c:'باقي المدن',t:rest}]:[]).map(x=>`<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;"><span style="width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(x.c)}</span><div style="flex:1;background:#eef3f2;border-radius:4px;"><div style="height:13px;width:${Math.max(2,Math.round(x.t/pm*100))}%;background:#2c8a7c;border-radius:4px;"></div></div><b style="width:74px;text-align:left;">${Math.round(x.t/tt*100)}% · ${csCompact(x.t)}</b></div>`).join('')}</div>`));
+  }
+  return insHTML + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:14px;">${charts.join('')}</div>`;
 }
 
 function currentMonthKey(){ return MONTH_KEYS[new Date().getMonth()]; }
 let inactiveFilters = {q:'', city:'', area:'', payment:'', sort:'area', dir:'asc'};
 const INACTIVE_SORTS = [['area','المنطقة'],['city','المدينة'],['name','اسم العميل'],['code','الكود'],['payment','حالة الدفع'],['last','آخر شهر تعامل'],['total','إجمالي مبيعات السنة']];
+/* 010: غير متعامل = مبيعاته صفر في الشهر الحالي، وكان بيسحب مرة واحدة على الأقل في آخر 3 شهور فاتت (بيعدّي على السنة اللي قبلها لو لازم) */
+let _inPrev = null;
 function inactiveBase(){
   const year = new Date().getFullYear(), mKey = currentMonthKey();
-  return visibleCustomerSales().filter(c=>c.year===year && !(Number(c[mKey])>0));
+  const all = visibleCustomerSales();
+  _inPrev = new Map(all.filter(c=>c.year===year-1).map(c=>[String(c.code),c]));
+  return all.filter(c=>c.year===year && !(Number(c[mKey])>0) && inactiveBack(c)>0);
 }
-// آخر شهر (قبل الشهر الحالي) اتعامل فيه العميل: -1 = لم يتعامل خلال السنة
-function inactiveLastIdx(c){ for(let i=new Date().getMonth()-1;i>=0;i--){ if(Number(c[MONTH_KEYS[i]])>0) return i; } return -1; }
+// بعد كام شهر من الحالي كان آخر سحب (1..3)، 0 = ما سحبش في آخر 3 شهور
+function inactiveBack(c){
+  const now = new Date().getMonth();
+  for(let d=1; d<=3; d++){
+    const m = now-d, rec = m>=0 ? c : (_inPrev && _inPrev.get(String(c.code))), idx = m>=0 ? m : m+12;
+    if(rec && Number(rec[MONTH_KEYS[idx]])>0) return d;
+  }
+  return 0;
+}
+function inactiveLastIdx(c){ const b = inactiveBack(c); return b ? (new Date().getMonth()-b+12)%12 : -1; }
 
 function inactiveFilteredList(){
   const f = inactiveFilters, qn = asNorm(f.q), terms = qn ? qn.split(' ') : [];
@@ -9759,7 +9855,7 @@ function inactiveFilteredList(){
   const dir = f.dir==='desc' ? -1 : 1, ar = (x,y)=>String(x||'').localeCompare(String(y||''),'ar',{numeric:true});
   const key = {
     area:c=>c.area||'', city:c=>c.city||'', name:c=>c.name||'', code:c=>String(c.code||''), payment:c=>c.paymentStatus||'',
-    last:c=>inactiveLastIdx(c), total:c=>Number(c.total)||0
+    last:c=>-inactiveBack(c), total:c=>Number(c.total)||0
   }[f.sort] || (c=>c.area||'');
   const numeric = (f.sort==='last' || f.sort==='total');
   list.sort((x,y)=>{
@@ -9780,7 +9876,7 @@ function inactiveRowCells(c){
 }
 function inactiveTableHTML(list){
   const rows = list.slice(0,500).map(c=>`<tr>${inactiveRowCells(c).map((v,i)=>`<td ${i===2?'style="white-space:normal;min-width:150px;"':''}>${escapeHTML(String(v))}</td>`).join('')}</tr>`).join('')
-    || `<tr><td colspan="7" style="text-align:center;color:var(--gray-500);padding:20px;">${inactiveBase().length ? 'مفيش عملاء مطابقين للفلتر' : 'كل العملاء عندهم مبيعات مسجلة الشهر ده 🎉'}</td></tr>`;
+    || `<tr><td colspan="7" style="text-align:center;color:var(--gray-500);padding:20px;">${inactiveBase().length ? 'مفيش عملاء مطابقين للفلتر' : 'مفيش عميل وقف عن السحب الشهر ده 🎉'}</td></tr>`;
   return `<table><thead><tr><th>المنطقة</th><th>الكود</th><th>اسم العميل</th><th>المدينة</th><th>حالة الدفع</th><th>آخر تعامل</th><th>إجمالي السنة</th></tr></thead><tbody>${rows}</tbody></table>
     ${list.length>500?`<div class="smallMuted" style="text-align:center;margin-top:8px;">تم عرض أول 500 عميل - الطباعة والتصدير بيشملوا الكل (${list.length})</div>`:''}`;
 }
@@ -9830,7 +9926,7 @@ function inactiveCustomersReportCard(){
   const list = inactiveFilteredList();
   return `
     <div class="card">
-      <div class="pageHead" style="margin-bottom:8px;"><div><h2 style="font-size:15px;">📋 عملاء غير متعاملين خلال ${monthLabel} ${new Date().getFullYear()}</h2><div class="desc" id="inactiveDesc">${list.length} عميل - ${escapeHTML(inactiveFilterSummary())}</div></div>
+      <div class="pageHead" style="margin-bottom:8px;"><div><h2 style="font-size:15px;">📋 عملاء غير متعاملين خلال ${monthLabel} ${new Date().getFullYear()} <span class="smallMuted" style="font-weight:400;">(سحبوا في آخر 3 شهور ووقفوا الشهر ده)</span></h2><div class="desc" id="inactiveDesc">${list.length} عميل - ${escapeHTML(inactiveFilterSummary())}</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="printInactiveCustomers()">🖨 طباعة</button><button class="btn btn-ghost btn-sm" onclick="exportInactiveExcel()">📥 Excel</button></div></div>
       <div class="filterBar">
         <div class="searchBox" style="flex:1;min-width:170px;"><span class="sIcon">🔍</span><input type="text" placeholder="بحث بالاسم أو الكود..." value="${escapeHTML(f.q)}" oninput="inactiveSearch(this.value)"></div>
