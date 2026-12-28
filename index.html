@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.014</title>
+<title>Ziedane.Crm.015</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -466,6 +466,7 @@ details.card[open]>summary{margin-bottom:10px;}
 
 /* ================= داشبورد: مؤشرات ونجوم مدمجة ================= */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin-bottom:10px;}
+.kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;}
 .kpi2{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;box-shadow:0 1px 3px rgba(var(--p-rgb),.06);min-width:0;}
 .kpi2 .kic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none;}
 .kpi2 .kbody{min-width:0;flex:1;}
@@ -1635,8 +1636,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '4.38';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '014';   // Ziedane.Crm.014
+const APP_VERSION = '5.15';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '015';   // Ziedane.Crm.015
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2875,8 +2876,9 @@ function dataAgeCard(){
 }
 function logAudit(action, collName, label){
   try{
-    if(action==='import' && CURRENT_USER.role==='admin' && ['citySales','customerSales','claims'].includes(collName)){
-      db.collection('appConfig').doc('importMeta').set({[collName]: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}).then(()=>{ IMPORT_META[collName] = new Date(); softRender(); }).catch(e=>console.warn('importMeta write', e));
+    if(action==='import' && CURRENT_USER.role==='admin' && ['citySales','customerSales','claims','salesAnalytics'].includes(collName)){
+      const _ks = collName==='salesAnalytics' ? ['citySales','customerSales'] : [collName], _o = {}; _ks.forEach(k=>_o[k] = firebase.firestore.FieldValue.serverTimestamp());
+      db.collection('appConfig').doc('importMeta').set(_o, {merge:true}).then(()=>{ _ks.forEach(k=>IMPORT_META[k] = new Date()); softRender(); }).catch(e=>console.warn('importMeta write', e));
     }
     db.collection('auditLog').add({
       action, collection: collName, label: String(label||''),
@@ -2904,7 +2906,7 @@ function softRender(){
 }
 /* ===== v1.08: مبيعات المدن (شيت يومي مبسّط) - المندوب يشوف مدنه بس ===== */
 function viewLiteCities(){
-  const src = (typeof CITY_SALES_RAW!=='undefined' ? CITY_SALES_RAW : []).filter(c=>c.salesTarget!=null || c.netSales!=null);
+  const src = (typeof CITY_SALES!=='undefined' ? CITY_SALES : []).filter(c=>c.salesTarget!=null || c.netSales!=null).map(c=>periodRec(c,cityPeriod));
   const scoped = scopeByCity(src), dates = [...new Set(scoped.map(c=>c.date||''))].filter(Boolean).sort();
   const last = dates[dates.length-1] || '';
   const seenC = new Set(), rows = scoped.filter(c=>{ if(c.date!==last) return false; const k = normName(c.city); if(seenC.has(k)) return false; seenC.add(k); return true; }).sort((a,b)=>(Number(b.netSales)||0)-(Number(a.netSales)||0));
@@ -2965,36 +2967,18 @@ function viewLiteCities(){
   }
   const insHtml = ins.length ? `<div class="card" style="margin-bottom:10px;border:1.5px solid #e3efe9;background:#fbfefd;"><div style="font-weight:800;margin-bottom:8px;">🧠 تحليلات ذكية</div>${ins.map(i=>`<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid #eef6f2;font-size:13px;line-height:1.7;"><span>${i[0]}</span><span>${i[1]}</span></div>`).join('')}<div class="smallMuted" style="margin-top:6px;">التوقعات تفترض أن «صافي المبيعات» تراكمي من أول الشهر وأن المعدل ثابت — تقدير استرشادي.</div></div>` : '';
   const admin = CURRENT_USER.role==='admin';
-  const imp = admin ? `<div class="card" style="margin-bottom:10px;"><b>📥 رفع شيت اليوم</b><div class="smallMuted" style="margin:4px 0 8px;">الأعمدة: اسم المدينة، هدف المبيعات، صافي المبيعات، هدف العملاء، العملاء المتعاملين. بيتسجّل بالتاريخ المختار وبيستبدل رفع نفس اليوم.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="lcFile" accept=".xlsx,.xls,.csv"><input type="date" id="lcDate" value="${todayISO()}" style="padding:7px;border:1.5px solid var(--gray-300);border-radius:8px;"><button class="btn btn-primary btn-sm" onclick="liteCitiesImport()">رفع</button></div></div>` : '';
-  window._lcShare = {enr,T,sp,cp,last,ins};
-  return `<div class="pageHead"><div><h2>🏙️ مبيعات المدن</h2><div class="desc">${last?'آخر تحديث: '+fmtDate(last):'لسه مفيش بيانات'}${!isAdminLike()&&repCities()?' · مدنك بس':''}</div></div><button class="btn btn-primary btn-sm" onclick="lcShareImage()">📷 مشاركة صورة</button></div>${imp}
+  const imp = admin ? `<div class="card" style="margin-bottom:10px;"><b>📥 رفع شيت المبيعات</b><div class="smallMuted" style="margin:4px 0 8px;">ارفع شيت العملاء (كود العميل، المدينة، الصباحية، المسائية، الفرع). منه بيطلع تقرير صباحي ومسائي وإجمالي لكل مدينة، والأهداف من التعريفات ← أهداف المدن.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input type="file" id="lcFile" accept=".xlsx,.xls,.csv"><button class="btn btn-primary btn-sm" onclick="liteCitiesImport()">رفع</button></div></div>` : '';
+  window._lcShare = {enr,T,sp,cp,last,ins,per:cityPeriod};
+  return `<div class="pageHead"><div><h2>🏙️ مبيعات المدن</h2><div class="desc">${last?'آخر تحديث: '+fmtDate(last):'لسه مفيش بيانات'}${!isAdminLike()&&repCities()?' · مدنك بس':''}</div></div><button class="btn btn-primary btn-sm" onclick="lcShareImage()">📷 مشاركة صورة</button></div>${cityPeriodTabsHTML()}${imp}
     ${insHtml}${tbl}${rows.length ? '<details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:800;padding:8px 2px;">🗂️ عرض الكروت التفصيلية</summary>' + (rows.length>1 ? card(isAdminLike()?'الإجمالي':'إجمالي مدنك',{salesTarget:T.st,netSales:T.ns,customerTarget:T.ct,customersActive:T.ca},true) : '') + rows.map(c=>card(c.city,c,false)).join('') + '</details>' : '<div class="emptyState">مفيش بيانات مبيعات مدن لسه</div>'}`;
 }
 function lcSortBy(k){ if(window.LC_SORT===k) window.LC_DIR = -(window.LC_DIR||-1); else { window.LC_SORT=k; window.LC_DIR = (k==='city')?1:-1; } renderView(); }
 async function liteCitiesImport(){
   if(CURRENT_USER.role!=='admin') return;
-  const f = document.getElementById('lcFile').files[0], date = document.getElementById('lcDate').value;
+  const f = document.getElementById('lcFile').files[0];
   if(!f){ toast('اختار الملف الأول','warn'); return; }
-  if(!date){ toast('اختار التاريخ','warn'); return; }
-  try{
-    await loadXLSX();
-    const wb = XLSX.read(await f.arrayBuffer(), {type:'array'}), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''});
-    const hd = (rows[0]||[]).map(normName), ix = (...n)=>{ for(const x of n){ const j = hd.indexOf(normName(x)); if(j>=0) return j; } return -1; };
-    const iC = ix('اسم المدينة','المدينة','المدينه'), iST = ix('هدف المبيعات'), iNS = ix('صافي المبيعات','صافى المبيعات'), iCT = ix('هدف العملاء'), iCA = ix('العملاء المتعاملين');
-    if([iC,iST,iNS,iCT,iCA].some(j=>j<0)) throw new Error('الأعمدة الناقصة - لازم: اسم المدينة، هدف المبيعات، صافي المبيعات، هدف العملاء، العملاء المتعاملين');
-    const docs = [];
-    for(let r=1;r<rows.length;r++){
-      const row = rows[r], city = cleanCity(row[iC]); if(!city || isTotalRowLabel(city)) continue;
-      docs.push({city, salesTarget:parseNum(row[iST]), netSales:parseNum(row[iNS]), customerTarget:parseNum(row[iCT]), customersActive:parseNum(row[iCA])});
-    }
-    if(!docs.length) throw new Error('مفيش صفوف مدن في الملف');
-    const tot = docs.reduce((a,d)=>a+d.netSales,0);
-    if(!confirm(`رفع ${docs.length} مدينة بتاريخ ${date}؟\nإجمالي صافي المبيعات: ${fmtMoney(tot)}\n(لو فيه رفع قديم لنفس اليوم هيتستبدل)`)) return;
-    await replaceCollectionDataByDate('citySales', docs, date);
-    logAudit('import','citySales',`رفع مبيعات المدن ${date}: ${docs.length} مدينة`);
-    toast('✔ اتحدّثت مبيعات المدن','ok');
-  }catch(e){ console.error(e); toast('فشل الرفع: '+(e.message||e.code||''),'err'); }
+  await handleCitySalesExcelImport(f);
 }
 /* ===== v1.10: مسابقة يومية (أسئلة عن عملائك + شغل + ثقافة + ترفيه) ===== */
 const QZ_BANK = [
@@ -9232,13 +9216,15 @@ function cityTargetsFromDoc(d){
 /* محرر الأهداف (لشهر محدد) */
 let tgMonth = null, tgDraft = null, tgFrom = '';
 function tgLoad(){
-  if(!tgMonth) tgMonth = todayISO().slice(0,7); const r = targetsForMonth(tgMonth); tgDraft = cloneT(r.t); tgFrom = r.from;
+  if(!tgMonth) tgMonth = todayISO().slice(0,7); const r = targetsForMonth(tgMonth); tgDraft = cloneT(r.t); tgFrom = r.from; tgAlign();
+}
+function tgAlign(){
   // أي مدينة (زي كبار العملاء) موجودة في بلوك تتضاف للباقي بهدف 0 عشان تقدر تحط التارجت في أي شيفت
   const all = []; ['br','am','pm'].forEach(k=>(tgDraft[k]||[]).forEach(x=>{ if(!all.some(c=>normCity(c)===normCity(x[0]))) all.push(x[0]); }));
   ['br','am','pm'].forEach(k=>{ tgDraft[k] = tgDraft[k]||[]; all.forEach(c=>{ if(!tgDraft[k].some(x=>normCity(x[0])===normCity(c))) tgDraft[k].push([c,0,0]); }); });
 }
 function tgShift(d){ tgMonth = shiftMonth(tgMonth||todayISO().slice(0,7), d); tgLoad(); renderView(); }
-function tgCopyPrev(){ const r = targetsForMonth(shiftMonth(tgMonth,-1)); tgDraft = cloneT(r.t); toast('اتنسخت أهداف '+(r.from.length===7?monthLabelAr(r.from):'الشهر السابق')+' - اضغط حفظ','ok'); renderView(); }
+function tgCopyPrev(){ const r = targetsForMonth(shiftMonth(tgMonth,-1)); tgDraft = cloneT(r.t); tgAlign(); toast('اتنسخت أهداف '+(r.from.length===7?monthLabelAr(r.from):'الشهر السابق')+' - اضغط حفظ','ok'); renderView(); }
 function setCityTarget(k,i,f,v){ tgDraft[k][i][f] = Math.max(0, Number(v)||0); }
 function addTargetCity(){
   const el = document.getElementById('tgNewCity'), c = cleanCity(el && el.value); if(!c){ toast('اكتب اسم المدينة','warn'); return; }
@@ -9276,13 +9262,17 @@ function cityTargetsEditorHTML(canEdit){
   if(!tgDraft) tgLoad();
   const dis = canEdit ? '' : 'disabled', cur = todayISO().slice(0,7);
   const status = tgFrom===tgMonth ? '✅ محفوظة لهذا الشهر' : tgFrom.length===7 ? `↪️ موروثة من ${monthLabelAr(tgFrom)} (احفظ لتثبيتها لهذا الشهر)` : '↪️ الأهداف الأصلية (لسه ما اتحفظتش لأي شهر)';
-  const block = (k,title)=>`<div class="card"><div class="pageHead" style="margin-bottom:6px;"><h2 style="font-size:15px;">${title}</h2></div><div class="tableWrap"><table><thead><tr><th>المدينة</th><th>هدف المبيعات</th><th>هدف العملاء</th></tr></thead><tbody>
-    ${tgDraft[k].map((r,i)=>`<tr><td><b>${escapeHTML(r[0])}</b></td><td><input class="ctIn" style="width:130px;margin:0;" type="number" min="0" value="${r[1]}" ${dis} onchange="setCityTarget('${k}',${i},1,this.value)"></td><td><input class="ctIn" style="width:90px;margin:0;" type="number" min="0" value="${r[2]}" ${dis} onchange="setCityTarget('${k}',${i},2,this.value)"></td></tr>`).join('')}</tbody></table></div></div>`;
+  const ix = (k,c)=>tgDraft[k].findIndex(x=>normCity(x[0])===normCity(c));
+  const inp = (k,c,f,w)=>{ const i = ix(k,c); return i<0 ? '—' : `<input class="ctIn" style="width:${w}px;margin:0;" type="number" min="0" value="${tgDraft[k][i][f]}" ${dis} onchange="setCityTarget('${k}',${ix(k,c)},${f},this.value)">`; };
+  const tot = (k,f)=>Math.round(tgDraft[k].reduce((a,r)=>a+(Number(r[f])||0),0)).toLocaleString('en-US');
+  const block = ()=>`<div class="card" style="padding:0;"><div class="tableWrap"><table style="font-size:12.5px;"><thead><tr><th rowspan="2">المدينة</th><th colspan="2" style="text-align:center;">🌅 صباحي</th><th colspan="2" style="text-align:center;">🌙 مسائي</th><th colspan="2" style="text-align:center;">🏢 الإجمالي (الفرع)</th></tr><tr><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th></tr></thead><tbody>
+    ${tgDraft.br.map(r=>{ const c=r[0]; return `<tr><td><b>${escapeHTML(c)}</b></td><td>${inp('am',c,1,100)}</td><td>${inp('am',c,2,70)}</td><td>${inp('pm',c,1,100)}</td><td>${inp('pm',c,2,70)}</td><td>${inp('br',c,1,110)}</td><td>${inp('br',c,2,70)}</td></tr>`; }).join('')}
+    <tr style="background:#f4f8f7;font-weight:800;"><td>الإجمالي</td><td>${tot('am',1)}</td><td>${tot('am',2)}</td><td>${tot('pm',1)}</td><td>${tot('pm',2)}</td><td>${tot('br',1)}</td><td>${tot('br',2)}</td></tr></tbody></table></div></div>`;
   return `<div class="card"><div class="pageHead"><div><h2 style="font-size:15px;">🎯 أهداف المدن</h2><div class="desc">أهداف كل شهر محفوظة لوحدها. الشهر اللي ما اتعدّلش بيورّث أهداف اللي قبله، فأرقام الشهور القديمة بتفضل بأهدافها</div></div></div>
     <div style="display:flex;align-items:center;gap:8px;margin:6px 0;"><button class="iconBtn" onclick="tgShift(-1)">›</button><b style="font-size:15px;">${monthLabelAr(tgMonth)}${tgMonth===cur?' (الحالي)':''}</b><button class="iconBtn" onclick="tgShift(1)">‹</button></div>
     <div class="smallMuted" style="margin-bottom:8px;">${status}</div>
     ${canEdit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" onclick="saveCityTargets()">💾 حفظ أهداف الشهر</button><button class="btn btn-ghost" onclick="tgCopyPrev()">📋 نسخ من الشهر السابق</button><button class="btn btn-ghost" onclick="resetCityTargets()">↩️ الأصلية</button><input class="ctIn" id="tgNewCity" placeholder="مدينة جديدة" style="width:150px;margin:0;"><button class="btn btn-ghost btn-sm" onclick="addTargetCity()">➕ إضافة مدينة</button></div>` : '<div class="smallMuted">التعديل للأدمن والمدير فقط.</div>'}</div>
-    ${block('br','🏢 الفرع (الإجمالي)')}${block('am','🌅 الفترة الصباحية')}${block('pm','🌙 الفترة المسائية')}`;
+    ${block()}`;
 }
 
 
@@ -9415,6 +9405,7 @@ function lastNDays(n){
 /* ==========================================================================
    VERSION GATE - يمنع النسخ القديمة من العمل بعد ما الأدمن يحدّث الحد الأدنى
    ========================================================================== */
+function verLabel(v){ const m = /^5\.(\d+)$/.exec(String(v||'')); return m ? 'Ziedane.Crm.'+String(m[1]).padStart(3,'0') : (v ? v+' (نظام قديم)' : ''); }
 function compareVersions(a,b){
   const pa = String(a).split('.').map(n=>Number(n)||0);
   const pb = String(b).split('.').map(n=>Number(n)||0);
@@ -9432,8 +9423,8 @@ async function checkAppVersion(){
     const minVersion = snap.data().minVersion;
     if(!minVersion) return true;
     if(compareVersions(APP_VERSION, minVersion) < 0){
-      document.getElementById('vbCurrentVersion').textContent = APP_VERSION;
-      document.getElementById('vbMinVersion').textContent = minVersion;
+      document.getElementById('vbCurrentVersion').textContent = verLabel(APP_VERSION);
+      document.getElementById('vbMinVersion').textContent = verLabel(minVersion);
       document.getElementById('versionBlockScreen').classList.remove('hidden');
       return false;
     }
@@ -9451,10 +9442,10 @@ async function loadVersionConfig(){
     const minVersion = snap.exists ? snap.data().minVersion : null;
     wrap.innerHTML = `
       <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:10px;">
-        <span>نسخة الملف المفتوح حالياً: <b>${APP_VERSION}</b></span>
-        <span>الحد الأدنى المسموح به الآن: <b>${minVersion || 'غير محدد (كل النسخ تعمل)'}</b></span>
+        <span>نسخة الملف المفتوح حالياً: <b>${verLabel(APP_VERSION)}</b></span>
+        <span>الحد الأدنى المسموح به الآن: <b>${minVersion ? verLabel(minVersion) : 'غير محدد (كل النسخ تعمل)'}</b></span>
       </div>
-      <button class="btn btn-danger btn-sm" onclick="blockOlderVersions()">🚫 امنعي كل النسخ الأقدم من هذه النسخة (${APP_VERSION}) الآن</button>
+      <button class="btn btn-danger btn-sm" onclick="blockOlderVersions()">🚫 امنعي كل النسخ الأقدم من هذه النسخة (${verLabel(APP_VERSION)}) الآن</button>
     `;
   }catch(e){
     console.error(e);
@@ -9462,7 +9453,7 @@ async function loadVersionConfig(){
   }
 }
 async function blockOlderVersions(){
-  if(!confirm(`سيتوقف أي ملف نظام بإصدار أقل من ${APP_VERSION} عن العمل فوراً لكل من يفتحه. متابعة؟`)) return;
+  if(!confirm(`سيتوقف أي ملف نظام بإصدار أقل من ${verLabel(APP_VERSION)} (وكل النسخ القديمة من النظام الكامل واللايت) عن العمل فوراً لكل من يفتحه. متابعة؟`)) return;
   try{
     await db.collection('appConfig').doc('version').set({
       minVersion: APP_VERSION,
@@ -9470,7 +9461,7 @@ async function blockOlderVersions(){
       updatedBy: CURRENT_USER.username
     });
     toast('تم تحديث الحد الأدنى - النسخ الأقدم توقفت الآن','ok');
-    logAudit('edit','appConfig', `تحديد الحد الأدنى للنسخة = ${APP_VERSION}`);
+    logAudit('edit','appConfig', `تحديد الحد الأدنى للنسخة = ${verLabel(APP_VERSION)}`);
     loadVersionConfig();
   }catch(e){
     console.error(e);
@@ -9566,10 +9557,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.014';
+  document.title = 'Ziedane.Crm.015';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.014';
+    if(el) el.textContent = 'Ziedane.Crm.015';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9831,7 +9822,7 @@ function visitCreatedISO(v){
   return isNaN(d) ? null : localISO(d);
 }
 function mgrSnap(){
-  const src = (typeof CITY_SALES_RAW!=='undefined' ? CITY_SALES_RAW : []).filter(c=>c.salesTarget!=null || c.netSales!=null);
+  const src = (typeof CITY_SALES!=='undefined' ? CITY_SALES : []).filter(c=>c.salesTarget!=null || c.netSales!=null);
   const dates = [...new Set(src.map(c=>c.date||''))].filter(Boolean).sort(), last = dates[dates.length-1] || '';
   const snap = new Map(); src.filter(c=>c.date===last).forEach(c=>{ const k = normName(c.city); if(!snap.has(k)) snap.set(k, c); });
   const nowD = new Date(), dim = new Date(nowD.getFullYear(), nowD.getMonth()+1, 0).getDate();
@@ -10113,7 +10104,7 @@ function lcShareImage(){
     {t:'hbars', title:'🏙️ تحقيق مبيعات كل مدينة', items: enr.slice().sort((a,b)=>(b.p1||0)-(a.p1||0)).slice(0,40).map(c=>({l:c.city, pct:c.p1||0, txt:`${F(c.ns)} · ${c.p1==null?'—':c.p1+'%'}`, c:riCol(c.p1,sp)}))},
     {t:'hbars', title:'👥 تحقيق عملاء كل مدينة', items: enr.slice().sort((a,b)=>(b.p2||0)-(a.p2||0)).slice(0,40).map(c=>({l:c.city, pct:c.p2||0, txt:`${c.ca} من ${c.ct} · ${c.p2==null?'—':c.p2+'%'}`, c:riCol(c.p2,cp)}))}];
   if(ins && ins.length) secs.push({t:'notes', title:'🧠 تحليلات', lines: ins.map(i=>riTxt(i[0]+' '+i[1]))});
-  shareRepImage({title:'مبيعات المدن', sub: last?'بيانات يوم '+last:'', sections:secs}, 'cities');
+  shareRepImage({title:'مبيعات المدن — '+(CITY_PERIODS[D.per||'br'].label), sub: last?'بيانات يوم '+last:'', sections:secs}, 'cities');
 }
 /* --- المطالبات --- */
 function claimsShareImage(){
