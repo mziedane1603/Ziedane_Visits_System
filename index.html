@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.015</title>
+<title>Ziedane.Crm.017</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -466,6 +466,8 @@ details.card[open]>summary{margin-bottom:10px;}
 
 /* ================= داشبورد: مؤشرات ونجوم مدمجة ================= */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin-bottom:10px;}
+.tgTbl th,.tgTbl td{white-space:nowrap;}
+@media(max-width:560px){.tgTbl{font-size:10.5px!important;} .tgTbl th,.tgTbl td{padding:5px 2px!important;} .tgTbl td:first-child{font-size:11px;white-space:normal;min-width:48px;} .tgTbl .tgS{width:60px!important;padding:5px 2px!important;font-size:11.5px!important;border-radius:8px!important;text-align:center;} .tgTbl .tgC{width:38px!important;padding:5px 2px!important;font-size:11.5px!important;border-radius:8px!important;text-align:center;}}
 .kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;}
 .kpi2{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;box-shadow:0 1px 3px rgba(var(--p-rgb),.06);min-width:0;}
 .kpi2 .kic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:17px;flex:none;}
@@ -1636,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.15';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '015';   // Ziedane.Crm.015
+const APP_VERSION = '5.17';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '017';   // Ziedane.Crm.017
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -9263,9 +9265,9 @@ function cityTargetsEditorHTML(canEdit){
   const dis = canEdit ? '' : 'disabled', cur = todayISO().slice(0,7);
   const status = tgFrom===tgMonth ? '✅ محفوظة لهذا الشهر' : tgFrom.length===7 ? `↪️ موروثة من ${monthLabelAr(tgFrom)} (احفظ لتثبيتها لهذا الشهر)` : '↪️ الأهداف الأصلية (لسه ما اتحفظتش لأي شهر)';
   const ix = (k,c)=>tgDraft[k].findIndex(x=>normCity(x[0])===normCity(c));
-  const inp = (k,c,f,w)=>{ const i = ix(k,c); return i<0 ? '—' : `<input class="ctIn" style="width:${w}px;margin:0;" type="number" min="0" value="${tgDraft[k][i][f]}" ${dis} onchange="setCityTarget('${k}',${ix(k,c)},${f},this.value)">`; };
+  const inp = (k,c,f,w)=>{ const i = ix(k,c); return i<0 ? '—' : `<input class="ctIn ${f===1?'tgS':'tgC'}" style="width:${w}px;margin:0;" type="number" min="0" value="${tgDraft[k][i][f]}" ${dis} onchange="setCityTarget('${k}',${ix(k,c)},${f},this.value)">`; };
   const tot = (k,f)=>Math.round(tgDraft[k].reduce((a,r)=>a+(Number(r[f])||0),0)).toLocaleString('en-US');
-  const block = ()=>`<div class="card" style="padding:0;"><div class="tableWrap"><table style="font-size:12.5px;"><thead><tr><th rowspan="2">المدينة</th><th colspan="2" style="text-align:center;">🌅 صباحي</th><th colspan="2" style="text-align:center;">🌙 مسائي</th><th colspan="2" style="text-align:center;">🏢 الإجمالي (الفرع)</th></tr><tr><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th></tr></thead><tbody>
+  const block = ()=>`<div class="card" style="padding:0;"><div class="tableWrap"><table class="tgTbl" style="font-size:12.5px;"><thead><tr><th rowspan="2">المدينة</th><th colspan="2" style="text-align:center;">🌅 صباحي</th><th colspan="2" style="text-align:center;">🌙 مسائي</th><th colspan="2" style="text-align:center;">🏢 الفرع</th></tr><tr><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th><th>مبيعات</th><th>عملاء</th></tr></thead><tbody>
     ${tgDraft.br.map(r=>{ const c=r[0]; return `<tr><td><b>${escapeHTML(c)}</b></td><td>${inp('am',c,1,100)}</td><td>${inp('am',c,2,70)}</td><td>${inp('pm',c,1,100)}</td><td>${inp('pm',c,2,70)}</td><td>${inp('br',c,1,110)}</td><td>${inp('br',c,2,70)}</td></tr>`; }).join('')}
     <tr style="background:#f4f8f7;font-weight:800;"><td>الإجمالي</td><td>${tot('am',1)}</td><td>${tot('am',2)}</td><td>${tot('pm',1)}</td><td>${tot('pm',2)}</td><td>${tot('br',1)}</td><td>${tot('br',2)}</td></tr></tbody></table></div></div>`;
   return `<div class="card"><div class="pageHead"><div><h2 style="font-size:15px;">🎯 أهداف المدن</h2><div class="desc">أهداف كل شهر محفوظة لوحدها. الشهر اللي ما اتعدّلش بيورّث أهداف اللي قبله، فأرقام الشهور القديمة بتفضل بأهدافها</div></div></div>
@@ -9557,10 +9559,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.015';
+  document.title = 'Ziedane.Crm.017';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.015';
+    if(el) el.textContent = 'Ziedane.Crm.017';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -11126,7 +11128,7 @@ function printCurrentView(){
   const srcCv = main.querySelectorAll('canvas'), dstCv = clone.querySelectorAll('canvas');
   dstCv.forEach((cv,i)=>{ try{ const im = document.createElement('img'); im.className='cvImg'; im.src = srcCv[i].toDataURL('image/png'); cv.replaceWith(im); }catch(e){ cv.remove(); } });
   clone.querySelectorAll('button,input,select,textarea,.segRow,.tabsRow,.fab,.imgShareBar,[data-nopdf],details>summary small,label.btn').forEach(el=>{
-    if(el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA') el.remove(); else el.remove();
+    if(el.tagName==='INPUT' && /^(number|text)$/.test(el.type) && el.value!==''){ const sp = document.createElement('span'); sp.textContent = !isNaN(Number(el.value)) ? Number(el.value).toLocaleString('en-US') : el.value; el.replaceWith(sp); } else el.remove();
   });
   clone.querySelectorAll('details').forEach(d=>d.setAttribute('open',''));
   const h = clone.querySelector('h2'), page = (typeof ALL_PAGES!=='undefined' && ALL_PAGES.find(x=>x.id===currentView)) || {};
@@ -11137,12 +11139,19 @@ function printCurrentView(){
 
 /* ---------- مشاركة أي جدول كصورة (واتساب وغيره) ---------- */
 function loadImg(src){ return new Promise(res=>{ if(!src) return res(null); const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
-function tblCellText(el){ return (el.innerText||el.textContent||'').replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ').trim(); }
+function tblCellText(el){ const inp = el.querySelector && el.querySelector('input[type=number],input[type=text]'); if(inp){ const v = inp.value; return v!=='' && !isNaN(Number(v)) ? Number(v).toLocaleString('en-US') : v; } return (el.innerText||el.textContent||'').replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ').trim(); }
+function tblHeadCols(tb){   // يفرد رؤوس الأعمدة المتعددة الصفوف (colspan/rowspan) في صف واحد: "صباحي · مبيعات"
+  const trs = [...tb.querySelectorAll('thead tr')]; if(!trs.length) return [];
+  const grid = []; trs.forEach((tr,ri)=>{ grid[ri] = grid[ri]||[]; let ci = 0; [...tr.children].forEach(th=>{ while(grid[ri][ci]!==undefined) ci++; const cs = th.colSpan||1, rs = th.rowSpan||1, t = tblCellText(th); for(let a=0;a<rs;a++){ grid[ri+a] = grid[ri+a]||[]; for(let b=0;b<cs;b++) grid[ri+a][ci+b] = {t, own:(a===0&&b===0)}; } ci += cs; }); });
+  const n = Math.max(...grid.map(r=>r.length)); const out = [];
+  for(let c=0;c<n;c++){ const parts = []; grid.forEach(r=>{ const x = r[c]; if(x && x.t && !parts.includes(x.t)) parts.push(x.t); }); out.push(parts.reverse().join(' · ')); }
+  return out;
+}
 async function shareTableImage(btn){
   try{
     const bar = btn.closest('.imgShareBar'), wrap = bar && bar.nextElementSibling, tb = wrap && wrap.querySelector('table');
     if(!tb){ toast('مفيش جدول','warn'); return; }
-    const head = [...tb.querySelectorAll('thead tr:last-child th')].map(tblCellText);
+    const head = tblHeadCols(tb);
     const body = [...tb.querySelectorAll('tbody tr, tfoot tr')].map(tr=>[...tr.children].map(tblCellText)).filter(r=>r.some(Boolean));
     if(!body.length){ toast('الجدول فاضي','warn'); return; }
     const MAXR = 70, rows = body.slice(0,MAXR), n = Math.max(head.length, ...rows.map(r=>r.length));
