@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.017</title>
+<title>Ziedane.Crm.018</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.17';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '017';   // Ziedane.Crm.017
+const APP_VERSION = '5.18';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '018';   // Ziedane.Crm.018
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -5588,7 +5588,10 @@ async function safeClearCollection(coll, label, data){
 
 
 
+/* 017b: رفع الشيتات لمدير النظام (admin) فقط - حارس إضافي فوق إخفاء الأزرار */
+function adminOnlyUpload(){ if(CURRENT_USER && CURRENT_USER.role==='admin') return true; try{ toast('رفع الشيتات لمدير النظام فقط','err'); }catch(e){} return false; }
 async function handleInventoryExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   try{
     toast('جاري قراءة ملف المخزون...','warn');
@@ -5641,6 +5644,7 @@ async function handleInventoryExcelImport(file){
   }
 }
 async function handleBonusExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   try{
     toast('جاري قراءة ملف البونص...','warn');
@@ -6058,6 +6062,7 @@ function custPlanMerge(rows, mapped, policy, existingList){
   return {adds, updates, same, skipped, fills, upd, notInFile: existingList.filter(c=>!seen.has(String(c.code||'').trim())).length};
 }
 async function handleCustomersExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   try{
     toast('جاري قراءة الملف...','warn');
@@ -6355,6 +6360,7 @@ async function commitOps(ops, label, size){
   }
 }
 async function replaceCollectionData(collName, rows){
+  if(!adminOnlyUpload()) throw new Error('رفع الشيتات لمدير النظام فقط');
   // مزامنة ذكية بدل "امسح الكل واكتب الكل": بنقارن محتوى كل صف بالمستندات الموجودة، فنكتب الجديد والمتغيّر بس ونمسح اللي اختفى.
   // ده بيقلل القراءات والكتابات (وتكلفة Firebase) بشكل كبير، لأن كل جهاز متصل كان بيستلم كل المستندات من جديد مع كل استيراد.
   rows = rows.map(r=>_trimDoc({...r}));
@@ -7666,6 +7672,7 @@ async function fetchAutoBackup(date){
   return backup;
 }
 async function openRestorePreview(src){
+  if(!adminOnlyUpload()) return;
   if(!src) return;
   if(CURRENT_USER.role!=='admin'){ toast('الاسترجاع للأدمن فقط','err'); return; }
   try{
@@ -8325,6 +8332,7 @@ function parsePeriodHeader(h){
   return m ? Number(m[2]) : null;
 }
 async function handleClaimsExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   try{
     toast('جاري قراءة الملف...','warn');
@@ -9147,6 +9155,7 @@ async function rebuildCitySalesFromAnalytics(){
   }catch(e){ console.error(e); toast('فشل التحديث: '+(e.code||e.message),'err'); }
 }
 async function importSalesSheet(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   try{
     toast('جاري قراءة الملف...','warn'); await loadXLSX();
@@ -9559,10 +9568,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.017';
+  document.title = 'Ziedane.Crm.018';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.017';
+    if(el) el.textContent = 'Ziedane.Crm.018';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -10299,6 +10308,7 @@ function openMonthlyDetailModal(id){
 }
 
 async function handleCustomerSalesExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   const yEl = document.getElementById('salesImportYear'), year = Number(yEl && yEl.value) || customerSalesFilters.year || new Date().getFullYear();
   try{
@@ -10397,6 +10407,7 @@ async function safeReplace(collName, newDocs, oldRefs){
   refetchOnce(collName);
 }
 async function replaceCollectionDataByYear(collName, rows, year){
+  if(!adminOnlyUpload()) throw new Error('رفع الشيتات لمدير النظام فقط');
   rows = rows.map(r=>_trimDoc({...r, year}));
   const existing = await withTimeout(db.collection(collName).where('year','==',year).get(), 'قراءة القديم');
   await safeReplace(collName, rows, existing.docs.map(d=>d.ref));
@@ -10810,6 +10821,7 @@ function drawCitySalesChart(){
 }
 
 async function handleCitySalesExcelImport(file){
+  if(!adminOnlyUpload()) return;
   if(!file) return;
   if(await sheetHasCustomerColumns(file)) return importSalesSheet(file);   // نفس شيت المبيعات اللي بيترفع في تحليل المبيعات
   // مبيعات المدن بقت بتتحسب من نفس شيت تحليل المبيعات (مصدر واحد) عشان الأرقام ما تختلفش
@@ -10817,6 +10829,7 @@ async function handleCitySalesExcelImport(file){
 }
 
 async function replaceCollectionDataByDate(collName, rows, dateStr){
+  if(!adminOnlyUpload()) throw new Error('رفع الشيتات لمدير النظام فقط');
   rows = rows.map(r=>_trimDoc({...r, date:dateStr}));
   const existing = await withTimeout(db.collection(collName).where('date','==',dateStr).get(), 'قراءة القديم');
   await safeReplace(collName, rows, existing.docs.map(d=>d.ref));
