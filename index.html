@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.018</title>
+<title>Ziedane.Crm.019</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.18';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '018';   // Ziedane.Crm.018
+const APP_VERSION = '5.19';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '019';   // Ziedane.Crm.019
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1834,6 +1834,7 @@ const LITE_PAGES = [
   {id:'customersales', label:'مبيعات العملاء (السنة)', ic:'📈'},
   {id:'citysalesyear', label:'المدن · السنة', ic:'📊'},
   {id:'citysalesmonthly', label:'المدن · شهر بشهر', ic:'🗓️', follow:'citysales'},
+  {id:'citysalescmp', label:'المدن · مقارنة الشهر', ic:'🆚', follow:'citysales'},
   {id:'claims', label:'المطالبات', ic:'💵'},
   {id:'agreements', label:'عقود الاتفاق', ic:'📑'},
   {id:'quiz', label:'مسابقة اليوم', ic:'🎯'},
@@ -1850,7 +1851,7 @@ function defaultPermissionsForRole(role){
   ALL_PAGES.forEach(x=>p[x.id]=false);
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
   if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; return p; }
-  if(role==='rep'){ ['dashboard','addvisit','visits','customers','unvisited','inactive','citysales','citysalesmonthly','customersales','citysalesyear','claims','agreements','quiz'].forEach(id=>p[id]=true); return p; }
+  if(role==='rep'){ ['dashboard','addvisit','visits','customers','unvisited','inactive','citysales','citysalesmonthly','citysalescmp','customersales','citysalesyear','claims','agreements','quiz'].forEach(id=>p[id]=true); return p; }
   if(role==='telesales'){ ['dashboard','customers','quiz'].forEach(id=>p[id]=true); return p; }
   return p;
 }
@@ -1950,7 +1951,7 @@ const NAV_GROUPS = [
 const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales']};
 function navGroupsFor(){
   return [
-    {id:'g_cities', label:'مبيعات المدن', ic:'🏙️', members:['citysales','citysalesyear','citysalesmonthly']},
+    {id:'g_cities', label:'مبيعات المدن', ic:'🏙️', members:['citysales','citysalesyear','citysalesmonthly','citysalescmp']},
     {id:'g_follow', label:'متابعة العملاء', ic:'⏰', members:['unvisited','inactive']}
   ];
   if(!isSimpleUser()) return NAV_GROUPS;
@@ -1991,7 +1992,7 @@ function groupTabsHTML(){
 const PAGE_SECTION = {
   dashboard:'main',
   routeplan:'daily', calendar:'daily', addvisit:'daily', visits:'daily', customers:'daily',
-  inventory:'sales', customersales:'sales', citysales:'sales', citysalesyear:'sales', citysalesmonthly:'sales', unvisited:'daily', inactive:'daily', customerstatement:'sales', claims:'sales', agreements:'sales',
+  inventory:'sales', customersales:'sales', citysales:'sales', citysalesyear:'sales', citysalesmonthly:'sales', citysalescmp:'sales', unvisited:'daily', inactive:'daily', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
   suggestedorders:'sales', portalorders:'sales',
   reps:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
@@ -2439,7 +2440,7 @@ function dataNeededForView(view){
     case 'citysales': return ['citySales'];
     case 'dashboard': return isAdminLike() ? ['citySales','customerSales'] : (CURRENT_USER && CURRENT_USER.role==='rep' ? ['citySales'] : []);
     case 'reps': return ['citySales','customerSales'];
-    case 'inactive': case 'citysalesmonthly': return ['customerSales'];
+    case 'inactive': case 'citysalesmonthly': case 'citysalescmp': return ['customerSales'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
     case 'customersales': return ['customerSales','claims','customers'];
@@ -3185,6 +3186,7 @@ function renderView(){
     else if(currentView==='citysalesyear') main.innerHTML = viewCitySales();
     else if(currentView==='inactive') main.innerHTML = '<div class="rpt">'+(CUSTOMER_SALES.length ? inactiveCustomersReportCard() : '<div class="card"><div class="emptyState">لسه مفيش مبيعات عملاء متحمّلة (أو لم تُرفع بعد)</div></div>')+'</div>';
     else if(currentView==='citysalesmonthly') main.innerHTML = viewCityMonthly();
+    else if(currentView==='citysalescmp') main.innerHTML = viewCityCompare();
     else if(currentView==='quiz') main.innerHTML = viewQuiz();
     else if(currentView==='incentives') main.innerHTML = isAdminLike() ? repTargetsTableCard(true) + viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
     else if(currentView==='addvisit') main.innerHTML = viewAddVisit();
@@ -9568,10 +9570,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.018';
+  document.title = 'Ziedane.Crm.019';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.018';
+    if(el) el.textContent = 'Ziedane.Crm.019';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9697,6 +9699,64 @@ function csCityStats(base, city){
     return {sales, n, avg: n? sales/n : 0};
   });
 }
+/* ==========================================================================
+   مقارنة الشهر (018): الشهر المختار (الافتراضي الحالي) مقابل نفس الشهر السنة اللي فاتت ومقابل الشهر اللي قبله (يناير ← ديسمبر السنة السابقة)
+   المصدر: مبيعات العملاء السنوية (صافي بعد المرتجع) - كل مدينة وإجمالي
+   ========================================================================== */
+let cmpSel = null;
+function cmpInit(){ if(!cmpSel){ const n = new Date(); cmpSel = {y:n.getFullYear(), m:n.getMonth()}; } return cmpSel; }
+function cmpStats(y, m){
+  const out = new Map(), k = MONTH_KEYS[m], rk = RET_KEYS[m];
+  visibleCustomerSales().filter(c=>c.year===y).forEach(c=>{
+    const city = c.city || 'غير محدد', v = (Number(c[k])||0) - (Number(c[rk])||0); if(!out.has(city)) out.set(city, {sales:0, n:0});
+    if(v>0){ const o = out.get(city); o.sales += v; o.n++; }
+  });
+  return out;
+}
+function cmpSet(kind, v){ const c = cmpInit(); c[kind] = Number(v); renderView(); }
+function cmpPeriods(){ const c = cmpInit(), ly = {y:c.y-1, m:c.m}, pm = c.m===0 ? {y:c.y-1, m:11} : {y:c.y, m:c.m-1}; return {cur:{y:c.y,m:c.m}, ly, pm}; }
+function cmpModel(){
+  const P = cmpPeriods(), S = {cur:cmpStats(P.cur.y,P.cur.m), ly:cmpStats(P.ly.y,P.ly.m), pm:cmpStats(P.pm.y,P.pm.m)};
+  const cities = [...new Set([...S.cur.keys(), ...S.ly.keys(), ...S.pm.keys()])].sort((a,b)=>a.localeCompare(b,'ar'));
+  const g = (k,c)=> S[k].get(c) || {sales:0,n:0};
+  const rows = cities.map(c=>({city:c, cur:g('cur',c), ly:g('ly',c), pm:g('pm',c)})).sort((a,b)=>b.cur.sales-a.cur.sales);
+  const T = {cur:{sales:0,n:0}, ly:{sales:0,n:0}, pm:{sales:0,n:0}}; rows.forEach(r=>['cur','ly','pm'].forEach(k=>{ T[k].sales += r[k].sales; T[k].n += r[k].n; }));
+  const now = new Date(), isNow = P.cur.y===now.getFullYear() && P.cur.m===now.getMonth(), dom = now.getDate(), dim = new Date(P.cur.y, P.cur.m+1, 0).getDate();
+  const proj = (isNow && dom>0 && dom<dim && T.cur.sales>0) ? T.cur.sales/dom*dim : null;
+  const has = {cur:CUSTOMER_SALES.some(c=>c.year===P.cur.y), ly:CUSTOMER_SALES.some(c=>c.year===P.ly.y), pm:CUSTOMER_SALES.some(c=>c.year===P.pm.y)};
+  return {P, rows, T, isNow, dom, dim, proj, has};
+}
+const cmpPct = (a,b)=> b>0 ? Math.round((a-b)/b*100) : null;
+const cmpArrow = p=> p==null ? '<span class="smallMuted">—</span>' : `<b style="color:${p>=0?'#1a7f4b':'#b3261e'};direction:ltr;display:inline-block;">${p>=0?'▲ +':'▼ '}${p}%</b>`;
+function viewCityCompare(){
+  const c = cmpInit(), F = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const years = [...new Set([...CUSTOMER_SALES.map(x=>x.year).filter(Boolean), new Date().getFullYear()])].sort((a,b)=>b-a);
+  const head = `<div class="pageHead"><div><h2>🆚 مقارنة الشهر</h2><div class="desc">الشهر المختار مقابل نفس الشهر السنة اللي فاتت ومقابل الشهر اللي قبله · من مبيعات العملاء (صافي)</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select onchange="cmpSet('m',this.value)">${MONTH_LABELS.map((l,i)=>`<option value="${i}" ${i===c.m?'selected':''}>${l}</option>`).join('')}</select><select onchange="cmpSet('y',this.value)">${years.map(y=>`<option value="${y}" ${y===c.y?'selected':''}>${y}</option>`).join('')}</select><button class="btn btn-primary btn-sm" onclick="cmpShareImage()">📷 مشاركة صورة</button></div></div>`;
+  if(!CUSTOMER_SALES.length) return head+'<div class="card"><div class="emptyState">لسه مفيش مبيعات عملاء متحمّلة (أو لم تُرفع بعد) - الرفع من صفحة «مبيعات العملاء»</div></div>';
+  const M = cmpModel(), {P,rows,T} = M, lbl = p=>MONTH_LABELS[p.m]+' '+p.y;
+  const warn = ['cur','ly','pm'].filter(k=>!M.has[k]).map(k=>`مفيش مبيعات متحمّلة لسنة ${P[k].y} (${lbl(P[k])})`);
+  const pLy = cmpPct(T.cur.sales,T.ly.sales), pPm = cmpPct(T.cur.sales,T.pm.sales);
+  const projLy = M.proj!=null ? cmpPct(M.proj,T.ly.sales) : null, projPm = M.proj!=null ? cmpPct(M.proj,T.pm.sales) : null;
+  const kp = (l,v,sub)=>`<div class="kpi2"><div class="kic" style="background:var(--teal-light);color:var(--teal-dark);">📊</div><div class="kbody"><div class="klbl">${l}</div><div class="kval" style="font-size:19px;">${v}</div>${sub?`<div class="smallMuted">${sub}</div>`:''}</div></div>`;
+  const kpis = `<div class="kpiGrid">${kp('✅ '+lbl(P.cur), F(T.cur.sales), T.cur.n+' عميل متعامل'+(M.isNow?' · لحد النهارده':''))}${kp(lbl(P.ly), F(T.ly.sales), cmpArrow(pLy)+' الشهر الحالي عنه · '+T.ly.n+' عميل')}${kp(lbl(P.pm), F(T.pm.sales), cmpArrow(pPm)+' الشهر الحالي عنه · '+T.pm.n+' عميل')}${M.proj!=null?kp('📈 المتوقع لآخر '+MONTH_LABELS[P.cur.m], F(M.proj), 'عن السنة اللي فاتت '+cmpArrow(projLy)+' · عن الشهر السابق '+cmpArrow(projPm)):''}</div>`;
+  const tr = r=>`<tr><td style="white-space:nowrap;font-weight:700;">${escapeHTML(r.city)}</td><td><b>${F(r.cur.sales)}</b></td><td>${F(r.ly.sales)}</td><td>${cmpArrow(cmpPct(r.cur.sales,r.ly.sales))}</td><td>${F(r.pm.sales)}</td><td>${cmpArrow(cmpPct(r.cur.sales,r.pm.sales))}</td><td style="white-space:nowrap;direction:ltr;">${r.cur.n} / ${r.ly.n} / ${r.pm.n}</td></tr>`;
+  const tot = `<tr style="background:var(--gray-100);font-weight:800;"><td>الإجمالي</td><td>${F(T.cur.sales)}</td><td>${F(T.ly.sales)}</td><td>${cmpArrow(pLy)}</td><td>${F(T.pm.sales)}</td><td>${cmpArrow(pPm)}</td><td style="direction:ltr;">${T.cur.n} / ${T.ly.n} / ${T.pm.n}</td></tr>`;
+  const note = M.isNow ? `<div class="smallMuted" style="margin:6px 2px;">⏳ الشهر الحالي لسه ما خلصش (يوم ${M.dom} من ${M.dim}) فالمقارنة مع شهر كامل هتبان أقل؛ بص على "المتوقع لآخر الشهر". الأرقام بتتحدّث برفع مبيعات العملاء.</div>` : '';
+  return head + (warn.length?`<div class="card" style="border:1.5px solid #e8c36a;background:#fffbf0;margin-bottom:10px;">⚠️ ${warn.join(' · ')}. ارفع شيت مبيعات العملاء للسنة دي من «مبيعات العملاء».</div>`:'') + kpis + note +
+    `<div class="card" style="padding:0;overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px;"><thead><tr style="background:#f4f8f7;"><th style="padding:8px;">المدينة</th><th>${lbl(P.cur)}</th><th>${lbl(P.ly)}<div class="smallMuted">نفس الشهر السنة اللي فاتت</div></th><th>التغيّر</th><th>${lbl(P.pm)}<div class="smallMuted">الشهر السابق</div></th><th>التغيّر</th><th>العملاء<div class="smallMuted">حالي / سنة / سابق</div></th></tr></thead><tbody>${rows.map(tr).join('')}${tot}</tbody></table></div>`;
+}
+function cmpShareImage(){
+  if(!CUSTOMER_SALES.length){ toast('مفيش بيانات','warn'); return; }
+  const M = cmpModel(), {P,rows,T} = M, F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), lbl = p=>MONTH_LABELS[p.m]+' '+p.y, pc = p=> p==null ? '—' : (p>=0?'+':'')+p+'%';
+  const pLy = cmpPct(T.cur.sales,T.ly.sales), pPm = cmpPct(T.cur.sales,T.pm.sales), col = p=> p==null ? '#8a9a99' : p>=0 ? '#1f8a5b' : '#c0392b';
+  const items = [{l:lbl(P.cur), v:F(T.cur.sales), s:T.cur.n+' عميل'},{l:'عن '+lbl(P.ly), v:pc(pLy), c:col(pLy), s:F(T.ly.sales)},{l:'عن '+lbl(P.pm), v:pc(pPm), c:col(pPm), s:F(T.pm.sales)}];
+  const secs = [{t:'kpis', per:3, items}];
+  if(M.proj!=null) secs.push({t:'notes', title:'📈 المتوقع', lines:[riTxt('المتوقع لآخر '+MONTH_LABELS[P.cur.m]+': '+F(M.proj)+' ('+pc(cmpPct(M.proj,T.ly.sales))+' عن '+lbl(P.ly)+' · '+pc(cmpPct(M.proj,T.pm.sales))+' عن '+lbl(P.pm)+')')]});
+  secs.push({t:'table', title:'كل مدينة', head:['المدينة',lbl(P.cur),lbl(P.ly),'التغيّر',lbl(P.pm),'التغيّر'], rows: rows.map(r=>[r.city,F(r.cur.sales),F(r.ly.sales),pc(cmpPct(r.cur.sales,r.ly.sales)),F(r.pm.sales),pc(cmpPct(r.cur.sales,r.pm.sales))]).concat([['الإجمالي',F(T.cur.sales),F(T.ly.sales),pc(pLy),F(T.pm.sales),pc(pPm)]])});
+  shareRepImage({title:'مقارنة '+lbl(P.cur), sub:'نفس الشهر السنة اللي فاتت + الشهر السابق', sections:secs}, 'compare');
+}
+
 function viewCityMonthly(){
   const years = availableSalesYears();
   if(!years.includes(customerSalesFilters.year)) customerSalesFilters.year = years[0];
