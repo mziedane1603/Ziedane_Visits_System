@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.019</title>
+<title>Ziedane.Crm.020</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.19';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '019';   // Ziedane.Crm.019
+const APP_VERSION = '5.20';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '020';   // Ziedane.Crm.020
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1840,6 +1840,7 @@ const LITE_PAGES = [
   {id:'quiz', label:'مسابقة اليوم', ic:'🎯'},
   {id:'incentives', label:'الحوافز', ic:'🏆'},
   {id:'reps',      label:'المناديب', ic:'🧑‍💼'},
+  {id:'weekly',    label:'تقرير الاجتماع الأسبوعي', ic:'📋'},
   {id:'definitions', label:'التعريفات', ic:'⚙️'},
   {id:'users',     label:'المستخدمون والصلاحيات', ic:'🔐'},
 ];
@@ -1945,7 +1946,7 @@ const NAV_GROUPS = [
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'الزيارات والخطة', ic:'🗺️',   members:['visits','addvisit','routeplan','calendar']},
-  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','definitions','users','auditlog','imports']}
+  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','weekly','definitions','users','auditlog','imports']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
 const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales']};
@@ -1995,7 +1996,7 @@ const PAGE_SECTION = {
   inventory:'sales', customersales:'sales', citysales:'sales', citysalesyear:'sales', citysalesmonthly:'sales', citysalescmp:'sales', unvisited:'daily', inactive:'daily', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
   suggestedorders:'sales', portalorders:'sales',
-  reps:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
+  reps:'admin', weekly:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -2439,7 +2440,7 @@ function dataNeededForView(view){
     case 'users': return ['users'];
     case 'citysales': return ['citySales'];
     case 'dashboard': return isAdminLike() ? ['citySales','customerSales'] : (CURRENT_USER && CURRENT_USER.role==='rep' ? ['citySales'] : []);
-    case 'reps': return ['citySales','customerSales'];
+    case 'reps': case 'weekly': return ['citySales','customerSales'];
     case 'inactive': case 'citysalesmonthly': case 'citysalescmp': return ['customerSales'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
@@ -3187,6 +3188,7 @@ function renderView(){
     else if(currentView==='inactive') main.innerHTML = '<div class="rpt">'+(CUSTOMER_SALES.length ? inactiveCustomersReportCard() : '<div class="card"><div class="emptyState">لسه مفيش مبيعات عملاء متحمّلة (أو لم تُرفع بعد)</div></div>')+'</div>';
     else if(currentView==='citysalesmonthly') main.innerHTML = viewCityMonthly();
     else if(currentView==='citysalescmp') main.innerHTML = viewCityCompare();
+    else if(currentView==='weekly') main.innerHTML = isAdminLike() ? viewWeekly() : '<div class="emptyState">للإدارة فقط</div>';
     else if(currentView==='quiz') main.innerHTML = viewQuiz();
     else if(currentView==='incentives') main.innerHTML = isAdminLike() ? repTargetsTableCard(true) + viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
     else if(currentView==='addvisit') main.innerHTML = viewAddVisit();
@@ -9570,10 +9572,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.019';
+  document.title = 'Ziedane.Crm.020';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.019';
+    if(el) el.textContent = 'Ziedane.Crm.020';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9755,6 +9757,57 @@ function cmpShareImage(){
   if(M.proj!=null) secs.push({t:'notes', title:'📈 المتوقع', lines:[riTxt('المتوقع لآخر '+MONTH_LABELS[P.cur.m]+': '+F(M.proj)+' ('+pc(cmpPct(M.proj,T.ly.sales))+' عن '+lbl(P.ly)+' · '+pc(cmpPct(M.proj,T.pm.sales))+' عن '+lbl(P.pm)+')')]});
   secs.push({t:'table', title:'كل مدينة', head:['المدينة',lbl(P.cur),lbl(P.ly),'التغيّر',lbl(P.pm),'التغيّر'], rows: rows.map(r=>[r.city,F(r.cur.sales),F(r.ly.sales),pc(cmpPct(r.cur.sales,r.ly.sales)),F(r.pm.sales),pc(cmpPct(r.cur.sales,r.pm.sales))]).concat([['الإجمالي',F(T.cur.sales),F(T.ly.sales),pc(pLy),F(T.pm.sales),pc(pPm)]])});
   shareRepImage({title:'مقارنة '+lbl(P.cur), sub:'نفس الشهر السنة اللي فاتت + الشهر السابق', sections:secs}, 'compare');
+}
+
+/* ==========================================================================
+   تقرير الاجتماع الأسبوعي (020): صفحة واحدة = الفرع + بطاقة لكل مندوب + قايمة عمله (واقفين / ما اتزاروش) + مشاركة صورة لكل واحد
+   ========================================================================== */
+function weeklyLists(x, lastVisit, codeTotal){
+  const inC = c=>x.allCities || new Set((x.r.cities||[]).map(normName)).has(normName(c.city));
+  const lap = (CUSTOMER_SALES.length ? inactiveBase() : []).filter(inC).map(c=>({name:c.name||'', city:c.city||'', back:inactiveBack(c), total:Number(c.total)||0})).sort((a,b)=>b.total-a.total).slice(0,10);
+  const unv = visibleCustomers().filter(inC).map(c=>{ const l = lastVisit.get(c.code); return {name:c.name||'', city:c.city||'', days: l ? daysSince(l) : null, total: codeTotal.get(String(c.code))||0, has: !!l}; })
+    .filter(c=>!c.has || c.days>=30).sort((a,b)=>b.total-a.total).slice(0,10);
+  return {lap, unv};
+}
+function weeklyModel(){
+  const D = mgrData(), V = VISITS||[], lastVisit = new Map(); V.forEach(v=>{ if(v.customerCode && (v.date||'')>(lastVisit.get(v.customerCode)||'')) lastVisit.set(v.customerCode, v.date||''); });
+  const codeTotal = new Map(); (CUSTOMER_SALES||[]).filter(c=>c.year===new Date().getFullYear()).forEach(c=>codeTotal.set(String(c.code), Number(c.total)||0));
+  const lists = new Map(D.rows.map(x=>[x.r.id, weeklyLists(x, lastVisit, codeTotal)]));
+  const now = new Date(), cmp = (typeof cmpModel==='function' && CUSTOMER_SALES.length) ? (cmpSel = {y:now.getFullYear(), m:now.getMonth()}, cmpModel()) : null;
+  return {D, lists, cmp};
+}
+function weeklyRepImage(id){
+  const W = window._wkModel || weeklyModel(), x = W.D.rows.find(r=>r.r.id===id); if(!x) return; const L = W.lists.get(id) || {lap:[],unv:[]}, F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), D = W.D;
+  const secs = [{t:'kpis', per:3, items:[{l:'الزيارات',v:x.vP==null?String(x.vn):x.vP+'%',s:x.vn+(x.vt?' من '+x.vt:''),c:riCol(x.vP,D.elapsed-15)},{l:'تحقيق المبيعات',v:x.p1==null?'—':x.p1+'%',s:x.pp!=null?'متوقع '+x.pp+'%':F(x.ns),c:riCol(x.p1,D.sp)},{l:'زيارة → شراء',v:x.vis2buy?x.vis2buy.b+' من '+x.vis2buy.n:'—',c:'#2c6fb7'}]}];
+  if(x.flags.length) secs.push({t:'notes', title:'🚨 للمناقشة', lines:x.flags.slice(0,5).map(f=>'• '+riTxt(f))});
+  if(L.lap.length) secs.push({t:'table', title:'⏸ عملاء وقفوا (ابدأ بيهم)', head:['العميل','المدينة','وقف من','مشترياته السنة'], rows:L.lap.map(c=>[c.name,c.city,c.back+' شهر',F(c.total)])});
+  if(L.unv.length) secs.push({t:'table', title:'🚪 ما اتزاروش 30 يوم', head:['العميل','المدينة','آخر زيارة','مشترياته السنة'], rows:L.unv.map(c=>[c.name,c.city,c.days==null?'ما اتزارش':c.days+' يوم',F(c.total)])});
+  shareRepImage({title:'خطة الأسبوع — '+x.r.name, sub:'من '+(x.allCities?'كل المدن':(x.r.cities||[]).join('، ')), sections:secs}, 'week-'+x.r.name);
+}
+function weeklyBranchImage(){
+  const W = window._wkModel || weeklyModel(), D = W.D, C = W.cmp, F = n=>Math.round(Number(n)||0).toLocaleString('en-US'), pc = p=>p==null?'—':(p>=0?'+':'')+p+'%';
+  const secs = [{t:'kpis', per:3, items:[{l:'تحقيق المبيعات',v:D.tp==null?'—':D.tp+'%',s:D.tproj!=null?'المتوقع '+D.tproj+'%':'',c:riCol(D.tp,D.sp)},{l:'زيارات الفريق',v:String(D.T.vn),s:D.T.vt?'من '+D.T.vt:'',c:'#2c6fb7'},{l:'عملاء وقفوا',v:D.haveCS?String(D.T.lap):'—'}]}];
+  if(C){ const lbl = p=>MONTH_LABELS[p.m]+' '+p.y, a = cmpPct(C.T.cur.sales,C.T.ly.sales), b = cmpPct(C.T.cur.sales,C.T.pm.sales);
+    secs.push({t:'table', title:'مبيعات '+lbl(C.P.cur)+' (لحد النهارده)', head:['الفترة','المبيعات','الشهر الحالي عنها'], rows:[[lbl(C.P.cur),F(C.T.cur.sales),''],[lbl(C.P.ly),F(C.T.ly.sales),pc(a)],[lbl(C.P.pm),F(C.T.pm.sales),pc(b)]].concat(C.proj!=null?[['المتوقع لآخر الشهر',F(C.proj),pc(cmpPct(C.proj,C.T.ly.sales))+' عن السنة']]:[])}); }
+  secs.push({t:'table', title:'المناديب', head:['المندوب','زياراته','مبيعاته','وقفوا','ما اتزاروش'], rows:D.rows.map(x=>[x.r.name,x.vP==null?x.vn:x.vP+'%',x.p1==null?'—':x.p1+'%',D.haveCS?x.lap:'—',x.unv])});
+  if(D.alerts.length) secs.push({t:'notes', title:'🚨 للمناقشة', lines:D.alerts.slice(0,6).map(a=>'• '+riTxt(a))});
+  shareRepImage({title:'اجتماع الأسبوع — الفرع', sub:D.last?'مبيعات المدن لغاية '+D.last:'', sections:secs}, 'week-branch');
+}
+function viewWeekly(){
+  const W = weeklyModel(); window._wkModel = W; const D = W.D, C = W.cmp, F = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+  const head = `<div class="pageHead"><div><h2>📋 تقرير الاجتماع الأسبوعي</h2><div class="desc">الفرع + بطاقة لكل مندوب + قايمة عمله · الشهر عدّى ${D.elapsed}%</div></div><button class="btn btn-primary btn-sm" onclick="weeklyBranchImage()">📷 صورة الفرع</button></div>`;
+  let cmpBox = '';
+  if(C){ const lbl = p=>MONTH_LABELS[p.m]+' '+p.y, a = cmpPct(C.T.cur.sales,C.T.ly.sales), b = cmpPct(C.T.cur.sales,C.T.pm.sales);
+    cmpBox = `<div class="card" style="margin:10px 0;"><b>💰 ${lbl(C.P.cur)}${C.isNow?' (لحد النهارده)':''}:</b> ${F(C.T.cur.sales)} · عن ${lbl(C.P.ly)} ${cmpArrow(a)} · عن ${lbl(C.P.pm)} ${cmpArrow(b)}${C.proj!=null?` · المتوقع لآخر الشهر ${F(C.proj)} (${cmpArrow(cmpPct(C.proj,C.T.ly.sales))} عن السنة)`:''}</div>`; }
+  const list = (arr,cols)=> arr.length ? `<div class="tableWrap"><table style="font-size:12.5px;"><thead><tr>${cols.h.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${arr.map(c=>`<tr>${cols.r(c).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="smallMuted" style="padding:6px;">لا يوجد</div>';
+  const card = x=>{ const L = W.lists.get(x.r.id) || {lap:[],unv:[]};
+    return `<div class="card" style="margin-bottom:12px;${x.flags.length?'border:1.5px solid #e6b8b2;':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;"><div style="font-weight:800;font-size:15px;">🧑‍💼 ${escapeHTML(x.r.name||'')} <span class="smallMuted" style="font-weight:400;">${x.allCities?'كل المدن':escapeHTML((x.r.cities||[]).join('، '))}</span></div><button class="btn btn-outline btn-sm" onclick="weeklyRepImage('${x.r.id}')">📷 صورة خطته</button></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;"><div><div class="smallMuted">الزيارات</div><b style="color:${riCol(x.vP,D.elapsed-15)}">${x.vP==null?x.vn:x.vP+'%'}</b> <span class="smallMuted">${x.vn}${x.vt?' من '+x.vt:''}</span></div><div><div class="smallMuted">المبيعات</div><b style="color:${riCol(x.p1,D.sp)}">${x.p1==null?'—':x.p1+'%'}</b> <span class="smallMuted">${x.pp!=null?'متوقع '+x.pp+'%':''}</span></div><div><div class="smallMuted">زيارة ← شراء</div><b>${x.vis2buy?x.vis2buy.b+' من '+x.vis2buy.n:'—'}</b></div><div><div class="smallMuted">وقفوا / ما اتزاروش</div><b>${D.haveCS?x.lap:'—'} / ${x.unv}</b></div></div>
+      ${x.flags.length?`<div style="font-size:12.5px;color:#a33;margin-bottom:6px;">${x.flags.map(f=>'• '+escapeHTML(f)).join('<br>')}</div>`:''}
+      <details><summary style="cursor:pointer;font-weight:700;">⏸ أول ${L.lap.length} عملاء وقفوا</summary>${list(L.lap,{h:['العميل','المدينة','وقف من','مشترياته السنة'],r:c=>[escapeHTML(c.name),escapeHTML(c.city),c.back+' شهر',F(c.total)]})}</details>
+      <details style="margin-top:4px;"><summary style="cursor:pointer;font-weight:700;">🚪 أول ${L.unv.length} ما اتزاروش 30 يوم</summary>${list(L.unv,{h:['العميل','المدينة','آخر زيارة','مشترياته السنة'],r:c=>[escapeHTML(c.name),escapeHTML(c.city),c.days==null?'ما اتزارش':c.days+' يوم',F(c.total)]})}</details></div>`; };
+  return head + cmpBox + mgrKpis(D) + mgrAlertsHTML(D) + (D.rows.length ? D.rows.map(card).join('') : '<div class="card"><div class="emptyState">مفيش مناديب نشطين</div></div>');
 }
 
 function viewCityMonthly(){
