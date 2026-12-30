@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.020</title>
+<title>Ziedane.Crm.022</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.20';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '020';   // Ziedane.Crm.020
+const APP_VERSION = '5.22';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '022';   // Ziedane.Crm.022
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -1841,6 +1841,7 @@ const LITE_PAGES = [
   {id:'incentives', label:'الحوافز', ic:'🏆'},
   {id:'reps',      label:'المناديب', ic:'🧑‍💼'},
   {id:'weekly',    label:'تقرير الاجتماع الأسبوعي', ic:'📋'},
+  {id:'commission', label:'عمولات المناديب', ic:'💰'},
   {id:'definitions', label:'التعريفات', ic:'⚙️'},
   {id:'users',     label:'المستخدمون والصلاحيات', ic:'🔐'},
 ];
@@ -1851,7 +1852,7 @@ function defaultPermissionsForRole(role){
   const p = {};
   ALL_PAGES.forEach(x=>p[x.id]=false);
   if(role==='admin'){ ALL_PAGES.forEach(x=>p[x.id]=true); return p; }
-  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; return p; }
+  if(role==='manager'){ ALL_PAGES.forEach(x=>p[x.id]=true); p.users=false; p.commission=false; return p; }
   if(role==='rep'){ ['dashboard','addvisit','visits','customers','unvisited','inactive','citysales','citysalesmonthly','citysalescmp','customersales','citysalesyear','claims','agreements','quiz'].forEach(id=>p[id]=true); return p; }
   if(role==='telesales'){ ['dashboard','customers','quiz'].forEach(id=>p[id]=true); return p; }
   return p;
@@ -1867,6 +1868,7 @@ function userPermissions(user){
       if(!p.follow && typeof stored[p.id] === 'boolean') merged[p.id] = stored[p.id];
     });
   }
+  if(user.role!=='admin') merged.commission = false;   // 021: العمولات للأدمن فقط حتى لو صلاحيات مخصّصة
   ALL_PAGES.forEach(p=>{ if(p.follow) merged[p.id] = merged[p.follow]===true; });   // 014: التبويبات الفرعية بتتبع صلاحية صفحتها الأم
   return merged;
 }
@@ -1946,7 +1948,7 @@ const NAV_GROUPS = [
   {id:'g_comm',   label:'التواصل',         ic:'💬',   members:['teamchat','announcements']},
   {id:'g_cust',   label:'العملاء',         ic:'🏥',   members:['customers']},
   {id:'g_plan',   label:'الزيارات والخطة', ic:'🗺️',   members:['visits','addvisit','routeplan','calendar']},
-  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','weekly','definitions','users','auditlog','imports']}
+  {id:'g_sys',    label:'الإدارة',          ic:'⚙️',   members:['reps','weekly','commission','definitions','users','auditlog','imports']}
 ];
 // للمندوب/التيلي سيلز: الصفحات الثانوية بتتجمع تحت عنصر واحد "المزيد" عشان القايمة تبقى خفيفة
 const REP_MORE_GROUP = {id:'g_repmore', label:'المزيد', ic:'☰', members:['claims','agreements','customerstatement','citysales']};
@@ -1996,7 +1998,7 @@ const PAGE_SECTION = {
   inventory:'sales', customersales:'sales', citysales:'sales', citysalesyear:'sales', citysalesmonthly:'sales', citysalescmp:'sales', unvisited:'daily', inactive:'daily', customerstatement:'sales', claims:'sales', agreements:'sales',
   teamchat:'comm', announcements:'comm',
   suggestedorders:'sales', portalorders:'sales',
-  reps:'admin', weekly:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
+  reps:'admin', weekly:'admin', commission:'admin', definitions:'admin', users:'admin', portalaccounts:'admin', auditlog:'admin', imports:'admin',
   athkar:'more'
 };
 const NAV_SECTIONS = [['main',''],['daily','العمل اليومي'],['sales','المبيعات والطلبيات'],['comm','التواصل'],['admin','الإدارة'],['more','أخرى']];
@@ -2440,7 +2442,7 @@ function dataNeededForView(view){
     case 'users': return ['users'];
     case 'citysales': return ['citySales'];
     case 'dashboard': return isAdminLike() ? ['citySales','customerSales'] : (CURRENT_USER && CURRENT_USER.role==='rep' ? ['citySales'] : []);
-    case 'reps': case 'weekly': return ['citySales','customerSales'];
+    case 'reps': case 'weekly': case 'commission': return ['citySales','customerSales'];
     case 'inactive': case 'citysalesmonthly': case 'citysalescmp': return ['customerSales'];
     case 'claims': return ['claims'];
     case 'agreements': return ['agreements','claims'];
@@ -3188,6 +3190,7 @@ function renderView(){
     else if(currentView==='inactive') main.innerHTML = '<div class="rpt">'+(CUSTOMER_SALES.length ? inactiveCustomersReportCard() : '<div class="card"><div class="emptyState">لسه مفيش مبيعات عملاء متحمّلة (أو لم تُرفع بعد)</div></div>')+'</div>';
     else if(currentView==='citysalesmonthly') main.innerHTML = viewCityMonthly();
     else if(currentView==='citysalescmp') main.innerHTML = viewCityCompare();
+    else if(currentView==='commission') main.innerHTML = (CURRENT_USER && CURRENT_USER.role==='admin') ? viewCommission() : '<div class="emptyState">للأدمن فقط</div>';
     else if(currentView==='weekly') main.innerHTML = isAdminLike() ? viewWeekly() : '<div class="emptyState">للإدارة فقط</div>';
     else if(currentView==='quiz') main.innerHTML = viewQuiz();
     else if(currentView==='incentives') main.innerHTML = isAdminLike() ? repTargetsTableCard(true) + viewRepBonus() : '<div class="emptyState">للأدمن فقط</div>';
@@ -9572,10 +9575,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.020';
+  document.title = 'Ziedane.Crm.022';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.020';
+    if(el) el.textContent = 'Ziedane.Crm.022';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9808,6 +9811,157 @@ function viewWeekly(){
       <details><summary style="cursor:pointer;font-weight:700;">⏸ أول ${L.lap.length} عملاء وقفوا</summary>${list(L.lap,{h:['العميل','المدينة','وقف من','مشترياته السنة'],r:c=>[escapeHTML(c.name),escapeHTML(c.city),c.back+' شهر',F(c.total)]})}</details>
       <details style="margin-top:4px;"><summary style="cursor:pointer;font-weight:700;">🚪 أول ${L.unv.length} ما اتزاروش 30 يوم</summary>${list(L.unv,{h:['العميل','المدينة','آخر زيارة','مشترياته السنة'],r:c=>[escapeHTML(c.name),escapeHTML(c.city),c.days==null?'ما اتزارش':c.days+' يوم',F(c.total)]})}</details></div>`; };
   return head + cmpBox + mgrKpis(D) + mgrAlertsHTML(D) + (D.rows.length ? D.rows.map(card).join('') : '<div class="card"><div class="emptyState">مفيش مناديب نشطين</div></div>');
+}
+
+/* ==========================================================================
+   021: عمولات المناديب (أدمن فقط)
+   أساسية = صافي المبيعات × النسبة × %تحقيق البيع × %العملاء المتعاملين × %التحصيل (من غير سقف 100%)
+   + بونص شرائح (بيع / عملاء / تحصيل: بتاخد أعلى شريحة وصلها، مش بتتجمع) + كود جديد + عميل راجع + اتفاق مستمر
+   حد أدنى لكل بند: لو تحته عمولة البيع الأساسية بس بتتلغي والباقي بيتصرف
+   ========================================================================== */
+const COMM_DEFAULT = {rate:0.001, minSales:65, minCust:0, minColl:0, capSales:0, capCust:0, capColl:0,
+  salesTiers:[{p:70,a:500},{p:80,a:1000}], custTiers:[{p:70,a:500},{p:80,a:1000}], collTiers:[{p:90,a:500},{p:95,a:1000}],
+  newCode:150, returned:150, agreement:500};
+let COMM_CFG = null, commDraft = null, commCfgOpen = false, commMonth = null, COMM_INPUTS = {}, commInDraft = null, commLoad = {cfg:false, month:null};
+const commNum = (v,f)=>{ const n = Number(v); return (v===''||v==null||isNaN(n)) ? f : n; };
+function commNorm(d){
+  d = d || {}; const t = a=>Array.isArray(a) ? a.map(x=>({p:commNum(x&&x.p,0), a:commNum(x&&x.a,0)})).filter(x=>x.p>0) : null, D = COMM_DEFAULT;
+  return {rate:Math.max(0,commNum(d.rate,D.rate)), minSales:Math.max(0,commNum(d.minSales,D.minSales)), minCust:Math.max(0,commNum(d.minCust,D.minCust)), minColl:Math.max(0,commNum(d.minColl,D.minColl)), capSales:Math.max(0,commNum(d.capSales,0)), capCust:Math.max(0,commNum(d.capCust,0)), capColl:Math.max(0,commNum(d.capColl,0)),
+    salesTiers:t(d.salesTiers)||cloneT(D.salesTiers), custTiers:t(d.custTiers)||cloneT(D.custTiers), collTiers:t(d.collTiers)||cloneT(D.collTiers),
+    newCode:Math.max(0,commNum(d.newCode,D.newCode)), returned:Math.max(0,commNum(d.returned,D.returned)), agreement:Math.max(0,commNum(d.agreement,D.agreement))};
+}
+const commCfg = ()=> commDraft || COMM_CFG || commNorm(null);
+function commMonthStr(){ if(!commMonth) commMonth = todayISO().slice(0,7); return commMonth; }
+async function commLoadAll(){
+  if(!commLoad.cfg){ commLoad.cfg = true;
+    try{ const sn = await db.collection('appConfig').doc('commissionCfg').get(); COMM_CFG = commNorm(sn.exists ? sn.data() : null); }catch(e){ console.warn('commissionCfg', e); COMM_CFG = commNorm(null); toast('تعذّر تحميل إعدادات العمولات','err'); }
+    if(currentView==='commission') renderView(); }
+  const m = commMonthStr();
+  if(commLoad.month!==m){ commLoad.month = m;
+    try{ const sn = await db.collection('appConfig').doc('commissionMonth_'+m).get(); COMM_INPUTS = sn.exists ? (sn.data().inputs||{}) : {}; }catch(e){ console.warn('commissionMonth', e); COMM_INPUTS = {}; }
+    if(currentView==='commission' && commMonthStr()===m) renderView(); }
+}
+function commTierAmt(pct, tiers){
+  const t = [...tiers].sort((a,b)=>b.p-a.p).find(x=>pct+1e-9>=x.p); return t ? {a:t.a, p:t.p} : {a:0, p:null};
+}
+function commCalc(r, y, m, cfg, inp){
+  const cs = new Set((r.cities||[]).map(normCity)), all = !cs.size, k = MONTH_KEYS[m], rk = RET_KEYS[m], mo = y+'-'+String(m+1).padStart(2,'0'); let ns=0, act=0, hasData=false;
+  (CUSTOMER_SALES||[]).forEach(c=>{ if(c.year!==y) return; hasData = true; if(!(all||cs.has(normCity(c.city)))) return; const v = (Number(c[k])||0)-(Number(c[rk])||0); ns += v; if(v>0) act++; });
+  const tg = targetsForMonth(mo).t.br||[]; let st=0, ct=0; tg.forEach(x=>{ if(all||cs.has(normCity(x[0]))){ st += Number(x[1])||0; ct += Number(x[2])||0; } });
+  const noTg = (r.cities||[]).filter(c=>!tg.some(x=>normCity(x[0])===normCity(c)));
+  const i = inp||{}, coll = Number(i.coll)||0, due = Number(i.due)||0, codes = Number(i.codes)||0, ret = Number(i.ret)||0, agr = Number(i.agr)||0;
+  const ps = st>0 ? ns/st : null, pc = ct>0 ? act/ct : null, pk = due>0 ? coll/due : null, notes = [];
+  let base = 0;
+  if(ps==null) notes.push('مفيش تارجت مبيعات لمدنه'); if(pc==null) notes.push('مفيش تارجت عملاء لمدنه'); if(pk==null) notes.push('أدخل التحصيل والمطلوب');
+  if(noTg.length) notes.push('مدن مش في الأهداف: '+noTg.join('، '));
+  if(ps!=null && pc!=null && pk!=null){
+    const ce = (v,cap)=> cap>0 ? Math.min(v, cap/100) : v;
+    base = ns*cfg.rate*ce(ps,cfg.capSales)*ce(pc,cfg.capCust)*ce(pk,cfg.capColl);
+    if(cfg.minSales>0 && ps*100+1e-9<cfg.minSales){ base = 0; notes.push(`البيع ${Math.round(ps*100)}% تحت الحد الأدنى ${cfg.minSales}% — لا عمولة بيع أساسية`); }
+    else if(cfg.minCust>0 && pc*100+1e-9<cfg.minCust){ base = 0; notes.push(`العملاء ${Math.round(pc*100)}% تحت الحد الأدنى ${cfg.minCust}% — لا عمولة أساسية`); }
+    else if(cfg.minColl>0 && pk*100+1e-9<cfg.minColl){ base = 0; notes.push(`التحصيل ${Math.round(pk*100)}% تحت الحد الأدنى ${cfg.minColl}% — لا عمولة أساسية`); }
+  }
+  if(ps!=null && ps>1.5) notes.push(`⚠️ البيع ${Math.round(ps*100)}% — راجع الأهداف/المبيعات`);
+  if(pc!=null && pc>1.2) notes.push(`⚠️ العملاء ${Math.round(pc*100)}% — راجع تارجت العملاء`);
+  if(pk!=null && pk>1.2) notes.push(`⚠️ التحصيل ${Math.round(pk*100)}% (المحصّل أكبر من المطلوب) — راجع المدخلات، وده بيضخّم العمولة`);
+  base = Math.max(0, Math.round(base));
+  const bS = ps!=null ? commTierAmt(ps*100, cfg.salesTiers) : {a:0}, bC = pc!=null ? commTierAmt(pc*100, cfg.custTiers) : {a:0}, bK = pk!=null ? commTierAmt(pk*100, cfg.collTiers) : {a:0};
+  const xCodes = codes*cfg.newCode, xRet = ret*cfg.returned, xAgr = agr*cfg.agreement;
+  const total = base + bS.a + bC.a + bK.a + xCodes + xRet + xAgr;
+  return {ns, st, act, ct, ps, pc, pk, coll, due, codes, ret, agr, base, bS:bS.a, bC:bC.a, bK:bK.a, xCodes, xRet, xAgr, total, notes, hasData};
+}
+function commModel(){
+  const [y, mm] = commMonthStr().split('-').map(Number), m = mm-1, cfg = commCfg(), ins = commInDraft || COMM_INPUTS;
+  const reps = REPS.filter(r=>r.active!==false);
+  const rows = reps.map(r=>({r, c:commCalc(r, y, m, cfg, ins[r.id])}));
+  const owner = new Map(); reps.forEach(r=>(r.cities||[]).forEach(c=>{ const k = normCity(c); if(!owner.has(k)) owner.set(k,[]); owner.get(k).push(r.name); }));
+  const shared = [...owner.entries()].filter(([,v])=>v.length>1).map(([k,v])=>k+' ('+v.join(' + ')+')');
+  return {y, m, cfg, rows, shared, total:rows.reduce((a,x)=>a+x.c.total,0), hasData:(CUSTOMER_SALES||[]).some(c=>c.year===y)};
+}
+function commSetMonth(part, v){
+  if(commInDraft && !confirm('في مدخلات لم تُحفظ للشهر الحالي. تغيير الشهر هيمسحها. متأكد؟')) { renderView(); return; }
+  const [y, mm] = commMonthStr().split('-').map(Number); let ny = y, nm = mm;
+  if(part==='y') ny = Number(v); else nm = Number(v)+1;
+  commMonth = ny+'-'+String(nm).padStart(2,'0'); commInDraft = null; COMM_INPUTS = {}; commLoad.month = null; renderView();
+}
+function commEditCfg(){ if(!commDraft) commDraft = cloneT(COMM_CFG || commNorm(null)); return commDraft; }
+function commSetNum(key, raw, mult){ const d = commEditCfg(); let v = commNum(raw,0); if(mult) v = v*mult; d[key] = Math.max(0, mult ? Math.round(v*1e6)/1e6 : v); renderView(); }
+function commTierSet(list, i, f, raw){ const d = commEditCfg(); if(d[list][i]) d[list][i][f] = Math.max(0, commNum(raw,0)); renderView(); }
+function commTierAdd(list){ const d = commEditCfg(), l = d[list], last = l.length ? l[l.length-1] : {p:60,a:0}; l.push({p:Math.min(200,last.p+5), a:last.a}); renderView(); }
+function commTierDel(list, i){ const d = commEditCfg(); d[list].splice(i,1); renderView(); }
+function commCancelCfg(){ commDraft = null; renderView(); toast('اترجعت الإعدادات المحفوظة','warn'); }
+async function commSaveCfg(){
+  if(CURRENT_USER.role!=='admin' || !commDraft) return;
+  const n = commNorm(commDraft);
+  try{
+    await db.collection('appConfig').doc('commissionCfg').set({...n, updatedAt:firebase.firestore.FieldValue.serverTimestamp(), updatedBy:CURRENT_USER.username||''});
+    COMM_CFG = n; commDraft = null; logAudit('edit','appConfig','إعدادات عمولات المناديب'); toast('اتحفظت إعدادات العمولات','ok'); renderView();
+  }catch(e){ console.error(e); toast('فشل الحفظ: '+(e.code||e.message),'err'); }
+}
+function commIn(repId, f, raw){ if(!commInDraft) commInDraft = cloneT(COMM_INPUTS); if(!commInDraft[repId]) commInDraft[repId] = {}; commInDraft[repId][f] = Math.max(0, commNum(raw,0)); renderView(); }
+async function commSaveIn(){
+  if(CURRENT_USER.role!=='admin' || !commInDraft) return; const m = commMonthStr();
+  try{
+    await db.collection('appConfig').doc('commissionMonth_'+m).set({inputs:commInDraft, updatedAt:firebase.firestore.FieldValue.serverTimestamp(), updatedBy:CURRENT_USER.username||''});
+    COMM_INPUTS = commInDraft; commInDraft = null; logAudit('edit','appConfig','مدخلات عمولات '+m); toast('اتحفظت مدخلات الشهر','ok'); renderView();
+  }catch(e){ console.error(e); toast('فشل الحفظ: '+(e.code||e.message),'err'); }
+}
+function commCancelIn(){ commInDraft = null; renderView(); }
+function commTierTable(list, title, note){
+  const cfg = commCfg(), L = cfg[list];
+  return `<div style="flex:1;min-width:250px;"><div style="font-weight:800;margin-bottom:4px;">${title}</div><div class="smallMuted" style="margin-bottom:4px;">${note||''}</div>
+    <table style="width:100%;font-size:13px;"><thead><tr><th>لو وصل (%)</th><th>بونص (ج)</th><th></th></tr></thead><tbody>${L.map((t,i)=>`<tr><td><input type="number" min="0" value="${t.p}" style="width:70px;" onchange="commTierSet('${list}',${i},'p',this.value)"></td><td><input type="number" min="0" value="${t.a}" style="width:90px;" onchange="commTierSet('${list}',${i},'a',this.value)"></td><td><button class="btn btn-outline btn-sm" onclick="commTierDel('${list}',${i})">🗑</button></td></tr>`).join('')||'<tr><td colspan="3" class="smallMuted">مفيش شرائح</td></tr>'}</tbody></table>
+    <button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="commTierAdd('${list}')">➕ شريحة</button></div>`;
+}
+function commCfgHTML(){
+  const c = commCfg(), inp = (k,v,w,mult)=>`<input type="number" min="0" step="any" value="${mult?Math.round(v*mult*1e6)/1e6:v}" style="width:${w||80}px;" onchange="commSetNum('${k}',this.value${mult?','+(1/mult):''})">`;
+  return `<details class="card" style="margin:10px 0;" ${commCfgOpen?'open':''} ontoggle="commCfgOpen=this.open"><summary style="cursor:pointer;font-weight:800;">⚙️ إعدادات العمولة (الشرائح والمبالغ) ${commDraft?'<span class="badge badge-red">تعديل لم يُحفظ</span>':''}</summary>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;align-items:center;">
+      <div>النسبة الأساسية: ${inp('rate',c.rate,70,1000)} <span class="smallMuted">جنيه لكل 1000 جنيه صافي مبيعات</span></div>
+      <div>حد أدنى بيع ${inp('minSales',c.minSales,60)}% <span class="smallMuted">تحته: لا عمولة بيع أساسية (الباقي يتصرف)</span></div>
+      <div>حد أدنى عملاء ${inp('minCust',c.minCust,60)}% <span class="smallMuted">0 = بدون</span></div>
+      <div>حد أدنى تحصيل ${inp('minColl',c.minColl,60)}% <span class="smallMuted">0 = بدون</span></div></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 10px;align-items:center;"><span class="smallMuted">سقف النسبة في الضرب (0 = بدون سقف):</span><div>بيع ${inp('capSales',c.capSales,60)}%</div><div>عملاء ${inp('capCust',c.capCust,60)}%</div><div>تحصيل ${inp('capColl',c.capColl,60)}%</div></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">${commTierTable('salesTiers','🎯 بونص تحقيق البيع','بياخد أعلى شريحة وصلها (مش بيتجمع)')}${commTierTable('custTiers','🏥 بونص العملاء المتعاملين','نسبة للتارجت الثابت')}${commTierTable('collTiers','💵 بونص التحصيل','محصّل ÷ مطلوب')}</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;align-items:center;"><div>كود جديد ${inp('newCode',c.newCode,70)} ج</div><div>عميل راجع ${inp('returned',c.returned,70)} ج</div><div>اتفاق جديد مستمر 3 شهور ${inp('agreement',c.agreement,70)} ج</div></div>
+    ${commDraft?`<div style="margin-top:10px;display:flex;gap:6px;"><button class="btn btn-primary btn-sm" onclick="commSaveCfg()">💾 حفظ الإعدادات</button><button class="btn btn-outline btn-sm" onclick="commCancelCfg()">تراجع</button></div>`:''}</details>`;
+}
+const commF = n=>Math.round(Number(n)||0).toLocaleString('en-US'), commP = v=>v==null?'—':Math.round(v*100)+'%';
+function viewCommission(){
+  setTimeout(commLoadAll, 0);
+  const M = commModel(), {y,m,cfg,rows} = M, ys = [...new Set([...(CUSTOMER_SALES||[]).map(x=>x.year).filter(Boolean), new Date().getFullYear(), y])].sort((a,b)=>b-a);
+  const head = `<div class="pageHead"><div><h2>💰 عمولات المناديب</h2><div class="desc">أدمن فقط · بتتحسب من مبيعات العملاء (صافي) والأهداف المحفوظة · التحصيل والأكواد والراجعين والاتفاقات بتدخلها بإيدك</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select onchange="commSetMonth('m',this.value)">${MONTH_LABELS.map((l,i)=>`<option value="${i}" ${i===m?'selected':''}>${l}</option>`).join('')}</select><select onchange="commSetMonth('y',this.value)">${ys.map(v=>`<option value="${v}" ${v===y?'selected':''}>${v}</option>`).join('')}</select><button class="btn btn-primary btn-sm" onclick="commShareImage()">📷 صورة الملخص</button></div></div>`;
+  const warn = [];
+  if(!M.hasData) warn.push(`مفيش مبيعات عملاء متحمّلة لسنة ${y} — ارفع شيت المبيعات الأول.`);
+  if(M.shared.length) warn.push('مدن عليها أكتر من مندوب (بتتحسب لكل واحد): '+M.shared.map(escapeHTML).join('، '));
+  if(!rows.length) return head + '<div class="card"><div class="emptyState">مفيش مناديب نشطين</div></div>';
+  const dirty = commInDraft ? `<div class="card" style="border:1.5px solid #e8c36a;background:#fffbf0;margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">✏️ مدخلات الشهر لم تُحفظ <button class="btn btn-primary btn-sm" onclick="commSaveIn()">💾 حفظ مدخلات ${MONTH_LABELS[m]} ${y}</button><button class="btn btn-outline btn-sm" onclick="commCancelIn()">تراجع</button></div>` : '';
+  const tr = x=>{ const c = x.c, bon = c.bS+c.bC+c.bK, oth = c.xCodes+c.xRet+c.xAgr; return `<tr><td style="font-weight:700;">${escapeHTML(x.r.name||'')}</td><td>${commP(c.ps)}</td><td>${commP(c.pc)}</td><td>${commP(c.pk)}</td><td>${commF(c.base)}</td><td>${commF(bon)}</td><td>${commF(oth)}</td><td style="font-weight:800;background:#e8f5ee;">${commF(c.total)}</td></tr>`; };
+  const sum = `<div class="card" style="padding:0;overflow-x:auto;"><table style="width:100%;font-size:13px;min-width:560px;"><thead><tr><th>المندوب</th><th>% بيع</th><th>% عملاء</th><th>% تحصيل</th><th>أساسية</th><th>بونص شرائح</th><th>أكواد/راجع/اتفاق</th><th>الإجمالي</th></tr></thead><tbody>${rows.map(tr).join('')}<tr style="background:var(--gray-100);font-weight:800;"><td>الإجمالي</td><td></td><td></td><td></td><td>${commF(rows.reduce((a,x)=>a+x.c.base,0))}</td><td>${commF(rows.reduce((a,x)=>a+x.c.bS+x.c.bC+x.c.bK,0))}</td><td>${commF(rows.reduce((a,x)=>a+x.c.xCodes+x.c.xRet+x.c.xAgr,0))}</td><td>${commF(M.total)}</td></tr></tbody></table></div>`;
+  const ins = commInDraft || COMM_INPUTS, num = (id,f,v,l)=>`<label style="font-size:12px;display:flex;flex-direction:column;gap:2px;">${l}<input type="number" min="0" step="any" value="${v||''}" placeholder="0" style="width:96px;" onchange="commIn('${id}','${f}',this.value)"></label>`;
+  const card = x=>{ const c = x.c, i = ins[x.r.id]||{}, tg = (a,b,on)=>`<div style="padding:2px 0;">${a} <b>${b}</b></div>`;
+    return `<div class="card" style="margin:10px 0;"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;"><div style="font-weight:800;font-size:15px;">🧑‍💼 ${escapeHTML(x.r.name||'')} <span class="smallMuted" style="font-weight:400;">${(x.r.cities||[]).length?escapeHTML((x.r.cities||[]).join('، ')):'كل المدن'}</span></div><div style="display:flex;gap:6px;align-items:center;"><b style="font-size:17px;color:#1a7f4b;">${commF(c.total)} ج</b><button class="btn btn-outline btn-sm" onclick="commRepImage('${x.r.id}')">📷</button></div></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;">${num(x.r.id,'coll',i.coll,'💵 المحصّل')}${num(x.r.id,'due',i.due,'📄 المطلوب تحصيله')}${num(x.r.id,'codes',i.codes,'🆕 أكواد جديدة مؤهلة')}${num(x.r.id,'ret',i.ret,'🔁 عملاء راجعين')}${num(x.r.id,'agr',i.agr,'📑 اتفاقات مكتملة')}</div>
+      <div style="font-size:13px;line-height:1.7;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 14px;">
+        <div>💰 صافي المبيعات <b>${commF(c.ns)}</b> من ${commF(c.st)} → <b>${commP(c.ps)}</b></div><div>🏥 العملاء <b>${c.act}</b> من ${c.ct} → <b>${commP(c.pc)}</b></div><div>💵 التحصيل <b>${commF(c.coll)}</b> من ${commF(c.due)} → <b>${commP(c.pk)}</b></div>
+        <div>الأساسية: <b>${commF(c.base)}</b></div><div>بونص البيع: <b>${commF(c.bS)}</b> · العملاء: <b>${commF(c.bC)}</b> · التحصيل: <b>${commF(c.bK)}</b></div><div>أكواد ${commF(c.xCodes)} · راجعين ${commF(c.xRet)} · اتفاقات ${commF(c.xAgr)}</div></div>
+      ${c.notes.length?`<div style="font-size:12.5px;color:#a33;margin-top:4px;">${c.notes.map(n=>'• '+escapeHTML(n)).join('<br>')}</div>`:''}</div>`; };
+  return head + (warn.length?`<div class="card" style="border:1.5px solid #e8c36a;background:#fffbf0;margin:10px 0;">⚠️ ${warn.join('<br>⚠️ ')}</div>`:'') + commCfgHTML() + dirty + sum + rows.map(card).join('') +
+    `<div class="smallMuted" style="margin:8px 2px;">الكود الجديد والعميل الراجع والاتفاق بتدخل عددهم بعد ما تتأكد من الشروط (حد أدنى شراء، استمرار شهرين/3 شهور). عمولة البيع الأساسية = صافي المبيعات × النسبة × %بيع × %عملاء × %تحصيل (من غير سقف).</div>`;
+}
+function commRepImage(id){
+  const M = commModel(), x = M.rows.find(r=>r.r.id===id); if(!x) return; const c = x.c, lbl = MONTH_LABELS[M.m]+' '+M.y;
+  const secs = [{t:'kpis', per:3, items:[{l:'% البيع',v:commP(c.ps),s:commF(c.ns)+' من '+commF(c.st),c:'#2c6fb7'},{l:'% العملاء',v:commP(c.pc),s:c.act+' من '+c.ct,c:'#2c6fb7'},{l:'% التحصيل',v:commP(c.pk),s:commF(c.coll)+' من '+commF(c.due),c:'#2c6fb7'}]},
+    {t:'table', title:'تفصيل العمولة', head:['البند','المبلغ (ج)'], rows:[['العمولة الأساسية',commF(c.base)],['بونص البيع',commF(c.bS)],['بونص العملاء',commF(c.bC)],['بونص التحصيل',commF(c.bK)],['أكواد جديدة ('+c.codes+')',commF(c.xCodes)],['عملاء راجعين ('+c.ret+')',commF(c.xRet)],['اتفاقات ('+c.agr+')',commF(c.xAgr)],['الإجمالي',commF(c.total)]]}];
+  if(c.notes.length) secs.push({t:'notes', title:'ملاحظات', lines:c.notes.map(n=>'• '+riTxt(n))});
+  shareRepImage({title:'عمولة '+x.r.name+' — '+lbl, sub:'', sections:secs}, 'commission-'+x.r.name);
+}
+function commShareImage(){
+  const M = commModel(), lbl = MONTH_LABELS[M.m]+' '+M.y;
+  const secs = [{t:'kpis', per:2, items:[{l:'إجمالي العمولات',v:commF(M.total)+' ج',c:'#1a7f4b'},{l:'عدد المناديب',v:String(M.rows.length),c:'#2c6fb7'}]},
+    {t:'table', title:'ملخص المناديب', head:['المندوب','% بيع','% عملاء','% تحصيل','أساسية','بونص','أخرى','الإجمالي'], rows:M.rows.map(x=>{ const c = x.c; return [x.r.name,commP(c.ps),commP(c.pc),commP(c.pk),commF(c.base),commF(c.bS+c.bC+c.bK),commF(c.xCodes+c.xRet+c.xAgr),commF(c.total)]; })}];
+  shareRepImage({title:'عمولات المناديب — '+lbl, sub:'', sections:secs}, 'commission');
 }
 
 function viewCityMonthly(){
