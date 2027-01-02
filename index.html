@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.023</title>
+<title>Ziedane.Crm.024</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.23';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '023';   // Ziedane.Crm.023
+const APP_VERSION = '5.24';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '024';   // Ziedane.Crm.024
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -9606,10 +9606,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.023';
+  document.title = 'Ziedane.Crm.024';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.023';
+    if(el) el.textContent = 'Ziedane.Crm.024';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
@@ -9686,7 +9686,7 @@ function viewCustomerSales(){
   const canEdit = CURRENT_USER.role==='admin';
 
   const importControls = canEdit ? `
-    <input id="salesImportYear" type="number" value="${customerSalesFilters.year}" style="width:90px;padding:9px 10px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;">
+    <input id="salesImportYear" type="number" value="${new Date().getFullYear()}" style="width:90px;padding:9px 10px;border:1.5px solid var(--gray-300);border-radius:9px;font-size:12.5px;">
     <label class="btn btn-primary btn-sm" style="cursor:pointer;">⬆ رفع مبيعات السنة<input type="file" id="csYearFile" accept=".xlsx,.xls" style="display:none;" onchange="const f=this.files[0];this.value='';handleCustomerSalesExcelImport(f)"></label>
     ${impExpBtns('custsales')}` : '';
 
@@ -10652,7 +10652,9 @@ async function handleCustomerSalesExcelImport(file){
     const sumS = rows.reduce((a,r)=>a+r.total,0), sumR = rows.reduce((a,r)=>a+r.retTotal,0);
     const mTot = MONTH_KEYS.map(k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0));
     const mStrip = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin-bottom:10px;">${MONTH_LABELS.map((l,i)=>`<div style="background:${mTot[i]===0?'#FDECEA':'#F1F7F5'};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:11px;color:#6b7c78;">${l}${inferredMonths.includes(i)?' ⚠️':''}</div><div style="font-weight:800;font-size:13px;">${Math.round(mTot[i]).toLocaleString('en-US')}</div></div>`).join('')}</div>${inferredMonths.length?`<div style="background:#FFF4E0;border:1px solid #E0A030;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">⚠️ عنوان عمود ${inferredMonths.map(i=>MONTH_LABELS[i]).join('، ')} مش مكتوب صح في الملف — اتقرا من مكانه بين الشهور اللي جنبه. راجع الرقم فوق.</div>`:''}`;
-    const noteHTML = mStrip + `<div style="background:#E8F6F0;border:1px solid #9fd8c3;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
+    const exN = (CUSTOMER_SALES||[]).filter(c=>c.year===year).length, otherY = [...new Set((CUSTOMER_SALES||[]).map(c=>c.year).filter(y=>y&&y!==year))].sort();
+    const yearNote = `<div style="background:${exN?'#FFF4E0':'#E8F6F0'};border:1px solid ${exN?'#E0A030':'#9fd8c3'};border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px;">📅 السنة اللي هتتحفظ: <b>${year}</b> — ${exN?`هتستبدل بيانات سنة ${year} الموجودة (${exN} عميل)`:`سنة جديدة، مفيش بيانات ليها دلوقتي`}.${otherY.length?`<br>✔ السنين التانية (${otherY.join('، ')}) <b>مش هتتمسح</b> وهتفضل للمقارنات.`:''}<br><span class="smallMuted">لو السنة غلط، اقفل المعاينة وغيّر خانة "السنة" فوق قبل الرفع.</span></div>`;
+    const noteHTML = yearNote + mStrip + `<div style="background:#E8F6F0;border:1px solid #9fd8c3;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;">
       ${hasRet ? `✔ الملف فيه أعمدة مرتجع · مبيعات ${fmtMoney(sumS)} − مرتجع ${fmtMoney(sumR)} = <b>صافي ${fmtMoney(sumS-sumR)}</b>` : `✔ ${rows.length} عميل · صافي المبيعات <b>${fmtMoney(sumS)}</b>`}
       ${retNeg?`<br>⚠️ ${retNeg} عميل فيهم إجمالي مرتجع سالب (اتسجل زي ما هو في الملف).`:''}
       ${retOver?`<br>⚠️ ${retOver} حالة مرتجع أكبر من المبيعات في نفس الشهر (الصافي بيطلع سالب).`:''}
