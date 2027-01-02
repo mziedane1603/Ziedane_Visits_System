@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Ziedane.Crm.022</title>
+<title>Ziedane.Crm.023</title>
 
 <!-- ============================================================
   إعداد Firebase (مطلوب قبل التشغيل):
@@ -1638,8 +1638,8 @@ const custRetTotal = c=>RET_KEYS.reduce((a,k)=>a+(Number(c[k])||0),0);
 const custNetTotal = c=>(Number(c.total)||0)-custRetTotal(c);
 const rowHasReturns = c=>!!c.retLoaded || RET_KEYS.some(k=>Number(c[k])>0);
 const yearHasReturns = y=>visibleCustomerSales().some(c=>c.year===y && rowHasReturns(c));
-const APP_VERSION = '5.22';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
-const LITE_VERSION = '022';   // Ziedane.Crm.022
+const APP_VERSION = '5.23';   // للتوافق مع حد النسخة الأدنى؛ رقم اللايت الظاهر تحت
+const LITE_VERSION = '023';   // Ziedane.Crm.023
 /* v4.06: الحسابات الداخلية (مش عملاء حقيقيين) — مستبعدة من كل المبيعات وعدد العملاء المتعاملين، بنفس تعريف الداشبورد */
 const INTERNAL_ACCOUNT_CODES = ['90003','90005','90151','90934'];
 const acctCode = c => String(c==null?'':c).trim().replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
@@ -2441,7 +2441,7 @@ function dataNeededForView(view){
     case 'unvisited': case 'incentives': return ['citySales','claims','customerSales'].concat(view==='incentives' ? ['agreements'] : []);
     case 'users': return ['users'];
     case 'citysales': return ['citySales'];
-    case 'dashboard': return isAdminLike() ? ['citySales','customerSales'] : (CURRENT_USER && CURRENT_USER.role==='rep' ? ['citySales'] : []);
+    case 'dashboard': return isAdminLike() ? ['citySales','customerSales'] : (CURRENT_USER && CURRENT_USER.role==='rep' ? ['citySales','customerSales'] : []);
     case 'reps': case 'weekly': case 'commission': return ['citySales','customerSales'];
     case 'inactive': case 'citysalesmonthly': case 'citysalescmp': return ['customerSales'];
     case 'claims': return ['claims'];
@@ -3107,6 +3107,36 @@ async function qzNext(){
   try{ await db.collection('quizScores').doc(date+'_'+uid).set({uid, repName:CURRENT_USER.name||CURRENT_USER.username||'', date, month:date.slice(0,7), score:QZ.score, total:QZ.qs.length, createdAt:firebase.firestore.FieldValue.serverTimestamp()}); QZ.err=null; }catch(e){ QZ.err = e.code||'error'; console.warn('quiz save', e); }
   renderView(); qzLoad();
 }
+/* 023: خطة النهارده للمندوب - أهم عملاء يزورهم (وقفوا / ما اتزاروش) + المتبقي للهدف */
+function repPlanCard(){
+  try{
+    const me = REPS.find(x=>x.id===CURRENT_USER.repId); if(!me) return '';
+    const t = todayISO(), m = t.slice(0,7), year = new Date().getFullYear(), F = n=>Math.round(Number(n)||0).toLocaleString('en-US');
+    const lastVisit = new Map(), doneToday = new Set(), monthCodes = new Set();
+    (VISITS||[]).forEach(v=>{ if(v.customerCode==null||v.customerCode==='') return; const k = String(v.customerCode); if((v.date||'')>(lastVisit.get(k)||'')) lastVisit.set(k, v.date||''); if(v.date===t) doneToday.add(k); if(v.repId===me.id && (v.date||'').slice(0,7)===m) monthCodes.add(k); });
+    const tot = new Map(), back = new Map(), haveCS = (CUSTOMER_SALES||[]).length>0;
+    if(haveCS){ CUSTOMER_SALES.filter(c=>c.year===year).forEach(c=>tot.set(String(c.code), Number(c.total)||0)); inactiveBase().forEach(c=>back.set(String(c.code), inactiveBack(c))); }
+    const seenC = new Set();
+    const list = visibleCustomers().filter(c=>{ const k = String(c.code); if(doneToday.has(k) || seenC.has(k)) return false; seenC.add(k); return true; }).map(c=>{
+      const k = String(c.code), l = lastVisit.get(k), days = l ? daysSince(l) : null, b = back.get(k)||0, tt = tot.get(k)||0, reasons = []; let score = 0;
+      if(b){ reasons.push('🔻 وقف من '+b+' شهر'); score += 50 + (4-b)*5; }
+      if(days==null){ reasons.push('🆕 عمره ما اتزار'); score += 20; } else if(days>=30){ reasons.push('⏰ من '+days+' يوم'); score += Math.min(30, days/3); }
+      if(!reasons.length) return null;
+      score += Math.min(30, tt/20000);
+      return {c, reasons, score, tt};
+    }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,8);
+    const now = new Date(), lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate(); let daysLeft = 0; for(let d=now.getDate(); d<=lastDay; d++){ if(new Date(now.getFullYear(), now.getMonth(), d).getDay()!==5) daysLeft++; }
+    daysLeft = Math.max(1, daysLeft);
+    const lines = [], ct = Number(me.monthlyCustomerTarget)||0, cRem = ct>0 ? Math.max(0, ct-monthCodes.size) : 0;
+    if(ct>0) lines.push(cRem>0 ? `👥 باقي <b>${cRem}</b> عميل مختلف لهدف الشهر (تقريباً <b>${Math.ceil(cRem/daysLeft)}</b> في اليوم)` : '👥 ✅ خلّصت هدف العملاء المختلفين');
+    try{ const R = mgrRepSales(me, mgrSnap()); if(R.st>0){ const rem = R.st-R.ns; lines.push(rem>0 ? `💰 باقي <b>${F(rem)}</b> لهدف مبيعات مدنك` : '💰 ✅ هدف مبيعات مدنك اتحقق'); } }catch(e){}
+    const row = x=>{ const c = x.c, code = escapeHTML(JSON.stringify(String(c.code)));
+      return `<div style="padding:9px 0;border-bottom:1px solid #eef2f2;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;"><div style="min-width:0;"><b>${escapeHTML(c.name||'')}</b> <span class="smallMuted">${escapeHTML(c.city||'')}${c.area?' - '+escapeHTML(c.area):''}</span><div style="font-size:12.5px;margin-top:2px;">${x.reasons.join(' · ')}${x.tt>0?` · <span class="smallMuted">مشترياته السنة ${F(x.tt)}</span>`:''}</div></div>
+        <div style="display:flex;gap:4px;align-items:center;">${c.phone?callWhatsAppButtonsHTML(c.phone):''}<button class="btn btn-ghost btn-sm" onclick="openCustomerCard(${code})" title="كارت العميل">📇</button><button class="btn btn-primary btn-sm" onclick="ccStartVisit(${code})">📝 زيارة</button></div></div></div>`; };
+    return `<div class="card" style="margin:12px 0;"><div style="font-weight:800;margin-bottom:6px;">🗓️ خطة النهارده</div>${lines.length?`<div style="font-size:13px;line-height:1.9;margin-bottom:6px;">${lines.join('<br>')}</div>`:''}${list.length?list.map(row).join(''):`<div class="smallMuted">${haveCS?'✅ مفيش عملاء متأخرين أو واقفين عليهم النهارده':'لسه مبيعات العملاء مش متحمّلة - الخطة هتظهر بعد رفعها'}</div>`}</div>`;
+  }catch(e){ console.warn('repPlanCard', e); return ''; }
+}
+
 function viewLiteHome(){
   const t = todayISO(), m = t.slice(0,7), V = VISITS||[];
   const today = V.filter(v=>v.date===t), month = V.filter(v=>(v.date||'').slice(0,7)===m);
@@ -3160,6 +3190,7 @@ function viewLiteHome(){
         <div id="liteClock" style="font-size:30px;font-weight:800;letter-spacing:1px;">${clockNow}</div></div>
       <div style="margin-top:10px;background:rgba(255,255,255,.16);padding:8px 12px;border-radius:10px;font-weight:700;">${cheer}</div></div>
     <div class="kpiGrid">${kp('📝','زيارات اليوم',today.length)}${kp('📅','زيارات الشهر',month.length)}</div>
+    ${CURRENT_USER.role==='rep' ? repPlanCard() : ''}
     <div class="card" style="margin:12px 0;"><div style="display:flex;gap:4px;flex-wrap:nowrap;justify-content:space-around;">
       ${donut(vP,'#1f8a5b','الزيارات',vT>0?vD+' من '+vT:'مفيش هدف')}${donut(cP,'#2b6cb0','العملاء المختلفين',cT>0?cD+' من '+cT:'مفيش هدف')}${donut(elapsed,'#c98a12','الشهر عدّى','يوم '+nowD.getDate()+' من '+dim)}</div></div>
     <div class="card" style="margin-bottom:12px;"><div style="font-weight:800;margin-bottom:4px;">📊 زيارات آخر 7 أيام</div><svg viewBox="0 0 300 115" width="100%" style="max-width:520px;display:block;margin:0 auto;">${bars}</svg></div>
@@ -9575,10 +9606,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 
 async function boot(){
   updateNetBanner();
-  document.title = 'Ziedane.Crm.022';
+  document.title = 'Ziedane.Crm.023';
   ['verTagLogin','verTagTop'].forEach(id=>{
     const el = document.getElementById(id);
-    if(el) el.textContent = 'Ziedane.Crm.022';
+    if(el) el.textContent = 'Ziedane.Crm.023';
   });
   const versionOk = await checkAppVersion();
   if(!versionOk){ document.getElementById('loadOverlay').style.display='none'; return; }
